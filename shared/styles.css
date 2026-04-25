@@ -1,0 +1,212 @@
+/* ============================================
+   HAOFADA MOTOR STUDIO — VINTAGE 70's DESIGN SYSTEM
+   ============================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700;900&family=Noto+Sans+TC:wght@400;500;700;900&family=Bowlby+One&family=Antonio:wght@400;600;700&family=DM+Mono:wght@400;500&family=Saira+Stencil+One&display=swap');
+
+:root {
+  /* Paper & ink */
+  --paper: #F0E9DA;
+  --paper-warm: #E8DFC9;
+  --paper-dark: #D9CFB4;
+  --ink: #14110E;
+  --ink-soft: #2A241E;
+  --gray-oil: #7A7368;
+  --gray-line: #B8AE99;
+
+  /* Signature colors */
+  --red: #C5261D;          /* license plate red */
+  --red-deep: #8E1610;
+  --brass: #B8915C;
+  --olive: #5C5A3E;
+  --cream: #F4EFE6;
+
+  /* Type */
+  --f-serif: "Noto Serif TC", "PingFang TC", "Songti TC", serif;
+  --f-sans: "Noto Sans TC", "PingFang TC", sans-serif;
+  --f-display: "Bowlby One", "Antonio", Impact, sans-serif;
+  --f-condensed: "Antonio", "Oswald", sans-serif;
+  --f-stencil: "Saira Stencil One", "Antonio", sans-serif;
+  --f-mono: "DM Mono", "Courier New", monospace;
+}
+
+* { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--f-sans);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+/* ============ Paper texture (subtle grain) ============ */
+.paper-grain {
+  position: relative;
+}
+.paper-grain::before {
+  content: "";
+  position: absolute; inset: 0;
+  background-image:
+    radial-gradient(rgba(20,17,14,0.08) 1px, transparent 1px),
+    radial-gradient(rgba(20,17,14,0.05) 1px, transparent 1px);
+  background-size: 3px 3px, 7px 7px;
+  background-position: 0 0, 1px 1px;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+  z-index: 0;
+}
+.paper-grain > * { position: relative; z-index: 1; }
+
+/* ============ Halftone overlay ============ */
+.halftone {
+  background-image: radial-gradient(currentColor 1.2px, transparent 1.4px);
+  background-size: 5px 5px;
+}
+.halftone-fade {
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent);
+          mask-image: linear-gradient(180deg, #000, transparent);
+}
+
+/* ============ Borders & frames ============ */
+.double-border {
+  border: 1px solid var(--ink);
+  outline: 1px solid var(--ink);
+  outline-offset: 4px;
+}
+.dashed-border {
+  border: 1.5px dashed var(--ink);
+}
+.ticket {
+  background: var(--cream);
+  border: 1.5px solid var(--ink);
+  position: relative;
+}
+.ticket::before, .ticket::after {
+  content: "";
+  position: absolute;
+  width: 14px; height: 14px;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.ticket::before { left: -8px; }
+.ticket::after { right: -8px; }
+
+/* ============ Type utilities ============ */
+.t-cn-display {
+  font-family: var(--f-serif);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 0.95;
+}
+.t-en-display {
+  font-family: var(--f-display);
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+.t-stencil {
+  font-family: var(--f-stencil);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.t-mono {
+  font-family: var(--f-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11px;
+}
+.t-condensed {
+  font-family: var(--f-condensed);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* ============ Stamp / chop seal ============ */
+.chop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--red);
+  color: var(--cream);
+  font-family: var(--f-serif);
+  font-weight: 900;
+  border: 2px solid var(--red);
+  box-shadow: inset 0 0 0 3px var(--cream), inset 0 0 0 4px var(--red);
+  transform: rotate(-4deg);
+  position: relative;
+}
+.chop::after {
+  /* worn ink texture */
+  content: "";
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 30% 30%, transparent 30%, rgba(244,239,230,0.25) 80%);
+  pointer-events: none;
+}
+
+/* ============ Small bits ============ */
+.reg-mark {
+  width: 18px; height: 18px;
+  position: relative;
+}
+.reg-mark::before, .reg-mark::after {
+  content: "";
+  position: absolute;
+  background: currentColor;
+}
+.reg-mark::before { left: 50%; top: 0; bottom: 0; width: 1px; transform: translateX(-50%); }
+.reg-mark::after  { top: 50%; left: 0; right: 0; height: 1px; transform: translateY(-50%); }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-family: var(--f-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+/* ============ Buttons ============ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 22px;
+  font-family: var(--f-condensed);
+  font-weight: 700;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border: 1.5px solid var(--ink);
+  background: var(--ink);
+  color: var(--cream);
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform .15s ease;
+}
+.btn:hover { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--ink); }
+.btn-red { background: var(--red); border-color: var(--red); }
+.btn-red:hover { box-shadow: 4px 4px 0 var(--red-deep); }
+.btn-ghost { background: transparent; color: var(--ink); }
+.btn-ghost:hover { box-shadow: 4px 4px 0 var(--ink); }
+
+/* ============ Marquee ============ */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee 40s linear infinite;
+}
+.marquee-track > * { flex-shrink: 0; }
+
+/* ============ No scrollbar ============ */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }

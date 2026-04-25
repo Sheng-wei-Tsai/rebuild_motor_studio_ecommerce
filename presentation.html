@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>好發達 — Final Site Presentation</title>
+<link rel="stylesheet" href="shared/styles.css" />
+<style>
+  body { background: #1a1a1a; color: var(--cream); font-family: var(--f-sans); margin: 0; padding: 32px; }
+  .grid { display: grid; grid-template-columns: 420px 1fr; gap: 32px; max-width: 1700px; margin: 0 auto; }
+  .panel-title { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.2em; color: var(--brass); margin-bottom: 12px; text-transform: uppercase; }
+  .frame-mobile { width: 390px; height: 844px; border-radius: 40px; overflow: hidden; border: 12px solid #1a1a1a; box-shadow: 0 0 0 2px #333, 0 30px 80px rgba(0,0,0,0.6); background: var(--paper); }
+  .frame-desktop { width: 100%; height: 844px; border-radius: 8px; overflow: hidden; border: 1px solid #333; box-shadow: 0 30px 80px rgba(0,0,0,0.6); background: var(--paper); }
+  .frame-mobile iframe, .frame-desktop iframe { width: 100%; height: 100%; border: 0; display: block; }
+  h1 { font-family: var(--f-serif); font-size: 48px; margin: 0 0 8px; letter-spacing: 0.02em; }
+  .links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+  .links a { color: var(--cream); border: 1px solid var(--cream); padding: 8px 14px; text-decoration: none; font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; }
+  .links a:hover { background: var(--cream); color: var(--ink); }
+  .header { max-width: 1700px; margin: 0 auto 32px; }
+  .meta { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.2em; color: var(--brass); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="meta">HAOFADA MOTOR STUDIO · DIRECTION 01 — POSTER · 海報雜誌風</div>
+  <h1>好發達車業 — Final Site</h1>
+  <div style="font-family: var(--f-display); color: var(--red); font-size: 22px;">VINTAGE 70'S TAIWANESE MOTO · MOBILE-FIRST · MULTI-BRAND · LINE INTEGRATED</div>
+  <div class="links">
+    <a href="site.html" target="_blank">📱 OPEN MOBILE SITE</a>
+    <a href="desktop.html" target="_blank">🖥 OPEN DESKTOP SITE</a>
+    <a href="index.html" target="_blank">🎨 LOGOS + DIRECTIONS CANVAS</a>
+  </div>
+</div>
+
+<div class="grid">
+  <div>
+    <div class="panel-title">— MOBILE · iPhone 14 Pro · 390×844</div>
+    <div class="frame-mobile">
+      <iframe src="site.html" title="Mobile site"></iframe>
+    </div>
+    <div style="margin-top: 16px; font-family: var(--f-mono); font-size: 10px; letter-spacing: 0.15em; color: rgba(244,239,230,0.7); line-height: 1.7;">
+      ★ TAB BAR NAVIGATION (5 SECTIONS)<br/>
+      ★ FLOATING LINE WIDGET (BOTTOM-RIGHT) — TAP TO OPEN CHAT<br/>
+      ★ INTERACTIVE: TRY THE BOOKING FLOW (4 STEPS)<br/>
+      ★ FILTER USED BIKES BY BRAND (SYM/KYMCO/YAMAHA/HONDA/VESPA/SUZUKI)<br/>
+      ★ TAP ANY BIKE CARD FOR DETAIL VIEW
+    </div>
+  </div>
+
+  <div>
+    <div class="panel-title">— DESKTOP · 1280×844 — Wide horizontal nav, full menu</div>
+    <div class="frame-desktop">
+      <iframe src="desktop.html" title="Desktop site"></iframe>
+    </div>
+    <div style="margin-top: 16px; font-family: var(--f-mono); font-size: 10px; letter-spacing: 0.15em; color: rgba(244,239,230,0.7); line-height: 1.7;">
+      ★ HORIZONTAL NAV WITH ALL 7 PAGES + LANGUAGE TOGGLE<br/>
+      ★ LINE WIDGET PERSISTS ACROSS PAGES<br/>
+      ★ MULTI-BRAND COVERAGE — VESPA, SYM, KYMCO, YAMAHA, HONDA, SUZUKI<br/>
+      ★ FULL SERVICE MENU (8 SERVICES) WITH BRAND COMPATIBILITY TAGS<br/>
+      ★ PARTS SHOP, USED BIKE LISTING, CONTACT MAP, ABOUT STORY
+    </div>
+  </div>
+</div>
+
+<div style="max-width: 1700px; margin: 48px auto 0; padding: 24px; border: 1px dashed rgba(244,239,230,0.3);">
+  <div class="meta">WHAT'S INCLUDED · SCOPE</div>
+  <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-top: 16px; font-family: var(--f-serif); font-size: 14px; line-height: 1.7;">
+    <div>
+      <div style="font-family: var(--f-display); color: var(--red); font-size: 18px; margin-bottom: 6px;">PAGES · 7</div>
+      首頁 / Home<br/>服務 / Services<br/>商店 / Shop<br/>二手車 / Used Bikes<br/>車輛詳情 / Bike Detail<br/>預約 / Booking<br/>關於 / About<br/>聯絡 / Contact
+    </div>
+    <div>
+      <div style="font-family: var(--f-display); color: var(--red); font-size: 18px; margin-bottom: 6px;">BRANDS · 6</div>
+      VESPA 偉士牌<br/>SYM 三陽<br/>KYMCO 光陽<br/>YAMAHA 山葉<br/>HONDA 本田<br/>SUZUKI 鈴木
+    </div>
+    <div>
+      <div style="font-family: var(--f-display); color: var(--red); font-size: 18px; margin-bottom: 6px;">FEATURES</div>
+      LINE Chatbot Widget<br/>Multi-step Booking Flow<br/>Used Bike Filter<br/>Bilingual UI (中/EN)<br/>Mobile + Desktop<br/>Vintage 70's aesthetic<br/>Multi-brand service menu
+    </div>
+    <div>
+      <div style="font-family: var(--f-display); color: var(--red); font-size: 18px; margin-bottom: 6px;">DESIGN SYSTEM</div>
+      Paper & Ink palette<br/>License-plate red<br/>Brass accents<br/>Noto Serif TC + Bowlby One<br/>DM Mono for data<br/>Halftone + ticket motifs<br/>Hand-drawn bike SVGs
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
