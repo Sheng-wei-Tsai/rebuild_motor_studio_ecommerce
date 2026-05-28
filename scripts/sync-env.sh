@@ -34,7 +34,12 @@ add_env() {
   local env="$1"
   remove_silent "$env"
   echo "→ $NAME → $env"
-  vercel env add "$NAME" "$env" --value "$VALUE" $SENSITIVE_FLAG --yes >/dev/null
+  # Vercel rejects --sensitive on Development; drop it for that target.
+  local flag="$SENSITIVE_FLAG"
+  if [ "$env" = "development" ]; then
+    flag=""
+  fi
+  vercel env add "$NAME" "$env" --value "$VALUE" $flag --yes >/dev/null
 }
 
 # Production + Development are straightforward.
@@ -62,9 +67,13 @@ if [ -n "$TOKEN" ] && [ -n "$PROJECT_ID" ] && [ -n "$TEAM_ID" ]; then
     curl -s -X DELETE -H "Authorization: Bearer $TOKEN" \
       "https://api.vercel.com/v9/projects/$PROJECT_ID/env/$EXISTING_ID?teamId=$TEAM_ID" >/dev/null
   fi
+  TYPE="encrypted"
+  if [ -n "$SENSITIVE_FLAG" ]; then
+    TYPE="sensitive"
+  fi
   curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
     "https://api.vercel.com/v10/projects/$PROJECT_ID/env?teamId=$TEAM_ID" \
-    -d "{\"key\":\"$NAME\",\"value\":$(jq -Rsa . <<<"$VALUE"),\"type\":\"encrypted\",\"target\":[\"preview\"]}" >/dev/null
+    -d "{\"key\":\"$NAME\",\"value\":$(jq -Rsa . <<<"$VALUE"),\"type\":\"$TYPE\",\"target\":[\"preview\"]}" >/dev/null
 else
   echo "⚠ Preview skipped — could not locate Vercel auth token. Add manually:" >&2
   echo "  vercel env add $NAME preview master --value '$VALUE' $SENSITIVE_FLAG --yes" >&2
