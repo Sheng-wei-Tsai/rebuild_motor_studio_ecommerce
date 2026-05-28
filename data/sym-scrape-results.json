@@ -1,0 +1,187 @@
+{
+  "sym-maxsym-tl-508": {
+    "imageUrl": "/bikes/sym-maxsym-tl-508/main.webp",
+    "frames360": null
+  },
+  "sym-duke-125": {
+    "imageUrl": "/bikes/sym-duke-125/main.webp",
+    "frames360": [
+      "/bikes/sym-duke-125/360/0.webp",
+      "/bikes/sym-duke-125/360/1.webp",
+      "/bikes/sym-duke-125/360/2.webp",
+      "/bikes/sym-duke-125/360/3.webp",
+      "/bikes/sym-duke-125/360/4.webp",
+      "/bikes/sym-duke-125/360/5.webp",
+      "/bikes/sym-duke-125/360/6.webp",
+      "/bikes/sym-duke-125/360/7.webp"
+    ]
+  },
+  "sym-cruisym-278": {
+    "imageUrl": "/bikes/sym-cruisym-278/main.webp",
+    "frames360": null
+  },
+  "sym-adxtg-399": {
+    "imageUrl": "/bikes/sym-adxtg-399/main.webp",
+    "frames360": [
+      "/bikes/sym-adxtg-399/360/0.webp",
+      "/bikes/sym-adxtg-399/360/1.webp",
+      "/bikes/sym-adxtg-399/360/2.webp",
+      "/bikes/sym-adxtg-399/360/3.webp",
+      "/bikes/sym-adxtg-399/360/4.webp",
+      "/bikes/sym-adxtg-399/360/5.webp",
+      "/bikes/sym-adxtg-399/360/6.webp"
+    ]
+  },
+  "sym-maxsym-gt-399": {
+    "imageUrl": "/bikes/sym-maxsym-gt-399/main.webp",
+    "frames360": [
+      "/bikes/sym-maxsym-gt-399/360/0.webp",
+      "/bikes/sym-maxsym-gt-399/360/1.webp",
+      "/bikes/sym-maxsym-gt-399/360/2.webp",
+      "/bikes/sym-maxsym-gt-399/360/3.webp",
+      "/bikes/sym-maxsym-gt-399/360/4.webp",
+      "/bikes/sym-maxsym-gt-399/360/5.webp",
+      "/bikes/sym-maxsym-gt-399/360/6.webp",
+      "/bikes/sym-maxsym-gt-399/360/7.webp",
+      "/bikes/sym-maxsym-gt-399/360/8.webp",
+      "/bikes/sym-maxsym-gt-399/360/9.webp",
+      "/bikes/sym-maxsym-gt-399/360/10.webp",
+      "/bikes/sym-maxsym-gt-399/360/11.webp",
+      "/bikes/sym-maxsym-gt-399/360/12.webp",
+      "/bikes/sym-maxsym-gt-399/360/13.webp"
+    ]
+  },
+  "sym-ttlbt-508": {
+    "imageUrl": "/bikes/sym-ttlbt-508/main.webp",
+    "frames360": null
+  },
+  "sym-krnbt-125": {
+    "imageUrl": "/bikes/sym-krnbt-125/main.webp",
+    "frames360": [
+      "/bikes/sym-krnbt-125/360/0.webp",
+      "/bikes/sym-krnbt-125/360/1.webp",
+      "/bikes/sym-krnbt-125/360/2.webp",
+      "/bikes/sym-krnbt-125/360/3.webp",
+      "/bikes/sym-krnbt-125/360/4.webp",
+      "/bikes/sym-krnbt-125/360/5.webp"
+    ]
+  },
+  "sym-jet-sr-125": {
+    "imageUrl": "/bikes/sym-jet-sr-125/main.webp",
+    "frames360": [
+      "/bikes/sym-jet-sr-125/360/0.webp",
+      "/bikes/sym-jet-sr-125/360/1.webp",
+      "/bikes/sym-jet-sr-125/360/2.webp",
+      "/bikes/sym-jet-sr-125/360/3.webp",
+      "/bikes/sym-jet-sr-125/360/4.webp",
+      "/bikes/sym-jet-sr-125/360/5.webp",
+      "/bikes/sym-jet-sr-125/360/6.webp",
+      "/bikes/sym-jet-sr-125/360/7.webp"
+    ]
+  },
+  "sym-4mica-125": {
+    "imageUrl": "/bikes/sym-4mica-125/main.webp",
+    "frames360": [
+      "/bikes/sym-4mica-125/360/0.webp",
+      "/bikes/sym-4mica-125/360/1.webp",
+      "/bikes/sym-4mica-125/360/2.webp",
+      "/bikes/sym-4mica-125/360/3.webp",
+      "/bikes/sym-4mica-125/360/4.webp",
+      "/bikes/sym-4mica-125/360/5.webp",
+      "/bikes/sym-4mica-125/360/6.webp",
+      "/bikes/sym-4mica-125/360/7.webp"
+    ]
+  },
+  "sym-clbcu-125": {
+    "imageUrl": "/bikes/sym-clbcu-125/main.webp",
+    "frames360": [
+      "/bikes/sym-clbcu-125/360/0.webp",
+      "/bikes/sym-clbcu-125/360/1.webp",
+      "/bikes/sym-clbcu-125/360/2.webp",
+      "/bikes/sym-clbcu-125/360/3.webp",
+      "/bikes/sym-clbcu-125/360/4.webp",
+      "/bikes/sym-clbcu-125/360/5.webp",
+      "/bikes/sym-clbcu-125/360/6.webp",
+      "/bikes/sym-clbcu-125/360/7.webp",
+      "/bikes/sym-clbcu-125/360/8.webp",
+      "/bikes/sym-clbcu-125/360/9.webp",
+      "/bikes/sym-clbcu-125/360/10.webp",
+      "/bikes/sym-clbcu-125/360/11.webp"
+    ]
+  },
+  "sym-duke-125-new": {
+    "imageUrl": "/bikes/sym-duke-125-new/main.webp",
+    "frames360": [
+      "/bikes/sym-duke-125-new/360/0.webp",
+      "/bikes/sym-duke-125-new/360/1.webp",
+      "/bikes/sym-duke-125-new/360/2.webp",
+      "/bikes/sym-duke-125-new/360/3.webp",
+      "/bikes/sym-duke-125-new/360/4.webp",
+      "/bikes/sym-duke-125-new/360/5.webp",
+      "/bikes/sym-duke-125-new/360/6.webp",
+      "/bikes/sym-duke-125-new/360/7.webp"
+    ]
+  },
+  "sym-fiddle-125": {
+    "imageUrl": "/bikes/sym-fiddle-125/main.webp",
+    "frames360": [
+      "/bikes/sym-fiddle-125/360/0.webp",
+      "/bikes/sym-fiddle-125/360/1.webp",
+      "/bikes/sym-fiddle-125/360/2.webp",
+      "/bikes/sym-fiddle-125/360/3.webp",
+      "/bikes/sym-fiddle-125/360/4.webp",
+      "/bikes/sym-fiddle-125/360/5.webp",
+      "/bikes/sym-fiddle-125/360/6.webp",
+      "/bikes/sym-fiddle-125/360/7.webp"
+    ]
+  },
+  "sym-z1-attila-125": {
+    "imageUrl": "/bikes/sym-z1-attila-125/main.webp",
+    "frames360": [
+      "/bikes/sym-z1-attila-125/360/0.webp",
+      "/bikes/sym-z1-attila-125/360/1.webp",
+      "/bikes/sym-z1-attila-125/360/2.webp",
+      "/bikes/sym-z1-attila-125/360/3.webp",
+      "/bikes/sym-z1-attila-125/360/4.webp",
+      "/bikes/sym-z1-attila-125/360/5.webp"
+    ]
+  },
+  "sym-legend-125": {
+    "imageUrl": "/bikes/sym-legend-125/main.webp",
+    "frames360": null
+  },
+  "sym-wolf-125-new": {
+    "imageUrl": "/bikes/sym-wolf-125-new/main.webp",
+    "frames360": null
+  },
+  "sym-fiddle-lt-115": {
+    "imageUrl": "/bikes/sym-fiddle-lt-115/main.webp",
+    "frames360": [
+      "/bikes/sym-fiddle-lt-115/360/0.webp",
+      "/bikes/sym-fiddle-lt-115/360/1.webp",
+      "/bikes/sym-fiddle-lt-115/360/2.webp",
+      "/bikes/sym-fiddle-lt-115/360/3.webp",
+      "/bikes/sym-fiddle-lt-115/360/4.webp",
+      "/bikes/sym-fiddle-lt-115/360/5.webp",
+      "/bikes/sym-fiddle-lt-115/360/6.webp",
+      "/bikes/sym-fiddle-lt-115/360/7.webp",
+      "/bikes/sym-fiddle-lt-115/360/8.webp",
+      "/bikes/sym-fiddle-lt-115/360/9.webp"
+    ]
+  },
+  "sym-e-woo": {
+    "imageUrl": "/bikes/sym-e-woo/main.webp",
+    "frames360": [
+      "/bikes/sym-e-woo/360/0.webp",
+      "/bikes/sym-e-woo/360/1.webp",
+      "/bikes/sym-e-woo/360/2.webp",
+      "/bikes/sym-e-woo/360/3.webp",
+      "/bikes/sym-e-woo/360/4.webp",
+      "/bikes/sym-e-woo/360/5.webp"
+    ]
+  },
+  "sym-vivo-125": {
+    "imageUrl": "/bikes/sym-vivo-125/main.webp",
+    "frames360": null
+  }
+}
