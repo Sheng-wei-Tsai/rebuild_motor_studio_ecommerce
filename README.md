@@ -2,6 +2,34 @@
 
 A mobile-first, multi-page website for **好發達車業 (Haofada Motor Studio)**, a motorcycle service shop in Tianmu, Taipei. Vintage editorial aesthetic with full multi-brand coverage and integrated LINE chatbot.
 
+## Production App Status
+
+This repo now contains two layers:
+
+- Legacy prototype: `site.html`, `desktop.html`, `presentation.html`, and the old `.jsx` files.
+- Production migration: a tested **Next.js + TypeScript** app in `src/`.
+
+Run the production app:
+
+```bash
+npm install
+npm run dev
+```
+
+Quality checks:
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run test:e2e
+npm run build
+```
+
+Open launch decisions are tracked in `docs/launch-decisions.md`.
+
+Materials/admin inventory notes are tracked in `docs/materials-data-sources.md`.
+
 > **Built from REAL content from [haofada2017.com](https://www.haofada2017.com)** — original logo, real services, real shop info, real address.
 
 ---

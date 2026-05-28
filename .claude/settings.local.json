@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "WebSearch",
+      "Bash(npm test *)",
+      "Bash(npx tsx *)",
+      "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\(list\\(d.keys\\(\\)\\)\\)\")",
+      "Bash(curl -sI https://tw.sym-global.com/__TRACKED_VAR__ -o /dev/null -w '%{http_code}' --max-time 5)",
+      "Bash(curl -s https://tw.sym-global.com/storage/system/product/100cc-125cc/woo115/HJ11u3.webp -H 'Referer: https://tw.sym-global.com/woo-115' -H 'User-Agent: Mozilla/5.0 \\(Mac\\) AppleWebKit/537.36' -o public/bikes/sym-woo-115/main.webp)",
+      "Bash(curl -s https://tw.sym-global.com/storage/system/product/over250/2026-cruisym/LV30W4.webp -H 'Referer: https://tw.sym-global.com/new-cruisym' -H 'User-Agent: Mozilla/5.0 \\(Mac\\) AppleWebKit/537.36' -o public/bikes/sym-cruisym-278/main.webp)",
+      "Bash(curl -s https://tw.sym-global.com/storage/system/product/125cc-150cc/wolf/2022-data/PA12MB.webp -H 'Referer: https://tw.sym-global.com/wolf' -H 'User-Agent: Mozilla/5.0 \\(Mac\\) AppleWebKit/537.36' -o public/bikes/sym-wolf-125-new/main.webp)",
+      "Bash(python3 *)"
+    ]
+  }
+}
