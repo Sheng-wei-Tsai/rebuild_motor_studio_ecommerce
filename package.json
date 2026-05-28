@@ -1,0 +1,42 @@
+{
+  "name": "rebuild-motor-studio-ecommerce",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "qa": "npm run typecheck && npm run lint && npm run test && npm run build",
+    "scrape:webike": "tsx scripts/scrape-webike.ts",
+    "scrape:sym": "tsx scripts/scrape-sym-catalog.ts",
+    "transform": "tsx scripts/transform-to-schema.ts",
+    "seed:db": "tsx scripts/seed-supabase.ts --from-memory",
+    "seed:db:files": "tsx scripts/seed-supabase.ts --from-files",
+    "scrape:images": "tsx scripts/scrape-bike-images.ts",
+    "download:images": "tsx scripts/download-bike-images.ts",
+    "scrape:360": "tsx scripts/scrape-360-frames.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.105.0",
+    "framer-motion": "^12.38.0",
+    "next": "^16.2.4",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.59.1",
+    "@types/node": "^25.6.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "eslint": "^9.39.4",
+    "eslint-config-next": "^16.2.4",
+    "tsx": "^4.21.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.5"
+  }
+}

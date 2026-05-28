@@ -1,1 +1,13 @@
 .design-canvas.state.json
+node_modules/
+.next/
+out/
+coverage/
+test-results/
+playwright-report/
+tsconfig.tsbuildinfo
+.env
+.env.local
+.vercel
+data/parts-raw/
+data/parts-normalized/
