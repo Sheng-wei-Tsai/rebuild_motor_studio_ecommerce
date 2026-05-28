@@ -30,6 +30,47 @@ Open launch decisions are tracked in `docs/launch-decisions.md`.
 
 Materials/admin inventory notes are tracked in `docs/materials-data-sources.md`.
 
+---
+
+## Deploy + sync (development ↔ production)
+
+The repo is wired to one Vercel project (`motor-studio-ecommerce`) and one Supabase
+project (`motor-studio-ecommerce`, ref `rcvsclkrfcvgmewdmrut`).
+
+**Auto-deploy**: every push to `master` triggers a production deploy on Vercel.
+Open PRs get preview deploys.
+
+**Env vars**: keep Development + Preview + Production in sync via the helper:
+
+```bash
+# Add or update an env var across all three environments at once
+npm run env:sync -- SUPABASE_SERVICE_ROLE_KEY "sb_secret_..." --sensitive
+
+# Pull the cloud env into .env.local for local dev
+npm run env:pull
+
+# Inspect what's currently set
+npm run env:list
+```
+
+**Schema migrations**: any change under `supabase/migrations/**` pushed to `master`
+is applied to the remote DB by `.github/workflows/supabase-migrate.yml`. Required
+repo secrets:
+
+| Secret | Value |
+|---|---|
+| `SUPABASE_ACCESS_TOKEN` | Personal access token from supabase.com/dashboard/account/tokens |
+| `SUPABASE_DB_PASSWORD` | DB password set at project creation |
+| `SUPABASE_PROJECT_REF` | `rcvsclkrfcvgmewdmrut` |
+
+Set them at https://github.com/Sheng-wei-Tsai/rebuild_motor_studio_ecommerce/settings/secrets/actions.
+
+Local migration push (manual):
+
+```bash
+npm run db:migrate
+```
+
 > **Built from REAL content from [haofada2017.com](https://www.haofada2017.com)** — original logo, real services, real shop info, real address.
 
 ---

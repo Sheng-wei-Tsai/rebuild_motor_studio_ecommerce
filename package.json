@@ -19,7 +19,12 @@
     "seed:db:files": "tsx scripts/seed-supabase.ts --from-files",
     "scrape:images": "tsx scripts/scrape-bike-images.ts",
     "download:images": "tsx scripts/download-bike-images.ts",
-    "scrape:360": "tsx scripts/scrape-360-frames.ts"
+    "scrape:360": "tsx scripts/scrape-360-frames.ts",
+    "env:pull": "vercel env pull .env.local --yes",
+    "env:list": "vercel env ls",
+    "env:sync": "bash scripts/sync-env.sh",
+    "db:migrate": "supabase db push --linked",
+    "db:diff": "supabase db diff --linked"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.105.0",
