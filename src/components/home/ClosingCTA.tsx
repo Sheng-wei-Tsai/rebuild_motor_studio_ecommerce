@@ -62,17 +62,21 @@ export function ClosingCTA() {
           </div>
           <p
             style={{
-              color: "rgba(244,239,230,0.78)",
+              color: "rgba(244,239,230,0.82)",
               fontFamily: "var(--f-serif)",
               fontSize: "1.05rem",
-              lineHeight: 1.8,
+              lineHeight: 1.85,
               margin: "1.4rem auto 0",
-              maxWidth: "44ch",
+              maxWidth: "46ch",
             }}
           >
-            天母在地維修保養，老偉士專修，二十四年師傅手感。
+            走進店裡聊聊，或先傳 LINE 給我們。
             <br />
-            Local Tianmu service, old-Vespa specialist, twenty-four years of craft.
+            我在天母，等你的車。
+            <br />
+            <span style={{ color: "rgba(244,239,230,0.66)" }}>
+              Walk in and chat, or LINE us first. I&apos;m in Tianmu, waiting for your bike.
+            </span>
           </p>
 
           <div

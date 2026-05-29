@@ -13,31 +13,25 @@ import {
   useReducedMotionFallback,
 } from "./useReducedMotionFallback";
 
+export type CraftCaption = { tc: string; en: string };
+
 type CraftJourneyPinnedProps = {
   frames: string[];
+  captions: CraftCaption[];
+  eyebrow: string;
+  titleTc: string;
+  titleEn: string;
+  intro?: string;
 };
 
-const CAPTIONS: Array<{ tc: string; en: string }> = [
-  { tc: "冷卻液排放", en: "Coolant drain" },
-  { tc: "冷卻液補充", en: "Coolant refill" },
-  { tc: "機油排放", en: "Oil drain" },
-  { tc: "機油濾芯更換", en: "Oil filter swap" },
-  { tc: "機油補注", en: "Oil refill" },
-  { tc: "空氣濾清器", en: "Air filter" },
-  { tc: "火星塞檢查", en: "Spark plug check" },
-  { tc: "普利珠檢查", en: "Variator weights" },
-  { tc: "傳動皮帶", en: "Drive belt" },
-  { tc: "滾輪組", en: "Roller set" },
-  { tc: "傳動箱蓋", en: "Drive cover" },
-  { tc: "前煞車油", en: "Front brake fluid" },
-  { tc: "後煞車油", en: "Rear brake fluid" },
-  { tc: "制動排氣", en: "Brake bleed" },
-  { tc: "螺絲扭力", en: "Torque check" },
-  { tc: "路試準備", en: "Pre-test" },
-  { tc: "路試完成", en: "Road test complete" },
-];
-
-export function CraftJourneyPinned({ frames }: CraftJourneyPinnedProps) {
+export function CraftJourneyPinned({
+  frames,
+  captions,
+  eyebrow,
+  titleTc,
+  titleEn,
+  intro,
+}: CraftJourneyPinnedProps) {
   const ref = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotionFallback();
   const isMobile = useIsMobile();
@@ -47,7 +41,15 @@ export function CraftJourneyPinned({ frames }: CraftJourneyPinnedProps) {
   });
 
   if (reduce || frames.length === 0) {
-    return <CraftJourneyStatic frames={frames} />;
+    return (
+      <CraftJourneyStatic
+        frames={frames}
+        captions={captions}
+        eyebrow={eyebrow}
+        titleTc={titleTc}
+        titleEn={titleEn}
+      />
+    );
   }
 
   const total = frames.length;
@@ -138,7 +140,7 @@ export function CraftJourneyPinned({ frames }: CraftJourneyPinnedProps) {
         >
           <div style={{ maxWidth: "32ch" }}>
             <div className="eyebrow" style={{ color: "var(--brass)" }}>
-              Fig.II · A major service
+              {eyebrow}
             </div>
             <h2
               id="craft-heading"
@@ -148,11 +150,10 @@ export function CraftJourneyPinned({ frames }: CraftJourneyPinnedProps) {
                 fontSize: "clamp(2rem, 4vw, 3.4rem)",
                 lineHeight: 1.05,
                 margin: "0.4rem 0 0.4rem",
+                whiteSpace: "pre-line",
               }}
             >
-              一台 Vespa，
-              <br />
-              十七道工序。
+              {titleTc}
             </h2>
             <div
               className="display-en"
@@ -161,11 +162,29 @@ export function CraftJourneyPinned({ frames }: CraftJourneyPinnedProps) {
                 fontSize: "clamp(1.05rem, 2.2vw, 1.5rem)",
               }}
             >
-              One scooter. Seventeen steps. No shortcuts.
+              {titleEn}
             </div>
+            {intro ? (
+              <p
+                style={{
+                  color: "rgba(244,239,230,0.78)",
+                  fontFamily: "var(--f-serif)",
+                  fontSize: "1rem",
+                  lineHeight: 1.8,
+                  margin: "0.9rem 0 0",
+                  maxWidth: "32ch",
+                }}
+              >
+                {intro}
+              </p>
+            ) : null}
           </div>
 
-          <CaptionDisplay progress={scrollYProgress} total={total} />
+          <CaptionDisplay
+            progress={scrollYProgress}
+            total={total}
+            captions={captions}
+          />
         </div>
       </div>
     </section>
@@ -228,24 +247,26 @@ function FrameLayer({
 function CaptionDisplay({
   progress,
   total,
+  captions,
 }: {
   progress: MotionValue<number>;
   total: number;
+  captions: CraftCaption[];
 }) {
   const [stepIndex, setStepIndex] = useState(0);
 
   useEffect(() => {
     const unsub = progress.on("change", (v) => {
       const next = Math.min(
-        CAPTIONS.length - 1,
+        captions.length - 1,
         Math.max(0, Math.round(v * (total - 1))),
       );
       setStepIndex((prev) => (prev === next ? prev : next));
     });
     return unsub;
-  }, [progress, total]);
+  }, [progress, total, captions.length]);
 
-  const cap = CAPTIONS[stepIndex] ?? CAPTIONS[0];
+  const cap = captions[stepIndex] ?? captions[0];
 
   return (
     <div
@@ -263,7 +284,7 @@ function CaptionDisplay({
         style={{ color: "var(--brass)", marginBottom: "0.4rem" }}
       >
         Step · {String(stepIndex + 1).padStart(2, "0")} /{" "}
-        {String(CAPTIONS.length).padStart(2, "0")}
+        {String(captions.length).padStart(2, "0")}
       </div>
       <div
         style={{
@@ -290,7 +311,19 @@ function CaptionDisplay({
   );
 }
 
-function CraftJourneyStatic({ frames }: { frames: string[] }) {
+function CraftJourneyStatic({
+  frames,
+  captions,
+  eyebrow,
+  titleTc,
+  titleEn,
+}: {
+  frames: string[];
+  captions: CraftCaption[];
+  eyebrow: string;
+  titleTc: string;
+  titleEn: string;
+}) {
   if (frames.length === 0) return null;
   const picks = Array.from(
     new Set([0, Math.floor(frames.length / 2), frames.length - 1]),
@@ -307,7 +340,7 @@ function CraftJourneyStatic({ frames }: { frames: string[] }) {
     >
       <div className="container">
         <div className="eyebrow" style={{ color: "var(--brass)" }}>
-          Fig.II · A major service
+          {eyebrow}
         </div>
         <h2
           id="craft-heading-static"
@@ -315,14 +348,25 @@ function CraftJourneyStatic({ frames }: { frames: string[] }) {
           style={{
             color: "var(--cream)",
             fontSize: "clamp(2rem, 4vw, 3.2rem)",
-            margin: "0.4rem 0 1.5rem",
+            margin: "0.4rem 0 0.4rem",
+            whiteSpace: "pre-line",
           }}
         >
-          一台 Vespa，十七道工序。
+          {titleTc}
         </h2>
+        <div
+          className="display-en"
+          style={{
+            color: "var(--brass)",
+            fontSize: "clamp(1rem, 2vw, 1.4rem)",
+            marginBottom: "1.5rem",
+          }}
+        >
+          {titleEn}
+        </div>
         <div className="grid grid-3" style={{ gap: "1rem" }}>
           {picks.map((i) => {
-            const cap = CAPTIONS[i] ?? CAPTIONS[0];
+            const cap = captions[i] ?? captions[0];
             return (
               <article
                 key={i}
