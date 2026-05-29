@@ -7,7 +7,7 @@ import { motion, useScroll, useTransform } from "framer-motion";
 import { YearCounter } from "./YearCounter";
 import { useReducedMotionFallback } from "./useReducedMotionFallback";
 
-const HERO_IMAGE = "/cases/vespa-gts300-major-service/05.jpg";
+const HERO_IMAGE = "/assets/owner/191104-0005_orig.jpg";
 
 export function HeroParallax() {
   const ref = useRef<HTMLDivElement>(null);
@@ -50,7 +50,7 @@ export function HeroParallax() {
           priority
           fetchPriority="high"
           sizes="100vw"
-          style={{ objectFit: "cover", objectPosition: "center 40%" }}
+          style={{ objectFit: "cover", objectPosition: "center 35%" }}
         />
       </motion.div>
 
@@ -78,7 +78,7 @@ export function HeroParallax() {
           className="eyebrow"
           style={{ color: "var(--brass)", marginBottom: "1.1rem" }}
         >
-          EST. 2017 · TIANMU MOTOR STUDIO
+          Tianmu · 天母 · Since 2002
         </div>
 
         <h1
@@ -86,40 +86,44 @@ export function HeroParallax() {
           className="display"
           style={{
             color: "var(--cream)",
-            fontSize: "clamp(3rem, 8vw, 6.4rem)",
+            fontSize: "clamp(2.8rem, 7.5vw, 6rem)",
             margin: 0,
-            maxWidth: "18ch",
+            maxWidth: "20ch",
           }}
         >
-          二十四年手感，
+          你的車，
           <br />
-          停在你車上。
+          我親手照顧。
         </h1>
 
         <div
           className="display-en"
           style={{
             color: "var(--brass)",
-            fontSize: "clamp(1.5rem, 3.4vw, 2.6rem)",
+            fontSize: "clamp(1.3rem, 3vw, 2.3rem)",
             marginTop: "0.9rem",
           }}
         >
-          Twenty-four years in the grip.
+          Your bike. My hands. Always.
         </div>
 
         <p
           style={{
-            color: "rgba(244,239,230,0.86)",
+            color: "rgba(244,239,230,0.9)",
             fontFamily: "var(--f-serif)",
-            fontSize: "clamp(0.98rem, 1.6vw, 1.15rem)",
-            lineHeight: 1.8,
+            fontSize: "clamp(1rem, 1.7vw, 1.2rem)",
+            lineHeight: 1.85,
             margin: "1.2rem 0 0",
-            maxWidth: "40ch",
+            maxWidth: "44ch",
           }}
         >
-          從 2002 年在坤鴻學藝，到 2017 年自立門戶。一支扳手、一台車，從不馬虎。
+          2002 年，我在坤鴻學徒。2017 年，自己開了好發達。
           <br />
-          From a wrench in 2002 to a shop of our own in 2017. We never cut corners on yours.
+          車經過我這裡，我就把它當自己的。
+          <br />
+          <span style={{ color: "rgba(244,239,230,0.72)" }}>
+            I started as an apprentice in 2002 and opened Haofada in 2017. Every bike that comes through, I treat like my own.
+          </span>
         </p>
 
         <div

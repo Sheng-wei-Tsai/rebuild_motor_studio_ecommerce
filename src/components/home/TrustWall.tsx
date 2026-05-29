@@ -18,9 +18,9 @@ type TrustWallProps = {
 };
 
 const DEFAULT_BACKDROPS = [
-  "/cases/vespa-gts300-major-service/08.jpg",
-  "/cases/vespa-gts300-major-service/12.jpg",
-  "/cases/vespa-gts300-major-service/16.jpg",
+  "/assets/owner/191031-0001_orig.jpg",
+  "/assets/owner/191031-0002_orig.jpg",
+  "/assets/owner/191104-0005_orig.jpg",
 ];
 
 export function TrustWall({
@@ -158,7 +158,9 @@ function TrustWallActive({
                 lineHeight: 1.05,
               }}
             >
-              騎進來，安心騎出去。
+              他們把車交給我，
+              <br />
+              我把心交給車。
             </h2>
 
             <AnimatePresence mode="wait">
@@ -263,7 +265,7 @@ function TrustWallStatic({
             margin: "0.4rem 0 1.5rem",
           }}
         >
-          騎進來，安心騎出去。
+          他們把車交給我，我把心交給車。
         </h2>
         <div className="grid grid-3" style={{ gap: "1rem" }}>
           {testimonials.map((t, i) => (
