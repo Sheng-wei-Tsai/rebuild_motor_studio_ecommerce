@@ -13,6 +13,7 @@ export function newCare(bike: { due: number; records: string[][] }) {
     daily,
     due: bike.due,
     slot: null as string | null,
+    order: null as string | null,
     version: 0,
     sent: 0,
     booked: 0,
@@ -45,6 +46,7 @@ export function reserve(
     return "預約已更新，請重新確認";
   if (action === "cancelSlot") {
     if (!c.slot || c.slot !== slot) return "找不到這筆預約";
+    if (c.order) return "已報到並建立工單，請聯絡店家調整";
     c.slot = null;
     c.cancelled++;
   } else {
@@ -70,7 +72,27 @@ export function resetAfterOil(member: Member, order: Order) {
   c.due = member.mileage[i] + 1000;
   if (c.slot) c.completed++;
   c.slot = null;
+  c.order = null;
   c.version++;
   member.notified[i] = false;
   member.inbox = member.inbox.filter((msg) => msg.bike !== i);
+}
+
+export const flowSteps = ["提醒", "預約", "工單", "領料", "交車", "新週期"];
+// Where one bike sits in reminder → booking → order → pick → delivery → new cycle.
+export function careFlow(member: Member, orders: Order[], i: number) {
+  const c = member.care[i];
+  const order = orders.find((o) => o.id === c.order);
+  if (order) {
+    if (order.stage === "ready") return 4;
+    if (
+      ["working", "extra"].includes(order.stage) ||
+      Object.values(order.picked ?? {}).some((n) => n > 0)
+    )
+      return 3;
+    return 2;
+  }
+  if (c.slot) return 1;
+  if (member.notified[i]) return 0;
+  return c.completed > 0 ? 5 : -1;
 }

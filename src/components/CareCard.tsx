@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { forecast } from "@/lib/care";
+import { careFlow, flowSteps, forecast } from "@/lib/care";
 import { bikes } from "@/lib/demo-line";
 import type { useDemoDesk } from "./useDemoDesk";
 
@@ -12,11 +12,12 @@ export function CareCard({
 }: ReturnType<typeof useDemoDesk>) {
   const [index, setIndex] = useState(() => {
     const n = bikes.findIndex((_, i) => window.location.hash === "#ride-" + i);
-    return n >= 0 ? n : (data?.member.inbox[0]?.bike ?? 0);
+    return n >= 0 ? n : (data?.member?.inbox[0]?.bike ?? 0);
   });
   const [selected, setSelected] = useState("");
-  if (!data?.member.linked) return null;
-  const { member, slots } = data;
+  if (!data?.member?.linked) return null;
+  const member = data.member;
+  const slots = data.slots ?? [];
   const i = index;
   const c = member.care[i];
   const message = member.inbox.find((m) => m.bike === i);
@@ -29,6 +30,20 @@ export function CareCard({
         <strong>換油保養</strong>
         <small>模擬預約 · 台灣時間</small>
       </div>
+      <ol className="flowsteps" aria-label="保養流程">
+        {flowSteps.map((step, n) => {
+          const at = careFlow(member, data.book.orders, i);
+          return (
+            <li
+              key={step}
+              className={n <= at ? "reached" : ""}
+              aria-current={n === at ? "step" : undefined}
+            >
+              {step}
+            </li>
+          );
+        })}
+      </ol>
       <div className="carebody">
         <select
           aria-label="預約車輛"
@@ -52,8 +67,11 @@ export function CareCard({
         </select>
         {c.slot ? (
           <>
-            <strong role="status">已預約換油 · {c.slot}</strong>
-            <button
+            <strong role="status">
+              已預約換油 · {c.slot}
+              {c.order ? " · 已報到 " + c.order : ""}
+            </strong>
+            {!c.order && <button
               disabled={busy}
               onClick={() =>
                 send({
@@ -65,7 +83,7 @@ export function CareCard({
               }
             >
               取消預約
-            </button>
+            </button>}
           </>
         ) : (
           <>

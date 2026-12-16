@@ -13,6 +13,8 @@ import { useDemoDesk } from "./useDemoDesk";
 import { Camera, decode } from "./OrderPick";
 import { labelCode } from "@/lib/picking";
 import { PartLabel } from "./PartLabel";
+import { Replenish } from "./Replenish";
+import { RoleGate } from "./RoleGate";
 import Link from "next/link";
 
 const types = {
@@ -23,7 +25,7 @@ const types = {
 };
 const initial = { materials: materialParts, movements: materialMovements };
 export function MaterialAdminClient() {
-  const { data, error, busy, send } = useDemoDesk(true, true);
+  const { data, error, busy, send, needRole } = useDemoDesk(true, false, "owner");
   const store: Inventory = data?.store ?? initial;
   const ready = !!data?.store && !busy;
   const [id, setId] = useState("universal-wurth-10w40");
@@ -120,6 +122,19 @@ export function MaterialAdminClient() {
           每週銷售報表 ↓
         </button>
       </div>
+      {data ? (
+        <Replenish data={data} busy={busy} send={send} />
+      ) : (
+        !busy && (
+          <RoleGate
+            role="owner"
+            needRole={needRole}
+            busy={busy}
+            login={() => send({ action: "login" })}
+            note="登入後可登記庫存、查看安全庫存與建立模擬採購單。未登入時只顯示公開型錄的參考庫存。"
+          />
+        )
+      )}
       <div className="inventory">
         <section className="panel" id="register">
           <div className="hubbar">
@@ -160,11 +175,6 @@ export function MaterialAdminClient() {
             </small>
           </div>
           {error && <p role="alert">{error}</p>}
-          {!data && !busy && (
-            <button onClick={() => send({ action: "login" })}>
-              重新啟動示範
-            </button>
-          )}
           <div className="pills">
             {(Object.keys(types) as Change[]).map((t) => (
               <button

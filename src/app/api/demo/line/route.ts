@@ -1,18 +1,10 @@
-import { reserve, appointmentSlots, resetAfterOil } from "@/lib/care";
-import { newBook } from "@/lib/orders";
 import { floor } from "@/lib/demo-floor";
-import {
-  clearBays,
-  operate,
-  manualStock,
-  inventory,
-  type OperationState,
-} from "@/lib/demo-operations";
+import { clearBays } from "@/lib/demo-operations";
 import { acceptsDemo } from "@/lib/demo-request";
+import { act, isRole, newSession, view, type Role, type Session } from "@/lib/desk";
 import { NextRequest, NextResponse } from "next/server";
-import { applyEvent, newMember, type Member } from "@/lib/demo-line";
 
-const sessions = new Map<string, OperationState & { member: Member }>();
+const sessions = new Map<string, Session>();
 function expire(key: string, now: number) {
   const session = sessions.get(key);
   if (session) clearBays(floor, session.demoId, now);
@@ -21,12 +13,15 @@ function expire(key: string, now: number) {
 const cookie = "hfd-demo";
 const headers = { "Cache-Control": "private, no-store" };
 
-// Only synthetic accounts exist here. No real LINE token, user ID or push endpoint.
+// Only synthetic accounts exist here. No real LINE token, user ID, database or
+// push endpoint. The requested role must have been granted by an explicit login.
 export async function POST(req: NextRequest) {
   if (!acceptsDemo(req)) return new Response(null, { status: 403 });
   const body = await req.json().catch(() => null);
   if (!body || typeof body.action !== "string")
     return new Response(null, { status: 400 });
+  const role: Role = body.as === undefined ? "rider" : body.as;
+  if (!isRole(role)) return new Response(null, { status: 400 });
   const now = Date.now();
   for (const [key, session] of sessions)
     if (session.expires <= now) expire(key, now);
@@ -37,67 +32,34 @@ export async function POST(req: NextRequest) {
     response.cookies.delete(cookie);
     return response;
   }
-  if (body.action === "login" && !sessions.has(key)) {
-    if (sessions.size >= 500) expire(sessions.keys().next().value!, now);
-    key = crypto.randomUUID();
-    const member = newMember();
-    sessions.set(key, {
-      store: inventory(),
-      book: newBook(member.mileage),
-      demoId: crypto.randomUUID(),
-      member,
-      expires: now + 3600000,
-    });
+  let session = sessions.get(key);
+  if (body.action === "login") {
+    if (!session) {
+      if (sessions.size >= 500) expire(sessions.keys().next().value!, now);
+      key = crypto.randomUUID();
+      session = newSession(now, role);
+      sessions.set(key, session);
+    } else if (!session.roles.includes(role)) session.roles.push(role);
   }
-  const session = sessions.get(key);
   if (!session) return NextResponse.json({ member: null }, { headers });
-  const { book, member, demoId } = session;
-  let message = "";
-  let problem = "";
-  if (
-    ["order", "orderAlerts", "stock", "reserve", "cancelSlot"].includes(
-      body.action,
-    )
-  ) {
-    if (body.demoId !== demoId) problem = "登入狀態已改變，請重新確認";
-    else if (body.action === "reserve" || body.action === "cancelSlot")
-      problem = reserve(member, body, now);
-    else if (body.action === "stock")
-      problem = manualStock(session, body.stock, now);
-    else if (body.action === "order") {
-      if (!body.command || typeof body.command.op !== "string")
-        problem = "請確認工單內容";
-      else {
-        problem = operate(session, floor, member.mileage, body.command, now);
-        if (!problem && body.command.op === "deliver") {
-          const order = session.book.orders.find(
-            (o) => o.id === body.command.id,
-          );
-          if (order) resetAfterOil(member, order);
-        }
-      }
-    } else if (!member.linked || typeof body.enable !== "boolean")
-      problem = "請先模擬綁定 LINE";
-    else book.orderAlerts = body.enable;
-  } else if (!["login", "read"].includes(body.action)) {
-    message = applyEvent(member, body.action, body.index, body.km);
-    if (!member.linked) {
-      book.orderAlerts = false;
-      book.alerts = [];
-    }
-  }
-  const response = NextResponse.json(
-    {
-      member,
-      slots: appointmentSlots(now),
-      book: session.book,
-      demoId,
-      message,
-      problem,
-      store: body.stockView === true ? session.store : undefined,
-    },
-    { headers, status: problem ? 409 : 200 },
-  );
+  if (!session.roles.includes(role))
+    return NextResponse.json(
+      { member: null, role, roles: session.roles, needRole: true },
+      { headers, status: body.action === "read" ? 200 : 403 },
+    );
+  const result = act(session, role, body, floor, now);
+  const payload = {
+    ...view(session, role, now, {
+      stockView: body.stockView === true,
+      insightDays: body.insightDays,
+    }),
+    message: result.message,
+    problem: result.problem,
+  };
+  const response = NextResponse.json(payload, {
+    headers,
+    status: result.denied ? 403 : result.problem ? 409 : 200,
+  });
   if (body.action === "login")
     response.cookies.set(cookie, key, {
       httpOnly: true,

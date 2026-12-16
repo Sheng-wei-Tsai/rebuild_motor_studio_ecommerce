@@ -1,5 +1,7 @@
 "use client";
-import { forecast } from "@/lib/care";
+import { careFlow, flowSteps, forecast } from "@/lib/care";
+import { money } from "@/lib/orders";
+import type { Desk } from "@/components/useDemoDesk";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -21,12 +23,14 @@ async function simulate(
     member: Member | null;
     book?: OrderBook;
     message?: string;
+    history?: Desk["history"];
   }>;
 }
 
 export default function Garage() {
   const [member, setMember] = useState<Member | null>(null);
   const [book, setBook] = useState<OrderBook>();
+  const [history, setHistory] = useState<Desk["history"]>();
   const [busy, setBusy] = useState(true);
   const [index, setIndex] = useState(0);
   const [km, setKm] = useState("");
@@ -39,6 +43,7 @@ export default function Garage() {
         if (active) {
           setMember(r.member);
           setBook(r.book);
+          setHistory(r.history);
         }
       })
       .catch(() => {
@@ -61,6 +66,7 @@ export default function Garage() {
       );
       setMember(r.member);
       setBook(r.book);
+      setHistory(r.history);
       setMessage(r.message ?? "");
       if (action === "mileage" || action === "logout") setKm("");
       if (!r.member) setIndex(0);
@@ -183,8 +189,27 @@ export default function Garage() {
                   依前兩筆示範履歷估算，每天約 {member.care[index].daily}{" "}
                   km。模擬週期為 1,000 km，實際請依原廠手冊。
                 </p>
+                <ol className="flowsteps" aria-label="保養流程">
+                  {flowSteps.map((step, n) => {
+                    const at = careFlow(member, book?.orders ?? [], index);
+                    return (
+                      <li
+                        key={step}
+                        className={n <= at ? "reached" : ""}
+                        aria-current={n === at ? "step" : undefined}
+                      >
+                        {step}
+                      </li>
+                    );
+                  })}
+                </ol>
                 {member.care[index].slot && (
-                  <b>已預約換油 · {member.care[index].slot}</b>
+                  <b>
+                    已預約換油 · {member.care[index].slot}
+                    {member.care[index].order
+                      ? " · 已報到 " + member.care[index].order
+                      : ""}
+                  </b>
                 )}
                 <Link href={"/line#ride-" + index}>
                   到 LINE {member.care[index].slot ? "管理預約" : "一鍵預約"} →
@@ -214,6 +239,32 @@ export default function Garage() {
                   <span>{reading} km</span>
                 </div>
               ))}
+              {history && (
+                <>
+                  <div className="hubbar">
+                    <h3>我的消費紀錄</h3>
+                    <small>
+                      {history.count} 次 · 累計 {money(history.spend)}
+                    </small>
+                  </div>
+                  {history.visits
+                    .filter((v) => v.bike === bike.name)
+                    .map((v) => (
+                      <div className="history" key={v.at + (v.order ?? "")}>
+                        <small>
+                          {new Date(v.at).toLocaleDateString("zh-TW", {
+                            timeZone: "Asia/Taipei",
+                          })}
+                        </small>
+                        <span>{v.items.join("、")}</span>
+                        <b>{money(v.amount)}</b>
+                      </div>
+                    ))}
+                  <small>
+                    只有您本人看得到這份紀錄；店主分析時只看到遮罩後的姓名與電話。
+                  </small>
+                </>
+              )}
             </section>
             <section className="panel">
               <div className="hubbar">

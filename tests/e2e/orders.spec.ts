@@ -39,6 +39,7 @@ test("owner creates, rider approves, shop completes and LINE previews pickup", a
   await click("開啟工單提醒");
   await expect(page.getByText("關閉工單提醒")).toBeVisible();
   await page.getByText(/切換店主演示/).click();
+  await click("以店主身分登入");
   await click("＋ 新增工單");
   await page.getByLabel("更換機油 數量").selectOption("1");
   await click("送出報價");
@@ -53,12 +54,14 @@ test("owner creates, rider approves, shop completes and LINE previews pickup", a
   await page.getByRole("checkbox").check();
   await click("同意報價");
   await expect(page.getByText("已同意報價", { exact: true })).toBeVisible();
-  await page.getByText(/切換店主視角/).click();
+  await page.getByText(/切換技師視角/).click();
+  await click("以技師身分登入");
+  await expect(page.getByText("NT$")).toHaveCount(0);
   await click("開始施工");
   const session = async () =>
     (
       await page.request.post("/api/demo/line", {
-        data: { action: "read", stockView: true },
+        data: { action: "read", stockView: true, as: "owner" },
       })
     ).json();
   const floor = async () => (await page.request.get("/api/demo/shop")).json();
@@ -79,8 +82,9 @@ test("owner creates, rider approves, shop completes and LINE previews pickup", a
   await page.getByText(/切換車主視角/).click();
   await click("拒絕追加");
   await expect(page.getByText("已授權 · NT$ 450")).toBeVisible();
-  await page.getByText(/切換店主視角/).click();
+  await page.getByText(/切換技師視角/).click();
   await click("完工待取車");
+  await page.getByText(/切換店主視角/).click();
   await click("確認交車");
   expect((await floor()).states[bay]).toBe("free");
   await expect(page.getByText("已交車", { exact: true })).toBeVisible();
@@ -129,6 +133,7 @@ test("read a label from the materials page, confirm once, then reverse the issue
     buffer: Buffer.from(url!.split(",")[1], "base64"),
   };
   await page.goto("/admin/orders");
+  await page.getByRole("button", { name: "以店主身分登入" }).click();
   const input = page.locator("input[type=file]");
   await input.setInputFiles(image);
   await expect(page.getByText(/庫存 16 → 15/)).toBeVisible();
@@ -152,6 +157,8 @@ test("stock camera reads a synthetic QR video and stops before confirmation", as
   page,
 }) => {
   await page.goto("/admin/materials");
+  await page.getByRole("button", { name: "以店主身分登入" }).click();
+  await expect(page.locator("#replenish")).toBeVisible();
   await page.getByText("查看與下載材料 QR 標籤").click();
   await expect(page.getByRole("link", { name: /下載 QR/ })).toBeVisible();
   await page.evaluate(() => {

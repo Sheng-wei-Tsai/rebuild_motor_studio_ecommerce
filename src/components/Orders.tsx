@@ -17,6 +17,8 @@ import {
 import { OrderPick } from "./OrderPick";
 import type { MaterialPart } from "@/types/materials";
 import { useDemoDesk } from "./useDemoDesk";
+import { RoleBadge, RoleGate } from "./RoleGate";
+import { roleName, type Role } from "@/lib/roles";
 
 function Quote({
   initial = [],
@@ -83,16 +85,18 @@ function Quote({
 function Detail({
   order,
   materials,
-  owner,
+  role,
   busy,
   submit,
 }: {
   order: Order;
   materials?: MaterialPart[];
-  owner: boolean;
+  role: Role;
   busy: boolean;
   submit: (cmd: OrderCommand) => Promise<boolean>;
 }) {
+  const owner = role === "owner";
+  const tech = role === "tech";
   const [editing, setEditing] = useState(false);
   const [consent, setConsent] = useState(false);
   const [cancel, setCancel] = useState(false);
@@ -134,12 +138,14 @@ function Detail({
       <div className="hubbar">
         <h3>{stages[stage]}</h3>
         <strong>
-          {stage === "cancelled" || stage === "revise"
+          {stage === "cancelled" || stage === "revise" || tech
             ? ""
             : money(price + proposed)}
         </strong>
       </div>
-      {!!order.approved.length && <b>已授權 · {money(price)}</b>}
+      {!!order.approved.length && (
+        <b>已授權{tech ? "工項" : " · " + money(price)}</b>
+      )}
       {[order.approved, order.pending].map(
         (lines, k) =>
           lines.length > 0 && (
@@ -151,22 +157,22 @@ function Detail({
                     : stage === "revise"
                       ? "退回的報價"
                       : "待授權項目"}{" "}
-                  · {money(proposed)}
+                  {tech ? "" : " · " + money(proposed)}
                 </b>
               )}
               {lines.map(({ part, qty }, n) => (
                 <div className="orderrow" key={n}>
                   <span>{catalog[part].name}</span>
                   <small>
-                    {money(catalog[part].price)} × {qty}
+                    {tech ? "" : money(catalog[part].price)} × {qty}
                   </small>
-                  <b>{money(catalog[part].price * qty)}</b>
+                  <b>{tech ? "" : money(catalog[part].price * qty)}</b>
                 </div>
               ))}
             </div>
           ),
       )}
-      {owner ? (
+      {owner || tech ? (
         <>
           {materials &&
             ["approved", "working", "extra", "ready", "done"].includes(
@@ -180,7 +186,8 @@ function Detail({
               />
             )}
           {waiting && <p>等車主確認後再繼續。可切至車主視角試用。</p>}
-          {(stage === "quote" || stage === "revise" || stage === "approved") &&
+          {owner &&
+            (stage === "quote" || stage === "revise" || stage === "approved") &&
             !editing && (
               <div className="pills">
                 {stage === "revise" && (
@@ -197,7 +204,7 @@ function Detail({
                 )}
               </div>
             )}
-          {stage === "approved" && (
+          {tech && stage === "approved" && (
             <button
               disabled={busy}
               className="primary"
@@ -206,7 +213,7 @@ function Detail({
               開始施工
             </button>
           )}
-          {stage === "working" && !editing && (
+          {tech && stage === "working" && !editing && (
             <>
               <div className="pills">
                 <button disabled={busy} onClick={() => setEditing(true)}>
@@ -236,7 +243,7 @@ function Detail({
               </details>
             </>
           )}
-          {editing && (
+          {editing && (owner || stage === "working") && (
             <Quote
               extra={stage === "working"}
               initial={stage === "revise" ? order.pending : []}
@@ -247,7 +254,7 @@ function Detail({
               cancel={() => setEditing(false)}
             />
           )}
-          {stage === "ready" && (
+          {owner && stage === "ready" && (
             <button
               disabled={busy}
               className="primary"
@@ -334,8 +341,56 @@ function Detail({
     </article>
   );
 }
-export function Orders({ owner }: { owner: boolean }) {
-  const { data, busy, error, send } = useDemoDesk(owner);
+const views: Record<Role, { stamp: string; title: string; href: string }> = {
+  owner: { stamp: "SERVICE DESK", title: "數位工單", href: "/admin/orders" },
+  tech: { stamp: "TECHNICIAN", title: "技師工作單", href: "/tech" },
+  rider: { stamp: "MY SERVICE", title: "我的工單", href: "/orders" },
+};
+function Bookings({
+  data,
+  busy,
+  checkin,
+}: {
+  data: NonNullable<ReturnType<typeof useDemoDesk>["data"]>;
+  busy: boolean;
+  checkin: (bike: number) => void;
+}) {
+  const rows = (data.member?.care ?? []).flatMap((c, i) =>
+    c.slot ? [{ ...c, bike: i, slot: c.slot }] : [],
+  );
+  return (
+    <section className="bookings">
+      <h3>保養預約 · {data.customer?.name}（{data.customer?.phone}）</h3>
+      {rows.length ? (
+        rows.map((r) => (
+          <div className="history" key={r.bike}>
+            <span>
+              <b>{bikes[r.bike].name}</b>
+              <br />
+              <small>{r.slot}（台灣）</small>
+            </span>
+            {r.order ? (
+              <small>已報到 · {r.order}</small>
+            ) : (
+              <button disabled={busy} onClick={() => checkin(r.bike)}>
+                報到建立工單
+              </button>
+            )}
+          </div>
+        ))
+      ) : (
+        <small>目前沒有 LINE 預約。</small>
+      )}
+    </section>
+  );
+}
+export function Orders({ role }: { role: Role }) {
+  const owner = role === "owner";
+  const { data, busy, error, send, needRole } = useDemoDesk(
+    role !== "rider",
+    false,
+    role,
+  );
   const [selected, setSelected] = useState(() =>
     typeof window === "undefined" ? "" : window.location.hash.slice(1),
   );
@@ -348,26 +403,24 @@ export function Orders({ owner }: { owner: boolean }) {
   const available = bikes.findIndex((_, i) => openBike(i));
   return (
     <div className="hub container orderdesk">
-      <div className="stamp">
-        {owner ? "SERVICE DESK" : "MY SERVICE"}　/　模擬工單
-      </div>
+      <div className="stamp">{views[role].stamp}　/　模擬工單</div>
       <div className="hubbar">
-        <h1>{owner ? "數位工單" : "我的工單"}</h1>
+        <h1>{views[role].title}</h1>
         <div className="pills">
-          <Link
-            href={
-              (owner ? "/orders" : "/admin/orders") +
-              (order ? "#" + order.id : "")
-            }
-          >
-            {owner ? "切換車主視角" : "切換店主視角"} ↗
-          </Link>
-          {owner && <Link href="/workshop">3D 維修現場 ↗</Link>}
+          {data && <RoleBadge role={role} />}
+          {(Object.keys(views) as Role[])
+            .filter((r) => r !== role)
+            .map((r) => (
+              <Link key={r} href={views[r].href + (order ? "#" + order.id : "")}>
+                切換{roleName[r]}視角 ↗
+              </Link>
+            ))}
+          {role !== "rider" && <Link href="/workshop">3D 維修現場 ↗</Link>}
           <Link href="/line">LINE 圖文選單 ↗</Link>
         </div>
       </div>
       <p>
-        同一瀏覽器可切換兩個示範角色。開工與核准追加時會扣模擬庫存，不會收款。
+        店主、技師、車主需分別登入，伺服器依身分檢查每個操作並只回傳必要資料。開工與核准追加時會扣模擬庫存，不會收款。
       </p>
       {error && (
         <p className="warning" role="alert">
@@ -375,20 +428,38 @@ export function Orders({ owner }: { owner: boolean }) {
         </p>
       )}
       {!data ? (
-        <section className="panel">
-          <h2>試用數位工單</h2>
-          <p>登入後會提供一張待確認的範例工單。登出或一小時後清除。</p>
-          <button
-            disabled={busy}
-            className="primary"
-            onClick={() => send({ action: "login" })}
-          >
-            使用模擬帳號登入
-          </button>
-        </section>
+        role === "rider" && !needRole ? (
+          <section className="panel">
+            <h2>試用數位工單</h2>
+            <p>登入後會提供一張待確認的範例工單。登出或一小時後清除。</p>
+            <button
+              disabled={busy}
+              className="primary"
+              onClick={() => send({ action: "login" })}
+            >
+              使用模擬帳號登入
+            </button>
+          </section>
+        ) : (
+          <RoleGate
+            role={role}
+            needRole={needRole}
+            busy={busy}
+            login={() => send({ action: "login" })}
+          />
+        )
       ) : (
         <div className="ordergrid">
           <aside>
+            {owner && (
+              <Bookings
+                data={data}
+                busy={busy}
+                checkin={(bike) =>
+                  send({ action: "order", command: { op: "checkin", bike } })
+                }
+              />
+            )}
             {owner && (
               <button
                 className="primary"
@@ -416,12 +487,14 @@ export function Orders({ owner }: { owner: boolean }) {
                 <b>{bikes[o.bike].name}</b>
               </button>
             ))}
-            <Link href="/line">
-              {data.book.orderAlerts
-                ? "已開啟 LINE 工單提醒"
-                : "設定 LINE 工單提醒"}{" "}
-              →
-            </Link>
+            {role === "rider" && (
+              <Link href="/line">
+                {data.book.orderAlerts
+                  ? "已開啟 LINE 工單提醒"
+                  : "設定 LINE 工單提醒"}{" "}
+                →
+              </Link>
+            )}
           </aside>
           {creating && owner ? (
             <article className="panel">
@@ -461,7 +534,7 @@ export function Orders({ owner }: { owner: boolean }) {
             order && (
               <Detail
                 key={data.demoId + order.id + ":" + order.log.length}
-                owner={owner}
+                role={role}
                 order={order}
                 materials={data.store?.materials}
                 busy={busy}

@@ -1102,3 +1102,19 @@ body:has(.hub) {background:#f2f3f5}
 .phone .conversation:empty {display:none}
 .phone .carecard+.conversation {min-height:0;padding-top:0;padding-bottom:0}
 @media(max-width:520px){.carecard {margin:10px}.carebody {padding:10px}.carehead {padding:12px}}
+.rolebadge {font:700 13px Arial;border:1px solid #d8dbe0;border-radius:999px;padding:5px 12px;background:#f5f6f8}
+.rolebadge[data-role=owner]{border-color:#ed1c24;color:#c21920}
+.rolebadge[data-role=tech]{border-color:#1d4ed8;color:#1d4ed8}
+.rolebadge[data-role=rider]{border-color:#06a04a;color:#057a39}
+.flowsteps {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;list-style:none;padding:0;margin:12px 0;font-size:12px;text-align:center}
+.flowsteps li {padding:7px 2px;border-radius:7px;background:#f1f2f4;color:#6b7079}
+.flowsteps li.reached {background:#111;color:#fff}
+.flowsteps li[aria-current=step] {background:#ed1c24;color:#fff}
+.replenish {display:grid;font-size:14px;overflow-x:auto}
+.replenish > div {display:grid;grid-template-columns:1.6fr .7fr .7fr .7fr .8fr .9fr 1.2fr;gap:8px;align-items:center;padding:9px 0;border-top:1px solid #e1e3e6;min-width:760px}
+.replenish > div:first-child {font-weight:700;color:#50545c;border-top:0}
+.stockstate {font-weight:700;font-size:12px;border-radius:999px;padding:2px 8px;justify-self:start}
+.stockstate[data-s=shortage]{background:#fde2e2;color:#b91c1c}
+.stockstate[data-s=belowSafety]{background:#ffedd5;color:#c2410c}
+.stockstate[data-s=reorder]{background:#fef9c3;color:#854d0e}
+.stockstate[data-s=ok]{background:#dcfce7;color:#166534}
