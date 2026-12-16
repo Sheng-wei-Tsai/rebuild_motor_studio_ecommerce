@@ -28,9 +28,10 @@ test("rider opts in, books in LINE, owner sees slot and cancellation, demo stays
   expect(other.status()).toBe(409);
   expect(JSON.stringify(await other.json())).not.toContain(demoId);
   await page.goto("/admin/insights");
+  await click("以店主身分登入");
   await expect(page.locator("main time")).toContainText(slot);
   await click("近 90 天");
-  await expect(page.getByText(/450 人收到提醒/)).toBeVisible();
+  await expect(page.getByText(/提醒\s*450/)).toBeVisible();
   await page.goto("/line");
   await click("取消預約");
   await expect(page.getByLabel("保養時段")).toBeVisible();

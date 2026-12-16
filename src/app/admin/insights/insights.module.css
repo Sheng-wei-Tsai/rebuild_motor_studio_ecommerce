@@ -140,3 +140,29 @@
     gap: 8px;
   }
 }
+.money {
+  font-size: clamp(30px, 3.4vw, 46px) !important;
+}
+.table {
+  display: grid;
+  font-size: 14px;
+  margin: 12px 0;
+  overflow-x: auto;
+}
+.table > div {
+  display: grid;
+  grid-template-columns: 1.3fr 1.3fr 0.9fr 1.1fr 1.1fr;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid #e1e3e6;
+  min-width: 640px;
+}
+.table > div:first-child {
+  font-weight: 700;
+  border-top: 0;
+  color: #50545c;
+}
+.table small {
+  color: #6b7079;
+  margin-left: 4px;
+}

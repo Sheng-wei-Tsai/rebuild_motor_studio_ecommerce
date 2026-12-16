@@ -5,12 +5,23 @@ import type { OrderBook, OrderCommand } from "@/lib/orders";
 
 import type { Inventory } from "@/lib/demo-stock";
 import type { StockRequest } from "@/lib/demo-operations";
-type Desk = {
-  slots: string[];
+import type { ownerView, riderView } from "@/lib/desk";
+import type { Role } from "@/lib/roles";
+type Owner = ReturnType<typeof ownerView>;
+type Rider = ReturnType<typeof riderView>;
+export type Desk = {
+  role: Role;
+  roles: Role[];
+  slots?: string[];
   store?: Inventory;
-  member: Member;
+  member?: Member;
   book: OrderBook;
   demoId: string;
+  history?: Rider["history"];
+  customer?: Owner["customer"];
+  purchases?: Owner["purchases"];
+  replenish?: Owner["replenish"];
+  insights?: Owner["insights"];
 };
 type RequestBody = {
   action:
@@ -24,16 +35,24 @@ type RequestBody = {
     | "stop"
     | "reserve"
     | "cancelSlot"
-    | "stock";
+    | "stock"
+    | "purchase";
   slot?: string;
   index?: number;
   version?: number;
   stock?: StockRequest;
   enable?: boolean;
-  command?: OrderCommand;
+  command?: Omit<OrderCommand, "op"> & { op: OrderCommand["op"] | "checkin" };
+  purchase?: { op: "order" | "receive"; id: string; qty?: number; version: number };
 };
-export function useDemoDesk(stockView = false, startDemo = false) {
+export function useDemoDesk(
+  stockView = false,
+  startDemo = false,
+  role: Role = "rider",
+  insightDays?: 30 | 90,
+) {
   const [data, setData] = useState<Desk | null>(null);
+  const [needRole, setNeedRole] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const lock = useRef(false);
@@ -52,13 +71,22 @@ export function useDemoDesk(stockView = false, startDemo = false) {
         const response = await fetch("/api/demo/line", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ index: 0, ...body, demoId, stockView }),
+          body: JSON.stringify({
+            index: 0,
+            ...body,
+            demoId,
+            stockView,
+            insightDays,
+            as: role,
+          }),
         });
         const result = await response.json();
         if (stamp !== seq.current) return false;
-        setData(result.member ? result : null);
+        const ok = result.role === role && typeof result.demoId === "string";
+        setData(ok ? result : null);
+        setNeedRole(!!result.needRole);
         if (!response.ok) throw Error(result.problem || "無法更新，請重試");
-        if (!read && !result.member) throw Error("模擬帳號已過期，請重新登入");
+        if (!read && !ok) throw Error("模擬帳號已過期，請重新登入");
         if (read) setError((e) => (e === "連線失敗，請稍後重試" ? "" : e));
         return true;
       } catch (e) {
@@ -74,7 +102,7 @@ export function useDemoDesk(stockView = false, startDemo = false) {
         if (stamp === seq.current) setBusy(false);
       }
     },
-    [stockView],
+    [stockView, role, insightDays],
   );
   useEffect(() => {
     const sequence = seq;
@@ -98,6 +126,7 @@ export function useDemoDesk(stockView = false, startDemo = false) {
     data,
     busy,
     error,
+    needRole,
     send: (body: RequestBody) => run(body, data?.demoId),
   };
 }

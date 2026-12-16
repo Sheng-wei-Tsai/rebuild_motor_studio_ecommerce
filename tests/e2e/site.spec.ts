@@ -87,6 +87,7 @@ test("owner can review materials and record an inventory sale", async ({
   page,
 }) => {
   await page.goto("/admin/materials");
+  await page.getByRole("button", { name: "以店主身分登入" }).click();
 
   await expect(
     page.getByRole("heading", { name: /材料庫存後台/ }),
@@ -175,10 +176,9 @@ test("public workshop exposes only summary fields", async ({
   ).toBe(403);
 });
 
-test("parts receipt survives refresh in the demo session", async ({
-  page,
-}) => {
+test("parts receipt survives refresh in the demo session", async ({ page }) => {
   await page.goto("/admin/materials");
+  await page.getByRole("button", { name: "以店主身分登入" }).click();
   await page.getByRole("button", { name: "進貨", exact: true }).click();
   await page.getByLabel("數量").fill("2");
   await page.getByRole("button", { name: "登記進貨" }).click();

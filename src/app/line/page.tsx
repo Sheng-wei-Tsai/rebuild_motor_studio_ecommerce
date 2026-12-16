@@ -47,7 +47,8 @@ export default function LineMenu() {
   const [show, setShow] = useState(true);
   const desk = useDemoDesk();
   const { data, send, busy, error } = desk;
-  const linked = data?.member.linked;
+  const linked = data?.member?.linked;
+  const reminder = !!data?.member?.reminder;
   const alerts = data?.book.orderAlerts;
   return (
     <div className="hub container linepage">
@@ -100,13 +101,13 @@ export default function LineMenu() {
               <button
                 role="switch"
                 aria-label="智慧換油提醒"
-                aria-checked={data.member.reminder}
+                aria-checked={reminder}
                 disabled={busy}
                 onClick={() =>
-                  send({ action: data.member.reminder ? "stop" : "subscribe" })
+                  send({ action: reminder ? "stop" : "subscribe" })
                 }
               >
-                {data.member.reminder ? "已開啟" : "已關閉"}
+                {reminder ? "已開啟" : "已關閉"}
               </button>
             </div>
           )}
