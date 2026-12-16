@@ -6,6 +6,7 @@ import type { OrderBook, OrderCommand } from "@/lib/orders";
 import type { Inventory } from "@/lib/demo-stock";
 import type { StockRequest } from "@/lib/demo-operations";
 type Desk = {
+  slots: string[];
   store?: Inventory;
   member: Member;
   book: OrderBook;
@@ -19,7 +20,14 @@ type RequestBody = {
     | "unbind"
     | "orderAlerts"
     | "order"
+    | "subscribe"
+    | "stop"
+    | "reserve"
+    | "cancelSlot"
     | "stock";
+  slot?: string;
+  index?: number;
+  version?: number;
   stock?: StockRequest;
   enable?: boolean;
   command?: OrderCommand;
@@ -44,7 +52,7 @@ export function useDemoDesk(stockView = false, startDemo = false) {
         const response = await fetch("/api/demo/line", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...body, demoId, index: 0, stockView }),
+          body: JSON.stringify({ index: 0, ...body, demoId, stockView }),
         });
         const result = await response.json();
         if (stamp !== seq.current) return false;

@@ -1088,3 +1088,17 @@ body:has(.hub) {background:#f2f3f5}
   .labelsheet .partlabel canvas {width:32mm;grid-row:span 2}
   .labelsheet .partlabel p {margin:0}
 }
+
+.careforecast {margin:20px 0;padding:20px;background:#f5f6f7;border-left:4px solid var(--red)}
+.careforecast h3 {margin:8px 0;font-size:24px}
+.careforecast a {display:block;color:#076339;font-weight:bold;margin-top:10px}
+.carecard {background:white;margin:16px;border-radius:14px;overflow:hidden}
+.carehead {display:flex;align-items:center;justify-content:space-between;background:#15171b;color:white;padding:13px 16px;gap:6px;flex-wrap:wrap}
+.carehead strong {border-left:4px solid var(--red);padding-left:10px}
+.carehead small {color:#eee}
+.carebody {display:grid;grid-template-columns:minmax(0,1fr);padding:14px;gap:10px;line-height:1.5;font-size:15px}
+.carebody select {width:100%;padding-inline:8px}
+.carebody [role=alert] {color:#ab1420}
+.phone .conversation:empty {display:none}
+.phone .carecard+.conversation {min-height:0;padding-top:0;padding-bottom:0}
+@media(max-width:520px){.carecard {margin:10px}.carebody {padding:10px}.carehead {padding:12px}}

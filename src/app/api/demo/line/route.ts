@@ -1,3 +1,4 @@
+import { reserve, appointmentSlots, resetAfterOil } from "@/lib/care";
 import { newBook } from "@/lib/orders";
 import { floor } from "@/lib/demo-floor";
 import {
@@ -53,14 +54,28 @@ export async function POST(req: NextRequest) {
   const { book, member, demoId } = session;
   let message = "";
   let problem = "";
-  if (["order", "orderAlerts", "stock"].includes(body.action)) {
+  if (
+    ["order", "orderAlerts", "stock", "reserve", "cancelSlot"].includes(
+      body.action,
+    )
+  ) {
     if (body.demoId !== demoId) problem = "登入狀態已改變，請重新確認";
+    else if (body.action === "reserve" || body.action === "cancelSlot")
+      problem = reserve(member, body, now);
     else if (body.action === "stock")
       problem = manualStock(session, body.stock, now);
     else if (body.action === "order") {
       if (!body.command || typeof body.command.op !== "string")
         problem = "請確認工單內容";
-      else problem = operate(session, floor, member.mileage, body.command, now);
+      else {
+        problem = operate(session, floor, member.mileage, body.command, now);
+        if (!problem && body.command.op === "deliver") {
+          const order = session.book.orders.find(
+            (o) => o.id === body.command.id,
+          );
+          if (order) resetAfterOil(member, order);
+        }
+      }
     } else if (!member.linked || typeof body.enable !== "boolean")
       problem = "請先模擬綁定 LINE";
     else book.orderAlerts = body.enable;
@@ -74,6 +89,7 @@ export async function POST(req: NextRequest) {
   const response = NextResponse.json(
     {
       member,
+      slots: appointmentSlots(now),
       book: session.book,
       demoId,
       message,
