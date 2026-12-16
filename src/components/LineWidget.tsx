@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -37,7 +38,7 @@ export function LineWidget() {
     ]);
   };
 
-  if (pathname === "/booking" || pathname === "/contact") return null;
+  if (pathname.startsWith("/admin") || pathname === "/garage" || pathname === "/workshop" || pathname === "/booking" || pathname === "/contact") return null;
 
   if (!open) {
     return (
@@ -63,6 +64,8 @@ export function LineWidget() {
         ))}
       </div>
       <div className="quick-replies">
+        <Link href="/garage" onClick={()=>setOpen(false)}>我的車庫</Link>
+        <Link href="/workshop" onClick={()=>setOpen(false)}>候時查詢</Link>
         {quickReplies.map((reply) => (
           <button key={reply.id} type="button" onClick={() => sendQuickReply(reply.label, reply.reply)}>
             {reply.label}
