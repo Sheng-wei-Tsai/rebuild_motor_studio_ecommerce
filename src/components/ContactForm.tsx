@@ -1,55 +1,19 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useState } from "react";
+import { shopInfo } from "@/lib/data";
 
 export function ContactForm() {
-  const [status, setStatus] = useState("");
-  const [error, setError] = useState("");
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setStatus("");
-    setError("");
-    const formData = new FormData(event.currentTarget);
-    const payload = {
-      name: String(formData.get("name") ?? ""),
-      phone: String(formData.get("phone") ?? ""),
-      message: String(formData.get("message") ?? ""),
-    };
-
-    const response = await fetch("/api/contact", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const result = await response.json() as { ok: boolean; error?: string };
-    if (!result.ok) {
-      setError(result.error ?? "表單送出失敗");
-      return;
-    }
-    setStatus("訊息已收到。正式上線前需要接 email 或 LINE push 通知。");
-    event.currentTarget.reset();
-  }
-
+  const [note, setNote] = useState("");
   return (
-    <form className="card grid" onSubmit={handleSubmit} style={{ padding: "1rem" }}>
-      <div className="grid grid-2">
-        <div className="field">
-          <label htmlFor="contact-name">姓名</label>
-          <input id="contact-name" name="name" autoComplete="name" required />
-        </div>
-        <div className="field">
-          <label htmlFor="contact-phone">電話</label>
-          <input id="contact-phone" name="phone" autoComplete="tel" required />
-        </div>
-      </div>
-      <div className="field">
-        <label htmlFor="contact-message">訊息</label>
-        <textarea id="contact-message" name="message" required />
-      </div>
-      <button className="button button-red" type="submit">送出訊息</button>
-      {error && <div className="error">{error}</div>}
-      {status && <div className="status" role="status">{status}</div>}
-    </form>
+    <div className="card grid" style={{ padding: "1.5rem" }}>
+      <h2>電話諮詢備忘</h2>
+      <p>內容只在此頁顯示，不會傳給門市。請勿填入姓名、電話或車牌。</p>
+      <label className="field">想問師傅的問題
+        <textarea value={note} onChange={e => setNote(e.target.value)} autoComplete="off" placeholder="車型、遇到的問題、發生的時間" />
+      </label>
+      <button type="button" className="button button-ghost" onClick={() => setNote("")}>清除備忘</button>
+      <a className="button button-red" href={shopInfo.telHref}>電話諮詢 {shopInfo.phone}</a>
+    </div>
   );
 }
