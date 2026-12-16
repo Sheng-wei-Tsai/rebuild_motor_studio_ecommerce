@@ -7,6 +7,9 @@ export default function Owner() {
       <div className="hubbar">
         <h1>店主工作台</h1>
         <div className="pills">
+          <Link href="/admin/insights" className="action">
+            顧客行為分析 →
+          </Link>
           <Link href="/admin/orders" className="action">
             數位工單 →
           </Link>

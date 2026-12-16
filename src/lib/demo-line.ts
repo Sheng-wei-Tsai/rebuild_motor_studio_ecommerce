@@ -1,3 +1,4 @@
+import { forecast, newCare } from "./care";
 export const bikes = [
   {
     name: "SYM JET SL+ 158",
@@ -21,13 +22,15 @@ export const bikes = [
   },
 ];
 // Simulate the Messaging API push contract locally. Never include vehicle or identity data.
-export function oilReminder() {
+export function oilReminder(early = false) {
   return {
     to: "mock-recipient",
     messages: [
       {
         type: "text" as const,
-        text: "好發達提醒您，有一項機油保養計畫已到期。請至我的車庫查看。",
+        text: early
+          ? "好發達提醒您，機油保養時間快到了，可提前預約。"
+          : "好發達提醒您，有一項機油保養計畫已到期。請至我的車庫查看。",
       },
     ],
   };
@@ -38,7 +41,8 @@ export function newMember() {
     reminder: false,
     mileage: bikes.map((b) => b.km),
     notified: bikes.map(() => false),
-    inbox: [] as string[],
+    care: bikes.map(newCare),
+    inbox: [] as { bike: number; text: string }[],
   };
 }
 export type Member = ReturnType<typeof newMember>;
@@ -63,7 +67,7 @@ export function applyEvent(
     case "unbind":
       member.linked = member.reminder = false;
       member.inbox = [];
-      member.notified.fill(false);
+      // Clearing the chat does not reset a vehicle’s maintenance cycle.
       break;
     case "subscribe":
       if (!member.linked) return "請先綁定";
@@ -89,11 +93,21 @@ export function applyEvent(
   }
   let count = 0;
   if (member.linked && member.reminder) {
-    bikes.forEach((bike, i) => {
-      if (!member.notified[i] && member.mileage[i] >= bike.due) {
-        member.notified[i] = true;
-        member.inbox.unshift(oilReminder().messages[0].text);
-        count++;
+    bikes.forEach((_, i) => {
+      const { soon, remaining } = forecast(member, i);
+      const current = member.inbox.find((msg) => msg.bike === i);
+      if (current) current.text = oilReminder(remaining > 0).messages[0].text;
+      if (!current && soon && !member.care[i].slot) {
+        // Rebinding restores the card without sending another notification.
+        if (!member.notified[i]) {
+          member.notified[i] = true;
+          member.care[i].sent++;
+          count++;
+        }
+        member.inbox.unshift({
+          bike: i,
+          text: oilReminder(remaining > 0).messages[0].text,
+        });
       }
     });
   }

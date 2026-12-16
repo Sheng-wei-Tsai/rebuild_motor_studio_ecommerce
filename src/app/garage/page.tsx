@@ -1,4 +1,5 @@
 "use client";
+import { forecast } from "@/lib/care";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -69,7 +70,7 @@ export default function Garage() {
       setBusy(false);
     }
   }
-  const left = member ? bike.due - member.mileage[index] : 0;
+  const left = member ? forecast(member, index).remaining : 0;
   return (
     <div className="hub container">
       <div className="stamp">MY GARAGE　/　車主體驗版</div>
@@ -154,7 +155,7 @@ export default function Garage() {
                 <b>
                   {left > 0 ? "距離換油還有 " + left + " km" : "機油保養已到期"}
                 </b>
-                <small>目標 {bike.due} km</small>
+                <small>目標 {member.care[index].due} km</small>
               </div>
               <progress value={Math.max(0, 1000 - left)} max="1000" />
               <div className="hubbar">
@@ -170,6 +171,24 @@ export default function Garage() {
                 <button disabled={busy || !km} onClick={() => send("mileage")}>
                   更新里程
                 </button>
+              </div>
+              <div className="careforecast">
+                <div className="stamp">OIL SERVICE　/　智慧保養</div>
+                <h3>
+                  {left > 0
+                    ? "預估 " + forecast(member, index).days + " 天後換油"
+                    : "已達本次換油里程"}
+                </h3>
+                <p>
+                  依前兩筆示範履歷估算，每天約 {member.care[index].daily}{" "}
+                  km。模擬週期為 1,000 km，實際請依原廠手冊。
+                </p>
+                {member.care[index].slot && (
+                  <b>已預約換油 · {member.care[index].slot}</b>
+                )}
+                <Link href={"/line#ride-" + index}>
+                  到 LINE {member.care[index].slot ? "管理預約" : "一鍵預約"} →
+                </Link>
               </div>
               <h3>保養履歷</h3>
               {book?.orders
@@ -201,7 +220,10 @@ export default function Garage() {
                 <h2>LINE 服務</h2>
                 <small>模擬綁定</small>
               </div>
-              <p>綁定後，可自行開啟名下車輛的換油提醒。解除綁定會取消提醒。</p>
+              <p>
+                開啟後，剩餘 150 km 或預估 7
+                天內換油就會提醒。每台車每期一次，解除綁定會關閉提醒。
+              </p>
               <button
                 className={member.linked ? "" : "green"}
                 disabled={busy}
@@ -223,12 +245,18 @@ export default function Garage() {
               <div className="chat">
                 <strong>好發達車業　·　預覽</strong>
                 {member.inbox.length ? (
-                  member.inbox.map((msg, i) => <p key={i}>{msg}</p>)
+                  member.inbox.map((msg) => (
+                    <p key={msg.bike}>
+                      <b>{bikes[msg.bike].name}</b>
+                      <br />
+                      {msg.text}
+                    </p>
+                  ))
                 ) : (
-                  <p>開啟提醒後，將里程更新至換油目標，這裡就會出現提醒。</p>
+                  <p>目前沒有提醒。開啟後會依最新里程判斷。</p>
                 )}
                 <Link href="/workshop">看現場候時</Link>
-                <Link href="/booking?service=maintenance">預約保養</Link>
+                <Link href={"/line#ride-" + index}>LINE 一鍵預約</Link>
               </div>
             </section>
           </div>

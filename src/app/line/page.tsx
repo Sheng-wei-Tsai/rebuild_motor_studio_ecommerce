@@ -1,4 +1,5 @@
 "use client";
+import { CareCard } from "@/components/CareCard";
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
@@ -44,7 +45,8 @@ const tiles = [
 ];
 export default function LineMenu() {
   const [show, setShow] = useState(true);
-  const { data, send, busy, error } = useDemoDesk();
+  const desk = useDemoDesk();
+  const { data, send, busy, error } = desk;
   const linked = data?.member.linked;
   const alerts = data?.book.orderAlerts;
   return (
@@ -54,9 +56,9 @@ export default function LineMenu() {
         <h1>車主服務選單</h1>
         <p>點選圖示查看服務。此處只模擬聊天室，不會連線到 LINE 或傳送訊息。</p>
         <div className="panel">
-          <h2>工單提醒</h2>
+          <h2>LINE 通知設定</h2>
           <p>
-            報價、追加、施工與取車通知會出現在示範聊天室。換油提醒請到車庫另外設定。
+            綁定後可直接預約。換油提醒與工單通知可分別開關，預約僅保留於這次模擬，解除綁定不會取消預約。
           </p>
           {error && <p role="alert">{error}</p>}
           {!data ? (
@@ -92,6 +94,22 @@ export default function LineMenu() {
               </button>
             </div>
           )}
+          {linked && (
+            <div className="hubbar consent">
+              <b>智慧換油提醒</b>
+              <button
+                role="switch"
+                aria-label="智慧換油提醒"
+                aria-checked={data.member.reminder}
+                disabled={busy}
+                onClick={() =>
+                  send({ action: data.member.reminder ? "stop" : "subscribe" })
+                }
+              >
+                {data.member.reminder ? "已開啟" : "已關閉"}
+              </button>
+            </div>
+          )}
           <div className="pills">
             <Link href="/admin/orders">切換店主演示 ↗</Link>
             <Link href="/garage">管理車庫 ↗</Link>
@@ -108,6 +126,7 @@ export default function LineMenu() {
           />
           好發達車業 <span>預覽</span>
         </header>
+        {linked && <CareCard key={data.demoId} {...desk} />}
         <div className="conversation" aria-live="polite">
           {data?.book.alerts.length ? (
             data.book.alerts.slice(0, 8).map((msg, i) => (
@@ -117,7 +136,7 @@ export default function LineMenu() {
                 <Link href={"/orders#" + msg.orderId}>查看工單 →</Link>
               </p>
             ))
-          ) : (
+          ) : linked ? null : (
             <p>
               您好，歡迎來到好發達車業！
               <br />
