@@ -6,8 +6,14 @@ import {
   filterMaterials,
   getLowStockAlerts,
 } from "@/lib/materials";
-import { changeStock, type Change, type Inventory } from "@/lib/demo-stock";
+import { type Change, type Inventory } from "@/lib/demo-stock";
 import { MaterialImage } from "./MaterialImage";
+
+import { useDemoDesk } from "./useDemoDesk";
+import { Camera, decode } from "./OrderPick";
+import { labelCode } from "@/lib/picking";
+import { PartLabel } from "./PartLabel";
+import Link from "next/link";
 
 const types = {
   sale: "銷售",
@@ -16,32 +22,54 @@ const types = {
   adjustment: "盤點",
 };
 const initial = { materials: materialParts, movements: materialMovements };
-const key = "hfd-demo-stock-v1";
 export function MaterialAdminClient() {
-  const [store, setStore] = useState<Inventory>(initial);
+  const { data, error, busy, send } = useDemoDesk(true, true);
+  const store: Inventory = data?.store ?? initial;
+  const ready = !!data?.store && !busy;
   const [id, setId] = useState("universal-wurth-10w40");
   const [type, setType] = useState<Change>("sale");
   const [amount, setAmount] = useState("1");
   const [order, setOrder] = useState("");
   const [status, setStatus] = useState("");
+  const [camera, setCamera] = useState(false);
+  const [reading, setReading] = useState(false);
+  function selectCode(code: string) {
+    setCamera(false);
+    const found = store.materials.find((m) => labelCode(m.sku) === code);
+    if (!found) {
+      setStatus("找不到相符的材料標籤，未扣庫。");
+      return;
+    }
+    setId(found.id);
+    setType("use");
+    setAmount("1");
+    setOrder("");
+    setStatus("已辨識 " + found.nameCn + "，請確認數量再按登記領料。");
+  }
+  async function scanFile(file: File) {
+    setReading(true);
+    try {
+      if (file.size > 10 * 1024 * 1024) throw Error();
+      const image = await createImageBitmap(file);
+      try {
+        selectCode((await decode(image, image.width, image.height)) ?? "");
+      } finally {
+        image.close();
+      }
+    } catch {
+      setStatus("圖片無法辨識，請選擇 10 MB 內的清晰標籤圖片。");
+    } finally {
+      setReading(false);
+    }
+  }
   const [query, setQuery] = useState("");
   const [low, setLow] = useState(false);
-  const [ready, setReady] = useState(false);
   const [clock, setClock] = useState("2026-04-27");
   useEffect(() => {
-    const restore = () => {
-      try {
-        const saved = sessionStorage.getItem(key);
-        if (saved) setStore(JSON.parse(saved));
-      } catch {
-        setStatus("本機儲存無法使用");
-      }
-      setClock(new Date().toISOString());
-      setReady(true);
-    };
-    restore();
-  }, []);
-  const part = store.materials.find((m) => m.id === id)!;
+    const tick = () => setClock(new Date().toISOString());
+    tick();
+  }, [store]);
+  const part = store.materials.find((m) => m.id === id) ?? store.materials[0];
   const alerts = getLowStockAlerts(store.materials);
   const report = buildWeeklyMaterialReport(
     store.materials,
@@ -52,27 +80,24 @@ export function MaterialAdminClient() {
     low ? alerts.map((a) => a.material) : store.materials,
     { search: query },
   );
-  function save() {
+  async function save() {
     if (!amount) return setStatus("請輸入數量");
-    const now = new Date();
-    const result = changeStock(store, id, type, Number(amount), order, now);
-    if (typeof result === "string") return setStatus(result);
-    try {
-      sessionStorage.setItem(key, JSON.stringify(result));
-    } catch {
-      return setStatus("無法儲存，未登記");
-    }
-    setStore(result);
-    setClock(now.toISOString());
+    setStatus("");
+    const qty = Number(amount);
+    if (
+      !(await send({
+        action: "stock",
+        stock: { id, type, qty, order, version: store.movements.length },
+      }))
+    )
+      return;
+    const balance =
+      type === "adjustment"
+        ? qty
+        : part.stockOnHand + (type === "purchase" ? qty : -qty);
     setAmount("1");
     setOrder("");
-    setStatus(
-      types[type] +
-        "已登記，" +
-        part.nameCn +
-        " 目前庫存 " +
-        result.materials.find((m) => m.id === id)!.stockOnHand,
-    );
+    setStatus(types[type] + "已登記，" + part.nameCn + " 目前庫存 " + balance);
   }
   return (
     <>
@@ -97,7 +122,49 @@ export function MaterialAdminClient() {
       </div>
       <div className="inventory">
         <section className="panel" id="register">
-          <h2>登記庫存</h2>
+          <div className="hubbar">
+            <h2>登記庫存</h2>
+            <Link href="/admin/orders">工單領料 ↗</Link>
+          </div>
+          <div className="stockscan">
+            {camera ? (
+              <Camera close={() => setCamera(false)} accept={selectCode} />
+            ) : (
+              <div className="pills">
+                <button
+                  disabled={!ready || reading}
+                  onClick={() => {
+                    setCamera(true);
+                    setStatus("");
+                  }}
+                >
+                  掃碼領料
+                </button>
+                <label className="pickfile">
+                  讀取 QR 圖片
+                  <input
+                    type="file"
+                    disabled={!ready || reading}
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void scanFile(file);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+            <small>
+              一般領料請掃碼。已開工單請從「工單領料」操作，避免重複登記。
+            </small>
+          </div>
+          {error && <p role="alert">{error}</p>}
+          {!data && !busy && (
+            <button onClick={() => send({ action: "login" })}>
+              重新啟動示範
+            </button>
+          )}
           <div className="pills">
             {(Object.keys(types) as Change[]).map((t) => (
               <button
@@ -133,6 +200,10 @@ export function MaterialAdminClient() {
             <b>現有 {part.stockOnHand}</b>
             <small>庫位 {part.location}</small>
           </div>
+          <details>
+            <summary>查看與下載材料 QR 標籤</summary>
+            <PartLabel key={part.id} part={part} />
+          </details>
           <label>
             {type === "adjustment" ? "盤點後實際數量" : "數量"}
             <input
@@ -151,7 +222,11 @@ export function MaterialAdminClient() {
               onChange={(e) => setOrder(e.target.value)}
             />
           </label>
-          <button className="primary" disabled={!ready} onClick={save}>
+          <button
+            className="primary"
+            disabled={!ready || camera || reading}
+            onClick={save}
+          >
             登記{types[type]}
           </button>
           {status && <p role="status">{status}</p>}

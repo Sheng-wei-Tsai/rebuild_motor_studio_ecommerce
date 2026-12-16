@@ -165,6 +165,7 @@ test("public workshop exposes only summary fields", async ({
     "history",
     "quiet",
     "revision",
+    "states",
     "wait",
     "waiting",
   ]);
@@ -174,7 +175,7 @@ test("public workshop exposes only summary fields", async ({
   ).toBe(403);
 });
 
-test("parts receipt survives refresh and is isolated to this tab", async ({
+test("parts receipt survives refresh in the demo session", async ({
   page,
 }) => {
   await page.goto("/admin/materials");

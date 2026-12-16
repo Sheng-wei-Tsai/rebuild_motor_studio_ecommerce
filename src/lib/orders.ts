@@ -30,6 +30,8 @@ export type Order = {
   stage: Stage;
   approved: Item[];
   pending: Item[];
+  bay?: number;
+  picked?: Record<string, number>;
   pictures: number[];
   log: { at: number; note: string }[];
 };
@@ -44,6 +46,8 @@ export type OrderCommand = {
     | "quote"
     | "approve"
     | "reject"
+    | "pick"
+    | "return"
     | "begin"
     | "extra"
     | "photo"
@@ -55,6 +59,7 @@ export type OrderCommand = {
   bike?: number;
   items?: Item[];
   photo?: number;
+  code?: string;
 };
 export function total(items: Item[]) {
   return items.reduce(
@@ -186,7 +191,8 @@ export function changeOrder(
       order.pending = [];
       return log("working", "車主拒絕追加，依原報價施工");
     case "cancel":
-      if (!["quote", "revise"].includes(order.stage)) return invalid;
+      if (!["quote", "revise", "approved"].includes(order.stage))
+        return invalid;
       order.pending = [];
       return log("cancelled", "店主取消工單", "維修工單已取消。");
     case "begin":

@@ -1044,3 +1044,47 @@ body:has(.hub) {background:#f2f3f5}
   .phone p {font-size:14px;max-width:96%}
   .phone .conversation {padding:15px;min-height:135px}
 }
+
+.pick {margin:18px 0;padding:20px;border-radius:12px;background:#f3f5f7}
+.pick .hubbar a,.pick p a {font-weight:650;color:#303640;text-underline-offset:4px}
+.pick .hubbar b {font-size:19px}
+.hub .pick p {margin:7px 0 12px;font-size:14px}
+.pickrow {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px;padding:14px 0;border-top:1px solid #d7dce0}
+.pickrow details {grid-column:1/-1;font-size:14px}
+.pickrow small {display:block;margin-top:7px}
+.pick .pills {margin:9px 0 0}
+.pickfile {position:relative;cursor:pointer;background:white;border:1px solid #c6c9cd;border-radius:7px;font-weight:bold;padding:10px 15px;overflow:hidden}
+.pickfile:focus-within {outline:2px solid #235cab}
+.pickfile input {position:absolute;inset:0;opacity:0;cursor:pointer}
+.pickconfirm {padding:17px;border:1px solid #229365;background:#effff8;margin-top:16px;border-radius:8px}
+.pick [role=alert] {color:#ae131b;font-weight:bold}
+.camera video {width:100%;max-height:320px;background:#222;border-radius:8px}
+.partlabel {display:flex;flex-wrap:wrap;align-items:center;background:white;gap:12px;padding:8px;margin:12px 0;border:1px dashed #bbc0c6;border-radius:6px}
+.partlabel canvas {width:148px;max-width:100%;height:auto}
+.partlabel code {display:block;margin:5px 0}
+.bay-row .bay-pending {color:#995605;font-weight:bold}
+.bay-row .bay-working {color:#ce1620;font-weight:bold}
+.bay-row a {margin-left:12px}
+@media(max-width:600px){
+ .pick {padding:13px}
+ .pickrow button,.pick .pills button,.pickfile {padding:8px;font-size:14px}
+ .pickrow small {line-height:1.65}
+}
+.stockscan {padding:12px;border-radius:10px;background:#f1f3f6}
+.stockscan .pills {margin:0 0 8px}
+.stockscan .pills label {margin:0;display:inline-flex;align-items:center;font-weight:600;background:white;font-size:14px;min-height:45px}
+.stockscan .pills input {margin:0}
+.stockscan .pills button {background:var(--ink);color:white}
+.labelsheet {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px}
+.labelsheet .partlabel {margin:0;break-inside:avoid;display:grid;grid-template-columns:40% 1fr;overflow-wrap:anywhere}
+.labelsheet code {font-size:12px}
+@media print {
+  body:has(.labelsheet) {background:white}
+  body:has(.labelsheet) :is(.site-header,.site-footer,.hubbar,.pills,.stamp,a,.labels>p) {display:none}
+  .hub.labels {width:100%;padding:0}
+  .labelsheet {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,82mm),1fr));gap:0}
+  .labelsheet .partlabel {box-sizing:border-box;font-size:10pt;min-height:46mm;gap:2mm;border-radius:0}
+  .labelsheet .partlabel::after {content:"好發達車業  /  示範";font-size:8pt}
+  .labelsheet .partlabel canvas {width:32mm;grid-row:span 2}
+  .labelsheet .partlabel p {margin:0}
+}

@@ -40,7 +40,7 @@ export function WorkshopBoard({ owner = false }: { owner?: boolean }) {
         body: JSON.stringify({ action, bay, revision: data.revision }),
       });
       setData(await res.json());
-      setError(res.ok ? "" : "工位已變更或已達上限，請確認後再試。");
+      setError(res.ok ? "" : "工位已變更、綁定工單或已達上限，請確認後再試。");
     } catch {
       setError("連線中斷，請確認工位狀態");
     } finally {
@@ -56,7 +56,9 @@ export function WorkshopBoard({ owner = false }: { owner?: boolean }) {
         {!owner && (
           <StudioModel
             count={count}
-            occupied={data.bays.map((t) => (t > 0 ? "1" : "0")).join("")}
+            occupied={data.states
+              .map((s) => (s === "pending" ? "2" : s === "free" ? "0" : "1"))
+              .join("")}
           />
         )}
         <section className="panel wait">
@@ -72,20 +74,31 @@ export function WorkshopBoard({ owner = false }: { owner?: boolean }) {
           {data.bays.map((time, i) => (
             <div key={i} className="bay-row">
               <b>0{i + 1} 號</b>
-              <span>{time ? "還需 " + time + " 分" : "可進場"}</span>
+              <span className={"bay-" + data.states[i]}>
+                {data.states[i] === "pending"
+                  ? "待確認 · "
+                  : data.states[i] === "working"
+                    ? "施工中 · "
+                    : ""}
+                {time ? "約 " + time + " 分" : "可進場"}
+              </span>
               {owner && (
                 <div>
-                  {time > 0 && (
+                  {data.states[i] === "demo" && (
                     <button disabled={busy} onClick={() => change("extend", i)}>
                       ＋10 分
                     </button>
                   )}
-                  <button
-                    disabled={busy}
-                    onClick={() => change(time ? "finish" : "start", i)}
-                  >
-                    {time ? "完工" : "開工"}
-                  </button>
+                  {["working", "pending"].includes(data.states[i]) ? (
+                    <Link href="/admin/orders">工單管理 ↗</Link>
+                  ) : (
+                    <button
+                      disabled={busy}
+                      onClick={() => change(time ? "finish" : "start", i)}
+                    >
+                      {time ? "完工" : "開工"}
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -99,7 +112,13 @@ export function WorkshopBoard({ owner = false }: { owner?: boolean }) {
               >
                 新增來車
               </button>
-              <button disabled={busy} onClick={() => change("reset")}>
+              <button
+                disabled={
+                  busy ||
+                  data.states.some((s) => s === "working" || s === "pending")
+                }
+                onClick={() => change("reset")}
+              >
                 重設示範
               </button>
             </div>
@@ -114,7 +133,7 @@ export function WorkshopBoard({ owner = false }: { owner?: boolean }) {
             <h2>店主操作</h2>
             <p>新增來車會分配空位，每台先估 30 分鐘。工位全滿時自動排隊。</p>
             <p>
-              按完工或計時結束後，下一台自動進場。需要更多時間就按「＋10 分」。
+              工單車輛從工單按完工才會釋放工位。一般示範車可直接按完工或等倒數結束。
             </p>
             <Link href="/workshop">查看車主看到的畫面 ↗</Link>
           </div>

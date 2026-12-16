@@ -1,12 +1,22 @@
-import { newBook, changeOrder, type OrderBook } from "@/lib/orders";
+import { newBook } from "@/lib/orders";
+import { floor } from "@/lib/demo-floor";
+import {
+  clearBays,
+  operate,
+  manualStock,
+  inventory,
+  type OperationState,
+} from "@/lib/demo-operations";
 import { acceptsDemo } from "@/lib/demo-request";
 import { NextRequest, NextResponse } from "next/server";
 import { applyEvent, newMember, type Member } from "@/lib/demo-line";
 
-const sessions = new Map<
-  string,
-  { member: Member; expires: number; book: OrderBook; demoId: string }
->();
+const sessions = new Map<string, OperationState & { member: Member }>();
+function expire(key: string, now: number) {
+  const session = sessions.get(key);
+  if (session) clearBays(floor, session.demoId, now);
+  sessions.delete(key);
+}
 const cookie = "hfd-demo";
 const headers = { "Cache-Control": "private, no-store" };
 
@@ -18,19 +28,20 @@ export async function POST(req: NextRequest) {
     return new Response(null, { status: 400 });
   const now = Date.now();
   for (const [key, session] of sessions)
-    if (session.expires <= now) sessions.delete(key);
+    if (session.expires <= now) expire(key, now);
   let key = req.cookies.get(cookie)?.value ?? "";
   if (body.action === "logout") {
-    sessions.delete(key);
+    expire(key, now);
     const response = NextResponse.json({ member: null }, { headers });
     response.cookies.delete(cookie);
     return response;
   }
   if (body.action === "login" && !sessions.has(key)) {
-    if (sessions.size >= 500) sessions.delete(sessions.keys().next().value!);
+    if (sessions.size >= 500) expire(sessions.keys().next().value!, now);
     key = crypto.randomUUID();
     const member = newMember();
     sessions.set(key, {
+      store: inventory(),
       book: newBook(member.mileage),
       demoId: crypto.randomUUID(),
       member,
@@ -42,12 +53,14 @@ export async function POST(req: NextRequest) {
   const { book, member, demoId } = session;
   let message = "";
   let problem = "";
-  if (body.action === "order" || body.action === "orderAlerts") {
+  if (["order", "orderAlerts", "stock"].includes(body.action)) {
     if (body.demoId !== demoId) problem = "登入狀態已改變，請重新確認";
+    else if (body.action === "stock")
+      problem = manualStock(session, body.stock, now);
     else if (body.action === "order") {
       if (!body.command || typeof body.command.op !== "string")
         problem = "請確認工單內容";
-      else problem = changeOrder(book, member.mileage, body.command);
+      else problem = operate(session, floor, member.mileage, body.command, now);
     } else if (!member.linked || typeof body.enable !== "boolean")
       problem = "請先模擬綁定 LINE";
     else book.orderAlerts = body.enable;
@@ -59,7 +72,14 @@ export async function POST(req: NextRequest) {
     }
   }
   const response = NextResponse.json(
-    { member, book, demoId, message, problem },
+    {
+      member,
+      book: session.book,
+      demoId,
+      message,
+      problem,
+      store: body.stockView === true ? session.store : undefined,
+    },
     { headers, status: problem ? 409 : 200 },
   );
   if (body.action === "login")

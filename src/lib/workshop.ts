@@ -1,15 +1,39 @@
 import { estimateWait, quietSlots } from "./queue";
 
-export type Shop = { ends: number[]; queue: number[]; revision: number };
+export type Lease = {
+  session: string;
+  order: string;
+  expires: number;
+  waiting: boolean;
+};
+export type Shop = {
+  leases: (Lease | null)[];
+  ends: number[];
+  queue: number[];
+  revision: number;
+};
 export const minute = 60000;
 export function startShop(now: number): Shop {
   return {
+    leases: [null, null, null],
     ends: [12, 28, 45].map((t) => now + t * minute),
     queue: [25, 30],
     revision: 0,
   };
 }
 function assign(shop: Shop, now: number) {
+  shop.leases.forEach((lease, i) => {
+    if (!lease) return;
+    if (lease.expires <= now) {
+      shop.leases[i] = null;
+      shop.ends[i] = now;
+      shop.revision++;
+    } else if (shop.ends[i] <= now) {
+      // A time estimate is never proof that an order was completed.
+      shop.ends[i] = now + 5 * minute;
+      shop.revision++;
+    }
+  });
   while (shop.queue.length) {
     const soonest = Math.min(...shop.ends);
     if (soonest > now) break;
@@ -27,6 +51,15 @@ export function snapshot(shop: Shop, now: number) {
   }));
   return {
     bays,
+    states: shop.leases.map((lease, i) =>
+      lease
+        ? lease.waiting
+          ? "pending"
+          : "working"
+        : bays[i]
+          ? "demo"
+          : "free",
+    ),
     waiting: shop.queue.length,
     wait: estimateWait(bays, shop.queue),
     revision: shop.revision,
@@ -45,6 +78,7 @@ export function updateShop(
   assign(shop, now);
   if (revision !== shop.revision) return false;
   if (action === "reset") {
+    if (shop.leases.some(Boolean)) return false;
     const initial = startShop(now);
     shop.ends = initial.ends;
     shop.queue = initial.queue;
@@ -56,6 +90,7 @@ export function updateShop(
   } else {
     if (!Number.isInteger(bay) || bay < 0 || bay >= shop.ends.length)
       return false;
+    if (shop.leases[bay]) return false;
     const end = shop.ends[bay];
     if (action === "start" && end <= now) shop.ends[bay] = now + 30 * minute;
     else if (action === "finish" && end > now) shop.ends[bay] = now;

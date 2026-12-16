@@ -7,9 +7,14 @@ export default function MaterialAdminPage() {
       <div className="stamp">PARTS　/　店主模擬版</div>
       <div className="hubbar">
         <h1>材料庫存後台</h1>
-        <Link href="/admin">回工位管理 ↗</Link>
+        <div className="pills">
+          <Link href="/admin/materials/labels">列印材料 QR 標籤 ↗</Link>
+          <Link href="/admin">回工位管理 ↗</Link>
+        </div>
       </div>
-      <p>示範交易只保留在此分頁，請勿填寫真實資料。關閉分頁即結束體驗。</p>
+      <p>
+        與同一瀏覽器的模擬工單共用庫存。登出或一小時後清除，請勿填入真實資料。
+      </p>
       <MaterialAdminClient />
     </div>
   );
