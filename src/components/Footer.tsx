@@ -1,4 +1,4 @@
-
+import Link from "next/link";
 import { shopInfo } from "@/lib/data";
 import { Logo } from "@/components/Logo";
 
@@ -24,6 +24,7 @@ export function Footer() {
           <div className="eyebrow" style={{ color: "var(--brass)" }}>門市電話</div>
           <p><a href={shopInfo.telHref}>{shopInfo.phone}</a></p>
           平日 {shopInfo.hoursWeekday} · 週六 {shopInfo.hoursSaturday}
+          <p><Link href="/admin">店主工作台（模擬）</Link></p>
         </div>
       </div>
     </footer>

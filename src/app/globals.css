@@ -881,3 +881,92 @@ svg {
   .service-detail {grid-template-columns:1fr!important}
   .service-detail > div:last-child {display:flex;align-items:center;justify-content:space-between}
 }
+
+/* Owner and rider workspaces */
+@media(min-width:1121px) {
+  .menu {gap:clamp(13px,1.5vw,27px)}
+  .menu a {white-space:nowrap;font-size:14px}
+}
+@media(min-width:1121px) and (max-width:1220px) {
+  .site-header-inner {width:96%}
+  .menu {gap:12px}
+}
+body:has(.hub) {background:#f2f3f5}
+.hub {padding:50px 0 80px;max-width:1190px}
+.hub .stamp {color:#d4121d;font-size:12px}
+.hub h1 {font-size:clamp(33px,4vw,56px);letter-spacing:-.04em;line-height:1.1;margin:15px 0}
+.hub h2 {margin:0 0 12px;font-size:25px}
+.hub p {color:#555b64;line-height:1.65;margin:8px 0 22px}
+.hub small {color:#535b67;font-weight:550}
+.hub summary {cursor:pointer;padding:7px 0;font-weight:600}
+.hub button,.hub input,.hub select {border:1px solid #c6c9cd;min-height:45px;border-radius:7px;padding:9px 15px;background:white;color:var(--ink);max-width:100%;min-width:0}
+.hub button {cursor:pointer;font-weight:650}
+.hub button:hover {border-color:#111}
+.hub button:disabled {opacity:.48;cursor:default}
+.hub button[aria-pressed=true] {background:var(--ink);color:white;border-color:var(--ink)}
+.hub button.primary {background:var(--red);border-color:var(--red);color:white}
+.hub button.green,.hub button[aria-checked=true] {background:#00864e;border-color:#00864e;color:white}
+.hubbar,.pills,.history,.bay-row {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pills {justify-content:flex-start;margin:18px 0;gap:8px}
+.panel {background:white;border:1px solid #e1e3e6;border-radius:16px;padding:clamp(19px,2.2vw,34px);min-width:0;box-shadow:0 3px 10px #19263704}
+.welcome,.split,.bay-layout,.inventory {display:grid;gap:22px;grid-template-columns:1.25fr 1fr;align-items:start}
+.welcome {align-items:center;padding:5%;background:linear-gradient(110deg,white 55%,#f9f9fb 55%)}
+.welcome h2 {font-size:clamp(28px,3vw,46px);margin-top:18px;letter-spacing:-.04em}
+.welcome img,.ride {width:100%;object-fit:contain;mix-blend-mode:multiply}
+.history,.consent,.bay-row {border-top:1px solid #e1e3e6;padding:16px 0;gap:6px}
+.consent {margin-top:24px}
+.hub progress {display:block;width:100%;margin:12px 0 20px;accent-color:var(--red);height:10px}
+.hubbar input {flex:1}
+.hub .notice,.hub [role=status] {background:#e3f5ed;padding:14px;border-radius:8px;color:#114b35}
+.chat {padding:22px;background:#e0e8f3;border-radius:15px;margin-top:14px}
+.chat p {padding:14px;background:white;border-radius:3px 14px 14px;color:#141619}
+.chat a {display:inline-block;margin-right:17px;font-weight:bold}
+.bay-layout:has(.diorama) {grid-template-columns:1.85fr 1fr;align-items:stretch}
+.diorama {position:relative;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse at center,#fff 0%,#e6e9ef 70%,#d9dee5);min-height:420px;touch-action:pan-y;cursor:grab}
+.diorama canvas {position:absolute;inset:0}
+.diorama b,.diorama small {position:absolute;left:20px;z-index:1;pointer-events:none;font:600 12px var(--f-mono);letter-spacing:.07em}
+.diorama b {top:19px}
+.diorama small {bottom:15px}
+.wait h2 {margin-top:14px;font-size:24px}
+.wait strong {font:900 50px Arial;color:var(--red)}
+.wait .action {width:100%;margin-top:10px}
+.bay-row button {margin-left:5px;padding:8px 12px}
+.bay-row span {color:#565c67}
+.quiet,#report {margin-top:22px}
+.quiet b {color:#007452}
+.hours {display:flex;align-items:end;gap:2%;margin:20px 0}
+.hours div {flex:1;text-align:center;font-size:13px}
+.hours i {display:block;border-radius:4px 4px 0 0;margin:5px 0}
+.inventory {grid-template-columns:minmax(300px, 2fr) minmax(0, 3fr)}
+.inventory>section {min-width:0}
+.inventory input,.inventory select,#register>.primary {display:block;width:100%}
+.inventory label {margin-bottom:16px;display:block;font-weight:650}
+.inventory label>* {margin-top:7px;font-weight:400}
+#register .hubbar {margin-bottom:18px}
+#register p {margin:8px 0;font-size:14px;overflow-wrap:anywhere}
+.part {display:grid;grid-template-columns:95px 1fr auto;align-items:center;gap:16px;margin:12px 0;padding:17px;overflow-wrap:anywhere}
+.part h3 {margin:6px 0}
+.part summary {font-size:14px;color:#555}
+.warning {font-weight:bold;color:#c21920}
+@media(min-width:901px){#register {position:sticky;top:92px;max-height:calc(100svh - 110px);overflow:auto}}
+@media(max-width:900px){
+  .welcome,.split,.bay-layout,.bay-layout:has(.diorama),.inventory {grid-template-columns:minmax(0,1fr)}
+  .hub {padding:30px 0 50px}
+  .welcome img,.ride {height:210px}
+  .diorama {min-height:0;aspect-ratio:1.4}
+  .pills button {font-size:14px;padding:8px 11px}
+  .hours {gap:1%}
+  .hours div,.hours small {font-size:11px}
+  .bay-row button {padding:7px}
+  .part {grid-template-columns:minmax(0,1fr) auto}
+  .part [role=img] {display:none!important}
+  .history {font-size:14px}
+  .hubbar .action {min-height:43px}
+}
+
+#register label[for=part-choice] {margin-bottom:7px}
+#part-choice {margin-bottom:16px}
+@media(max-width:450px){.diorama {aspect-ratio:1.15}.diorama b {top:12px}.diorama small {bottom:10px}}
+
+.welcome img,.ride {height:270px}
+@media(max-width:900px){.welcome img,.ride {height:210px}}
