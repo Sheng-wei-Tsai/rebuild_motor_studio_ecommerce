@@ -1,8 +1,6 @@
 import { acceptsDemo } from "@/lib/demo-request";
-import { snapshot, startShop, updateShop, type Shop } from "@/lib/workshop";
-
-const memory = globalThis as typeof globalThis & { hfdDemoBays?: Shop };
-const shop = (memory.hfdDemoBays ??= startShop(Date.now()));
+import { snapshot, updateShop } from "@/lib/workshop";
+import { floor as shop } from "@/lib/demo-floor";
 function view(status = 200) {
   return Response.json(snapshot(shop, Date.now()), {
     status,

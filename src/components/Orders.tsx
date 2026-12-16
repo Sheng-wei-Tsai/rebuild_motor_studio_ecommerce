@@ -14,6 +14,8 @@ import {
   type Item,
   type Order,
 } from "@/lib/orders";
+import { OrderPick } from "./OrderPick";
+import type { MaterialPart } from "@/types/materials";
 import { useDemoDesk } from "./useDemoDesk";
 
 function Quote({
@@ -80,11 +82,13 @@ function Quote({
 }
 function Detail({
   order,
+  materials,
   owner,
   busy,
   submit,
 }: {
   order: Order;
+  materials?: MaterialPart[];
   owner: boolean;
   busy: boolean;
   submit: (cmd: OrderCommand) => Promise<boolean>;
@@ -164,23 +168,35 @@ function Detail({
       )}
       {owner ? (
         <>
+          {materials &&
+            ["approved", "working", "extra", "ready", "done"].includes(
+              stage,
+            ) && (
+              <OrderPick
+                order={order}
+                materials={materials}
+                busy={busy}
+                move={(op, code) => send(op, { code })}
+              />
+            )}
           {waiting && <p>等車主確認後再繼續。可切至車主視角試用。</p>}
-          {(stage === "quote" || stage === "revise") && !editing && (
-            <div className="pills">
-              {stage === "revise" && (
-                <button onClick={() => setEditing(true)}>修改報價</button>
-              )}
-              <button
-                disabled={busy}
-                onClick={() => (cancel ? send("cancel") : setCancel(true))}
-              >
-                {cancel ? "確認取消工單" : "取消工單"}
-              </button>
-              {cancel && (
-                <button onClick={() => setCancel(false)}>保留工單</button>
-              )}
-            </div>
-          )}
+          {(stage === "quote" || stage === "revise" || stage === "approved") &&
+            !editing && (
+              <div className="pills">
+                {stage === "revise" && (
+                  <button onClick={() => setEditing(true)}>修改報價</button>
+                )}
+                <button
+                  disabled={busy}
+                  onClick={() => (cancel ? send("cancel") : setCancel(true))}
+                >
+                  {cancel ? "確認取消並退料" : "取消工單"}
+                </button>
+                {cancel && (
+                  <button onClick={() => setCancel(false)}>保留工單</button>
+                )}
+              </div>
+            )}
           {stage === "approved" && (
             <button
               disabled={busy}
@@ -319,7 +335,7 @@ function Detail({
   );
 }
 export function Orders({ owner }: { owner: boolean }) {
-  const { data, busy, error, send } = useDemoDesk();
+  const { data, busy, error, send } = useDemoDesk(owner);
   const [selected, setSelected] = useState(() =>
     typeof window === "undefined" ? "" : window.location.hash.slice(1),
   );
@@ -346,11 +362,12 @@ export function Orders({ owner }: { owner: boolean }) {
           >
             {owner ? "切換車主視角" : "切換店主視角"} ↗
           </Link>
+          {owner && <Link href="/workshop">3D 維修現場 ↗</Link>}
           <Link href="/line">LINE 圖文選單 ↗</Link>
         </div>
       </div>
       <p>
-        同一瀏覽器可切換兩個示範角色。所有金額與照片皆為示意，不收款、不扣庫存。
+        同一瀏覽器可切換兩個示範角色。開工與核准追加時會扣模擬庫存，不會收款。
       </p>
       {error && (
         <p className="warning" role="alert">
@@ -446,6 +463,7 @@ export function Orders({ owner }: { owner: boolean }) {
                 key={data.demoId + order.id + ":" + order.log.length}
                 owner={owner}
                 order={order}
+                materials={data.store?.materials}
                 busy={busy}
                 submit={(command) => send({ action: "order", command })}
               />

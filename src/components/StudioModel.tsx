@@ -143,8 +143,18 @@ export function StudioModel({
           box(bay, 0x4b5159, 0, 0.12, 0.38, 3.22, 0.16, 3.6, 0.12);
           for (const side of [-1, 1])
             box(bay, yellow, side * 1.5, 0.21, 0.38, 0.07, 0.025, 3.3);
-          const busy = occupied[i] === "1";
-          box(bay, busy ? red : 0x1fd891, 0, 0.13, 2.18, 2.8, 0.11, 0.05);
+          const busy = occupied[i] !== "0";
+          const paused = occupied[i] === "2";
+          box(
+            bay,
+            paused ? yellow : busy ? red : 0x1fd891,
+            0,
+            0.13,
+            2.18,
+            2.8,
+            0.11,
+            0.05,
+          );
           if (!busy) continue;
           const bike = group(bay, -0.58, 0.23, 0.25);
           bike.rotation.y = -1.03;
@@ -172,7 +182,7 @@ export function StudioModel({
             oval(human, ink, side * 0.19, 0.13, 0.08, 0.19, 0.16, 0.27);
             box(human, ink, side * 0.19, 0.36, 0, 0.29, 0.45, 0.33, 0.1);
             const arm = group(human, 0.39 * side, 0.92, 0);
-            arms.push(arm);
+            if (!paused) arms.push(arm);
             oval(arm, red, 0, -0.14, 0, 0.16, 0.27, 0.17);
             oval(arm, ink, 0, -0.42, 0, 0.15, 0.17, 0.15);
           }
@@ -192,8 +202,8 @@ export function StudioModel({
           }
           oval(head, ink, 0, -0.137, 0.51, 0.066, 0.029, 0.015);
           oval(head, ink, 0, 0.1, -0.17, 0.592, 0.54, 0.48);
-          oval(head, red, 0, 0.36, 0, 0.625, 0.38, 0.6);
-          oval(head, red, 0, 0.282, 0.429, 0.63, 0.067, 0.41);
+          oval(head, paused ? yellow : red, 0, 0.36, 0, 0.625, 0.38, 0.6);
+          oval(head, paused ? yellow : red, 0, 0.282, 0.429, 0.63, 0.067, 0.41);
           for (const x of [-0.12, 0, 0.12])
             box(head, white, x, 0.467, 0.57, 0.058, 0.171, 0.042).rotation.z =
               -0.3;
