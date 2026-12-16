@@ -19,20 +19,41 @@ test("used bike listing links to a detail page", async ({ page }) => {
   await expect(page.getByText(/NT\$/)).toBeVisible();
 });
 
-test("booking form submits a validated request", async ({ page }) => {
-  await page.goto("/booking");
+test("service choice carries into a local-only phone booking summary", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /日常保養/ }).click();
+  await expect(page.getByLabel("服務項目")).toHaveValue("maintenance");
+  await expect(page.getByRole("button", { name: /開啟 LINE/ })).toHaveCount(0);
+  const posts: string[] = [];
+  page.on("request", request => {
+    if (request.method() === "POST" || request.url().includes("Sample125")) posts.push(request.url());
+  });
+  await page.getByLabel("品牌").selectOption({label: "三陽"});
+  await page.getByLabel("車型年份").fill("Sample125");
+  await page.getByLabel("希望日期").selectOption({ index: 1 });
+  await page.getByLabel("希望時段").selectOption("10:00");
+  await page.getByRole("button", { name: "整理預約需求" }).click();
+  await expect(page.getByRole("status")).toContainText("Sample125");
+  await expect(page.getByRole("status")).toContainText("尚未送出預約");
+  await expect(page.getByRole("status").locator("a")).toHaveAttribute("href", /^tel:/);
+  await expect(page.locator("input")).toHaveCount(1);
+  expect(posts).toEqual([]);
+});
 
-  await page.getByLabel("服務項目").selectOption("maintenance");
-  await page.getByLabel("品牌").selectOption("sym");
-  await page.getByLabel("車型年份").fill("野狼 125");
-  await page.getByLabel("日期").selectOption({ index: 1 });
-  await page.getByLabel("時段").selectOption("10:00");
-  await page.getByLabel("姓名").fill("Tsai");
-  await page.getByLabel("電話").fill("0912345678");
-  await page.getByLabel("LINE ID").fill("@example");
-  await page.getByRole("button", { name: /確認預約/ }).click();
+test("workshop slide links directly to its case", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", {name:"下一張"}).click();
+  await page.getByRole("link", {name:/看維修紀錄/}).click();
+  await expect(page.getByRole("dialog", { name: /化油器/ })).toBeVisible();
+});
 
-  await expect(page.getByRole("status")).toContainText(/預約已送出/);
+test("booking validation response excludes customer details", async ({request}) => {
+  const response = await request.post("/api/booking", { data: {
+    serviceId:"maintenance", brandId:"sym", model:"Sample", date:"2027-01-20",
+    time:"10:00", name:"Test", phone:"0900000000", lineId:"@example"
+  }});
+  expect(await response.json()).toEqual({ok:true});
+  expect(response.headers()["cache-control"]).toContain("no-store");
 });
 
 test("LINE widget opens and responds to a quick reply", async ({ page }) => {
@@ -59,4 +80,20 @@ test("owner can review materials and record an inventory sale", async ({ page })
 
   await expect(page.getByRole("status")).toContainText(/銷售已登記/);
   await expect(page.getByText("每週銷售報表", { exact: true })).toBeVisible();
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  test("booking fields cannot be submitted into the URL", async ({ page }) => {
+    await page.goto("/booking");
+    await expect(page.locator("form")).toHaveCount(0);
+    await page.getByLabel("服務項目").selectOption("maintenance");
+    await page.getByLabel("品牌").selectOption({ label: "三陽" });
+    await page.getByLabel("希望時段").selectOption("10:00");
+    await page.getByLabel("車型年份").fill("Sample125");
+    await page.getByLabel("車型年份").press("Enter");
+    await page.getByRole("button", { name: "整理預約需求" }).click();
+    await expect(page).toHaveURL(/\/booking$/);
+    await expect(page.locator('main a[href^="tel:"]')).toBeVisible();
+  });
 });
