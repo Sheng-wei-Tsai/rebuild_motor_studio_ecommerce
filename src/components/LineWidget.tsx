@@ -38,7 +38,7 @@ export function LineWidget() {
     ]);
   };
 
-  if (pathname.startsWith("/admin") || pathname === "/garage" || pathname === "/workshop" || pathname === "/booking" || pathname === "/contact") return null;
+  if (pathname==="/line" || pathname==="/orders" || pathname.startsWith("/admin") || pathname === "/garage" || pathname === "/workshop" || pathname === "/booking" || pathname === "/contact") return null;
 
   if (!open) {
     return (
@@ -64,6 +64,7 @@ export function LineWidget() {
         ))}
       </div>
       <div className="quick-replies">
+        <Link href="/line" onClick={()=>setOpen(false)}>LINE 圖文選單</Link>
         <Link href="/garage" onClick={()=>setOpen(false)}>我的車庫</Link>
         <Link href="/workshop" onClick={()=>setOpen(false)}>候時查詢</Link>
         {quickReplies.map((reply) => (

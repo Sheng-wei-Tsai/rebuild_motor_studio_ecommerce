@@ -1,0 +1,89 @@
+{
+  "size": {
+    "width": 1800,
+    "height": 1200
+  },
+  "selected": true,
+  "name": "好發達車業 模擬版",
+  "chatBarText": "車主服務",
+  "areas": [
+    {
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 600,
+        "height": 600
+      },
+      "action": {
+        "type": "uri",
+        "label": "我的工單",
+        "uri": "https://example.invalid/orders"
+      }
+    },
+    {
+      "bounds": {
+        "x": 600,
+        "y": 0,
+        "width": 600,
+        "height": 600
+      },
+      "action": {
+        "type": "uri",
+        "label": "預約進廠",
+        "uri": "https://example.invalid/booking"
+      }
+    },
+    {
+      "bounds": {
+        "x": 1200,
+        "y": 0,
+        "width": 600,
+        "height": 600
+      },
+      "action": {
+        "type": "uri",
+        "label": "維修現場",
+        "uri": "https://example.invalid/workshop"
+      }
+    },
+    {
+      "bounds": {
+        "x": 0,
+        "y": 600,
+        "width": 600,
+        "height": 600
+      },
+      "action": {
+        "type": "uri",
+        "label": "我的車庫",
+        "uri": "https://example.invalid/garage"
+      }
+    },
+    {
+      "bounds": {
+        "x": 600,
+        "y": 600,
+        "width": 600,
+        "height": 600
+      },
+      "action": {
+        "type": "uri",
+        "label": "服務項目",
+        "uri": "https://example.invalid/services"
+      }
+    },
+    {
+      "bounds": {
+        "x": 1200,
+        "y": 600,
+        "width": 600,
+        "height": 600
+      },
+      "action": {
+        "type": "uri",
+        "label": "聯絡門市",
+        "uri": "https://example.invalid/contact"
+      }
+    }
+  ]
+}

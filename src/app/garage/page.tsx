@@ -2,6 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import type { OrderBook } from "@/lib/orders";
 import { bikes, type Member, type Action } from "@/lib/demo-line";
 
 async function simulate(
@@ -17,12 +18,14 @@ async function simulate(
   if (!response.ok) throw new Error();
   return response.json() as Promise<{
     member: Member | null;
+    book?: OrderBook;
     message?: string;
   }>;
 }
 
 export default function Garage() {
   const [member, setMember] = useState<Member | null>(null);
+  const [book, setBook] = useState<OrderBook>();
   const [busy, setBusy] = useState(true);
   const [index, setIndex] = useState(0);
   const [km, setKm] = useState("");
@@ -32,7 +35,10 @@ export default function Garage() {
     let active = true;
     simulate("read")
       .then((r) => {
-        if (active) setMember(r.member);
+        if (active) {
+          setMember(r.member);
+          setBook(r.book);
+        }
       })
       .catch(() => {
         if (active) setMessage("連線失敗，請重試");
@@ -53,6 +59,7 @@ export default function Garage() {
         action === "mileage" ? Number(km) : undefined,
       );
       setMember(r.member);
+      setBook(r.book);
       setMessage(r.message ?? "");
       if (action === "mileage" || action === "logout") setKm("");
       if (!r.member) setIndex(0);
@@ -75,6 +82,14 @@ export default function Garage() {
         )}
       </div>
       <p>模擬帳號與里程，資料保留一小時。LINE 訊息只在這裡預覽。</p>
+      <div className="pills">
+        <Link className="button" href="/orders">
+          我的工單 ↗
+        </Link>
+        <Link className="button button-ghost" href="/line">
+          LINE 圖文選單 ↗
+        </Link>
+      </div>
       {message && (
         <p role="status" className="notice">
           {message}
@@ -157,6 +172,22 @@ export default function Garage() {
                 </button>
               </div>
               <h3>保養履歷</h3>
+              {book?.orders
+                .filter((o) => o.stage === "done" && o.bike === index)
+                .map((o) => (
+                  <div key={o.id} className="history">
+                    <small>
+                      {new Date(o.log[o.log.length - 1].at).toLocaleDateString(
+                        "zh-TW",
+                        { timeZone: "Asia/Taipei" },
+                      )}
+                    </small>
+                    <Link href={"/orders#" + o.id}>
+                      {o.id} · 查看已交車工單
+                    </Link>
+                    <span>{o.km} km</span>
+                  </div>
+                ))}
               {bike.records.map(([date, item, reading]) => (
                 <div className="history" key={date}>
                   <small>{date}</small>
