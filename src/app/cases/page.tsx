@@ -7,7 +7,8 @@ export const metadata: Metadata = {
     "好發達車業真實維修案例紀錄：煞車油更換、車架修復、偉士牌大保養、化油器清洗、汽門更換等，以工序照片呈現每一次用心的作業。",
 };
 
-export default function CasesPage() {
+export default async function CasesPage({ searchParams }: { searchParams: Promise<{ work?: string }> }) {
+  const { work } = await searchParams;
   return (
     <>
       <section
@@ -36,7 +37,7 @@ export default function CasesPage() {
           </p>
         </div>
       </section>
-      <CasesGallery />
+      <CasesGallery key={work} initial={work} />
     </>
   );
 }

@@ -20,7 +20,7 @@ export default function ServicesPage() {
       <section className="section">
         <div className="container grid">
           {services.map((service) => (
-            <article className="card" key={service.id} style={{ alignItems: "center", display: "grid", gap: "1rem", gridTemplateColumns: "80px 1fr auto", padding: "1rem" }}>
+            <article className="card service-detail" key={service.id} style={{ alignItems: "center", display: "grid", gap: "1rem", gridTemplateColumns: "80px 1fr auto", padding: "1rem" }}>
               <div className="display-en" style={{ fontSize: "2.8rem" }}>{service.number}</div>
               <div>
                 <h2 style={{ fontFamily: "var(--f-serif)", margin: 0 }}>{service.nameCn}</h2>
