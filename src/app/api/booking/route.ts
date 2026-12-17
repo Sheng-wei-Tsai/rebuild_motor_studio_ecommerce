@@ -9,9 +9,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, fieldErrors: result.fieldErrors }, { status: 400 });
   }
 
-  return NextResponse.json({
-    ok: true,
-    confirmationCode: result.value.confirmationCode,
-    booking: result.value,
-  });
+  return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

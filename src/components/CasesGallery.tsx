@@ -8,9 +8,9 @@ import { CaseDetail } from "./CaseDetail";
 
 type Filter = CaseCategory | "all";
 
-export function CasesGallery() {
+export function CasesGallery({ initial }: { initial?: string }) {
   const [filter, setFilter] = useState<Filter>("all");
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(cases.find(c => c.id === initial)?.id ?? null);
   const reduced = useReducedMotion();
 
   const filtered = filter === "all" ? cases : cases.filter((c) => c.category === filter);

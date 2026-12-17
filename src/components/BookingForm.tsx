@@ -1,137 +1,67 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
-import { brands, serviceTimes, services } from "@/lib/data";
+import { useRef, useState } from "react";
+import { brands, serviceTimes, services, shopInfo } from "@/lib/data";
 import type { BookingSlot } from "@/lib/booking";
 
-type BookingFormProps = {
-  slots: BookingSlot[];
-};
+export function BookingForm({ slots, initial }: { slots: BookingSlot[]; initial?: string }) {
+  const [summary, setSummary] = useState("");
+  const selected = services.find(s => s.id === initial);
+  const fields = useRef<HTMLFieldSetElement>(null);
 
-type FieldErrors = Record<string, string>;
-
-export function BookingForm({ slots }: BookingFormProps) {
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [status, setStatus] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const defaultDate = useMemo(() => slots[0]?.isoDate ?? "", [slots]);
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    setIsSubmitting(true);
-    setStatus("");
-    setFieldErrors({});
-
-    const formData = new FormData(form);
-    const payload = {
-      serviceId: String(formData.get("serviceId") ?? ""),
-      brandId: String(formData.get("brandId") ?? ""),
-      model: String(formData.get("model") ?? ""),
-      date: String(formData.get("date") ?? ""),
-      time: String(formData.get("time") ?? ""),
-      name: String(formData.get("name") ?? ""),
-      phone: String(formData.get("phone") ?? ""),
-      lineId: String(formData.get("lineId") ?? ""),
-    };
-
-    const response = await fetch("/api/booking", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const result = await response.json() as { ok: boolean; fieldErrors?: FieldErrors; confirmationCode?: string };
-
-    setIsSubmitting(false);
-    if (!result.ok) {
-      setFieldErrors(result.fieldErrors ?? {});
-      return;
+  function preview() {
+    if (!fields.current) return;
+    const values = new Map<string, string>();
+    for (const field of Array.from(fields.current.elements)) {
+      if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) {
+        if (!field.reportValidity()) return;
+        values.set(field.name, field.value);
+      }
     }
-
-    setStatus(`預約已送出，確認碼 ${result.confirmationCode}。目前會先保存在系統回應中；正式通知需接 LINE 或 email。`);
-    form.reset();
+    const service = services.find(s => s.id === values.get("service"));
+    setSummary(["date", "time", "brand", "model"].map(key => values.get(key)).concat(service?.nameCn).join(" · "));
   }
 
   return (
-    <form className="card grid" onSubmit={handleSubmit} style={{ padding: "1rem" }}>
+    <fieldset ref={fields} className="card grid" style={{ padding: "1.5rem", minWidth: 0, margin: 0 }}
+      aria-label="電話預約需求" onChange={() => setSummary("")}>
       <div className="grid grid-2">
-        <div className="field">
-          <label htmlFor="serviceId">服務項目</label>
-          <select id="serviceId" name="serviceId" defaultValue="">
-            <option value="" disabled>請選擇服務</option>
-            {services.map((service) => (
-              <option key={service.id} value={service.id}>
-                {service.nameCn} · {service.price}
-              </option>
-            ))}
+        <label className="field">服務項目
+          <select name="service" defaultValue={selected?.id ?? ""} required>
+            <option disabled value="">請選擇服務</option>
+            {services.map(s => <option key={s.id} value={s.id}>{s.nameCn} · {s.price}</option>)}
           </select>
-          {fieldErrors.serviceId && <span className="error">{fieldErrors.serviceId}</span>}
-        </div>
-        <div className="field">
-          <label htmlFor="brandId">品牌</label>
-          <select id="brandId" name="brandId" defaultValue="">
-            <option value="" disabled>請選擇品牌</option>
-            {brands.map((brand) => (
-              <option key={brand.id} value={brand.id}>
-                {brand.name} · {brand.nameCn}
-              </option>
-            ))}
+        </label>
+        <label className="field">品牌
+          <select name="brand" defaultValue="" required>
+            <option disabled value="">請選擇品牌</option>
+            {brands.map(b => <option key={b.id}>{b.nameCn}</option>)}
+            <option>其他品牌</option>
           </select>
-          {fieldErrors.brandId && <span className="error">{fieldErrors.brandId}</span>}
-        </div>
+        </label>
       </div>
-
-      <div className="field">
-        <label htmlFor="model">車型年份</label>
-        <input id="model" name="model" placeholder="例如：野狼 125 · 1985" />
-        {fieldErrors.model && <span className="error">{fieldErrors.model}</span>}
-      </div>
-
+      <label className="field">車型年份
+        <input name="model" autoComplete="off" required maxLength={45} pattern=".*\S.*" placeholder="例如野狼 125，請勿填寫車牌或個資" />
+      </label>
       <div className="grid grid-2">
-        <div className="field">
-          <label htmlFor="date">日期</label>
-          <select id="date" name="date" defaultValue={defaultDate}>
-            {slots.map((slot) => (
-              <option key={slot.isoDate} value={slot.isoDate}>
-                {slot.label}
-              </option>
-            ))}
+        <label className="field">希望日期
+          <select name="date" required>
+            {slots.map(s => <option key={s.isoDate} value={s.isoDate}>{s.label}</option>)}
           </select>
-          {fieldErrors.date && <span className="error">{fieldErrors.date}</span>}
-        </div>
-        <div className="field">
-          <label htmlFor="time">時段</label>
-          <select id="time" name="time" defaultValue="">
-            <option value="" disabled>請選擇時段</option>
-            {serviceTimes.map((time) => (
-              <option key={time} value={time}>{time}</option>
-            ))}
+        </label>
+        <label className="field">希望時段
+          <select name="time" defaultValue="" required>
+            <option disabled value="">請選擇時段</option>
+            {serviceTimes.map(t => <option key={t}>{t}</option>)}
           </select>
-          {fieldErrors.time && <span className="error">{fieldErrors.time}</span>}
-        </div>
+        </label>
       </div>
-
-      <div className="grid grid-3">
-        <div className="field">
-          <label htmlFor="name">姓名</label>
-          <input id="name" name="name" autoComplete="name" />
-          {fieldErrors.name && <span className="error">{fieldErrors.name}</span>}
-        </div>
-        <div className="field">
-          <label htmlFor="phone">電話</label>
-          <input id="phone" name="phone" autoComplete="tel" inputMode="tel" />
-          {fieldErrors.phone && <span className="error">{fieldErrors.phone}</span>}
-        </div>
-        <div className="field">
-          <label htmlFor="lineId">LINE ID</label>
-          <input id="lineId" name="lineId" autoComplete="off" placeholder="@haofada" />
-        </div>
-      </div>
-
-      <button className="button button-red" type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "送出中..." : "確認預約"}
-      </button>
-      {status && <div className="status" role="status">{status}</div>}
-    </form>
+      <button className="button button-red" type="button" onClick={preview}>整理預約需求</button>
+      {summary && <div role="status">
+        <strong>{summary}</strong>
+        <p>尚未送出預約。請致電告知以上需求，由門市確認時間。</p>
+        <a className="button" href={shopInfo.telHref}>致電 {shopInfo.phone}</a>
+      </div>}
+    </fieldset>
   );
 }
