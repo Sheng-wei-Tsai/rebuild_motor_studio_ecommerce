@@ -11,3 +11,6 @@ tsconfig.tsbuildinfo
 .vercel
 data/parts-raw/
 data/parts-normalized/
+# Real shop stock ledger (local only, never committed)
+var/
+__pycache__/
