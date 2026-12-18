@@ -23,16 +23,20 @@ rows = read("hfd-parts.csv")
 series_rows = read("hfd-series.csv")
 gaps = read("hfd-parts-gaps.csv")
 sources = {
-    "光陽原廠": re.escape("https://www.kymco.com.tw/public/accerssie/oil/"),
+    "光陽原廠": r"https://www\.kymco\.com\.tw/(?:static/loveCar|public/accerssie)/oil/",
+    "光陽手冊": r"https://www\.kymco\.com\.tw/storage/app/(?:uploads/public|media/_manuals)/[^?#]+\.pdf#page=\d+",
+    "台鈴原廠": r"https://www\.suzukimotor\.com\.tw/images/download/manual/[^?#]+\.pdf#page=\d+",
+    "三陽原廠": r"https://tw\.sym-global\.com/storage/system/product/[^?#]+\.pdf#page=\d+",
+    "NCY": r"https://www\.ncy-motor\.com\.tw/cht/(?:kymco|sym|suzuki)-brake-pads/[\w-]+\.html",
     "台灣山葉": r"https://www\.yamaha-motor\.com\.tw/OfficalPartsWeb/PDF/[A-Z0-9]+\.pdf#page=\d+",
-    "Webike": r"https://exp\.webike\.tw/(?:en/)?sd/t\d+",
+    "Webike": r"https://exp\.webike\.tw/(?:en/|index.php/zh-cn/)?sd/t\d+",
 }
 for row in rows:
-    if list(row) != FIELDS or not all(row.values()) or row["source"] not in sources:
+    if any("," in v or chr(34) in v or "\n" in v for v in row.values()) or list(row) != FIELDS or not all(row.values()) or row["source"] not in sources:
         raise ValueError(row)
     if not re.fullmatch(sources[row["source"]], row["url"]):
         raise ValueError(row)
-    if not re.fullmatch(r"[A-Z0-9]+(?:-[A-Z0-9]+)+", row["part_no"]):
+    if not re.fullmatch(r"[A-Za-z0-9]+(?:[.*-][A-Za-z0-9]+)*", row["part_no"]):
         raise ValueError(row)
     if row["source"] == "台灣山葉" and "/" + row["model"].split()[-1] + ".pdf#" not in row["url"]:
         raise ValueError(("model code must match catalog PDF", row))
@@ -94,7 +98,7 @@ b{overflow-wrap:anywhere;font:700 17px monospace}small{display:block}a{color:#11
 </style>
 <header>好發達車業　/　材料管理</header><h1>速克達材料索引</h1>
 <p>2026.12.18　依原廠手冊與供應商目錄整理。點車型可查來源，訂料前請核對年式、車身型式及替代料號。本表為參考目錄；實際庫存請用 scripts/hfd-stock.py。</p>
-<nav></nav><div class="tools"><input type="search" aria-label="搜尋" placeholder="輸入料號、品名或車型"><select aria-label="車型" id="model"></select><select aria-label="來源" id="source"><option value="">全部來源</option><option value="台灣山葉">山葉原廠手冊</option><option value="光陽原廠">光陽原廠油品</option><option value="Webike">Webike</option></select><select aria-label="車系" id="series"><option value="">全部車系</option></select></div>
+<nav></nav><div class="tools"><input type="search" aria-label="搜尋" placeholder="輸入料號、品名或車型"><select aria-label="車型" id="model"></select><select aria-label="來源" id="source"><option value="">全部來源</option><option value="台灣山葉">山葉原廠手冊</option><option value="光陽原廠">光陽原廠油品</option><option>三陽原廠</option><option>光陽手冊</option><option>台鈴原廠</option><option>NCY</option><option value="Webike">Webike</option></select><select aria-label="車系" id="series"><option value="">全部車系</option></select></div>
 <p id="gap" hidden></p>
 <div id="total" aria-live="polite"></div><main></main>
 <footer><button id="prev">上一頁</button><span></span><button id="next">下一頁</button></footer>
@@ -164,16 +168,16 @@ const p=await b.newPage({viewport:{width,height:900}})
 await p.goto('file://'+process.cwd()+'/out/hfd.html')
 const count=async n=>assert.equal(await p.locator('#total').innerText(),n+' 筆料號')
 assert(await p.evaluate(()=>[...document.querySelectorAll("select")].every(s=>s.offsetWidth>=130)))
-await count(1319)
+await count(1442)
 await p.click('#next');assert.match(await p.locator('footer span').innerText(),/^2 /)
 await p.fill('input','4c6e764100');await count(1);assert.deepEqual(
   await p.locator('article a').evaluateAll(links=>links.map(a=>a.href.split('/').pop()).sort()),
   ['1CJ1.pdf#page=17','1MS1.pdf#page=18','1MS2.pdf#page=18','1MS3.pdf#page=18','4C64.pdf#page=17'])
 await p.fill('input','皮帶')
-await p.getByText('三陽 75').click()
+await p.getByText('三陽 115').click()
 await p.selectOption('#model','JET SL+');await count(1)
 assert.equal(await p.locator('article b').innerText(),'23100-FAD-000')
-await p.getByText('全部 1319').click()
+await p.getByText('全部 1442').click()
 await p.fill('input','')
 await p.selectOption('#series','勁戰');await count(863)
 assert(await p.locator('#gap').isVisible())
@@ -181,8 +185,10 @@ await p.fill('input','2JS-E7641-10');await count(1)
 assert.deepEqual(await p.locator('article a').allInnerTexts(),['NXC125RA 2UB3 p.18','NXC125SA B2J3 p.18'])
 await p.fill('input','')
 for(const [name,no] of Object.entries({'GP':'08401-08-2','迪爵':'23010-GCA-000','活力':'XILLA-260128-26-WH','Jog':'BCV-E111F-00','Many':'08401-08-2','雷霆':'SP-XILLA-20241107-6516'})){
- await p.selectOption('#series',name);await count(1)
+ await p.selectOption('#series',name);await count({GP:7,迪爵:11,活力:6,Jog:1,Many:23,雷霆:19}[name])
+ await p.fill('input',no);await count(1)
  assert.equal(await p.locator('article b').innerText(),no)
+ await p.fill('input','')
  assert.match(await p.locator('#gap').innerText(),/部分/)
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
 }

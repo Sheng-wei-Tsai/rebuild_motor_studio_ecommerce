@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "stock": "python3 scripts/hfd-local.py",
     "build": "next build",
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
