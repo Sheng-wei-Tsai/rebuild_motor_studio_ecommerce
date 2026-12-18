@@ -219,5 +219,15 @@ test("workshop separates owner controls from the visitor view and syncs completi
     await expect(visitor.getByText(/預估等候/)).toContainText("28");
   } finally {
     await visitor.close();
+    // Restore two free bays after resetting the shared demo queue.
+    let floor = await (await page.request.get("/api/demo/shop")).json();
+    for (const bay of [0, 0, 1]) {
+      const response = await page.request.post("/api/demo/shop", {
+        data: { action: "finish", bay, revision: floor.revision },
+      });
+      expect(response.ok()).toBeTruthy();
+      floor = await response.json();
+    }
+    expect(floor.states).toEqual(["free", "free", "demo"]);
   }
 });
