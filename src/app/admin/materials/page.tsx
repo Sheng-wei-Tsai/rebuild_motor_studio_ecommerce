@@ -8,6 +8,7 @@ export default function MaterialAdminPage() {
       <div className="hubbar">
         <h1>材料庫存後台</h1>
         <div className="pills">
+          <Link href="/admin/stock">查料號與本機庫存 ↗</Link>
           <Link href="/admin/materials/labels">列印材料 QR 標籤 ↗</Link>
           <Link href="/admin">回工位管理 ↗</Link>
         </div>
