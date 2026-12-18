@@ -58,7 +58,11 @@ test("server rejects ungranted roles and trims each role's data", async ({
   expect(shop.customer.phone).toBe("09**-***-158");
   expect(shop.member.inbox).toEqual([]);
   expect(shop.replenish.rows.length).toBeGreaterThan(30);
-  expect(JSON.stringify(shop.insights)).not.toMatch(/09\d{8}/);
+  // Millisecond timestamps may contain a ten-digit phone-like substring.
+  expect(JSON.stringify(shop.insights)).not.toMatch(/(?<!\d)09\d{8}(?!\d)/);
+  for (const row of [...shop.insights.customers.top, ...shop.insights.customers.atRisk]) {
+    expect(row.phone).toMatch(/^09\*\*-\*\*\*-\d{3}$/);
+  }
 });
 
 test("reminder → LINE booking → check-in → pick → delivery → new cycle", async ({
