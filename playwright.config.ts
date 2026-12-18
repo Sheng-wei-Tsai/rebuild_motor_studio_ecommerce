@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
+  // Order and workshop scenarios share one in-memory shop.
+  workers: 1,
   testDir: "./tests/e2e",
   timeout: 30_000,
   expect: {

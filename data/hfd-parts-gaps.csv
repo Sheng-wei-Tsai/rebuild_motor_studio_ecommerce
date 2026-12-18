@@ -1,8 +1,8 @@
 series,brand,scope,status,reason,checked
-GP,KYMCO,GP125 各年式（例 SJ25ZC 等型式）,缺口,未找到可公開讀取的光陽原廠零件目錄；Webike 原廠零件分類頁顯示 0 項，商品頁自動讀取回應 403；比價與拍賣頁屬賣家自述不採用（例 17211-LDA6-900 與 1723C-LDA6-900 兩說並存）,https://exp.webike.tw/parts/md/5800/ca/9000 ; https://biggo.com.tw/s/%E5%85%89%E9%99%BD+%E5%8E%9F%E5%BB%A0+gp125+%E7%A9%BA%E6%BF%BE/
+GP,KYMCO,GP125,部分,僅收錄MANY/VJR 專用油 0.8 L 5W/30，其他年式與零件待核對。,https://www.kymco.com.tw/public/accerssie/oil/
 迪爵,SYM,迪爵 125 各代,部分,目前僅 全新迪爵 1 筆（後組總成，Webike）；三陽無公開官方零件手冊，論壇分享檔屬非官方轉載不採用,https://forum.jorsindo.com/thread-2126519-1-1.html ; https://exp.webike.tw/sd/t01038223
-活力,SYM,活力 各代,缺口,未找到可公開讀取的三陽官方或可信供應商料號頁，未建立任何料號,https://forum.jorsindo.com/thread-2126519-1-1.html
+活力,SYM,活力 125,部分,僅收錄gozilla 廣角後照鏡片（副廠），其他年式與零件待核對。,https://exp.webike.tw/en/sd/t01069517
 勁戰,YAMAHA,NXC125 以外的勁戰（例 七代 新勁戰125 GQR125AB）,部分,NXC125 系列 7 個型號代碼已由台灣山葉手冊建檔；七代等新款在官方 PDF 索引中未找到，不以舊代料號套用,https://www.tk3c.com/product/264153 ; https://www.yamaha-motor.com.tw/OfficalPartsWeb/PDF/B2J3.pdf
-Jog,YAMAHA,JOG FS（XC115R）、JOG Sweet（XC115SN）、JOG 125,缺口,官方 PDF 索引未找到上述型號；XC115N/XC115NB（1SH 系列）手冊存在但官方未標示為 JOG，論壇稱零件共用屬非官方說法，不套用,https://www.energylabel.org.tw/purchasing/nocifi/item.aspx?itemp0=26613 ; https://www.yamaha-motor.com.tw/OfficalPartsWeb/PDF/1SHB.pdf
-Many,KYMCO,Many 110/125 各代,缺口,未找到可公開讀取的光陽官方目錄或可讀供應商商品頁,https://exp.webike.tw/parts/md/5800/ca/9000
-雷霆,KYMCO,雷霆／Racing S 各代,缺口,未找到官方目錄；既有 RTS 135、RTS R165 資料是否屬雷霆系列未經確認，未歸入,https://exp.webike.tw/sd/t01038141
+Jog,YAMAHA,JOG 125 LSA125,部分,僅收錄汽門用板（原廠），其他年式與零件待核對。,https://exp.webike.tw/en/sd/t1086978
+Many,KYMCO,Many110／Many125,部分,僅收錄MANY/VJR 專用油 0.8 L 5W/30，其他年式與零件待核對。,https://www.kymco.com.tw/public/accerssie/oil/
+雷霆,KYMCO,RACING S 125／RACING S 150,部分,僅收錄XILLA 尾燈保護貼（副廠），其他年式與零件待核對。,https://exp.webike.tw/sd/t00959654

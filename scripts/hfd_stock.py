@@ -73,7 +73,7 @@ def money_to_cents(text):
         value = Decimal(str(text))
     except InvalidOperation:
         raise StockError("成本格式錯誤") from None
-    if value <= 0 or value != value.quantize(Decimal("0.01")):
+    if not value.is_finite() or value <= 0 or value > 92233720368547758 or value != value.quantize(Decimal("0.01")):
         raise StockError("單位成本須為大於 0、最多兩位小數的實際進價")
     return int(value * 100)
 
@@ -171,7 +171,7 @@ class Session:
 
     def _tx(self, request_id, payload, apply):
         """Run apply() once per request_id inside one IMMEDIATE transaction."""
-        if not request_id or len(request_id) > 80:
+        if not request_id.strip() or len(request_id) > 80:
             raise StockError("每筆異動需要 request_id（單據或掃碼編號）")
         body = json.dumps(payload, ensure_ascii=False, sort_keys=True)
         self.db.execute("BEGIN IMMEDIATE")
@@ -222,7 +222,7 @@ class Session:
         """進貨：catalog-verified part, real supplier unit cost, supplier and document required."""
         self._need("owner")
         qty, unit = _qty(qty), money_to_cents(unit_cost)
-        if not supplier or not doc_no:
+        if not supplier.strip() or not doc_no.strip():
             raise StockError("進貨需填供應商與進貨單號")
         brand, part_no, ev = self._verify(ref, model)
         payload = {"kind": "receive", "ref": f"{brand}:{part_no}", "model": model, "qty": qty,
@@ -242,7 +242,7 @@ class Session:
     def open_wo(self, wo, brand, model, request_id):
         self._need("owner")
         brand = brand.upper()
-        if not wo or (brand, model) not in self.s.catalog.models:
+        if not wo.strip() or (brand, model) not in self.s.catalog.models:
             raise StockError("工單號必填，車型須從目錄車型選取")
 
         def apply(body):
@@ -269,7 +269,7 @@ class Session:
         """盤點：set on-hand to the physical count; value scales at current average cost."""
         self._need("owner")
         brand, part_no = parse_ref(ref)
-        if not isinstance(counted, int) or isinstance(counted, bool) or counted < 0 or not reason:
+        if not isinstance(counted, int) or isinstance(counted, bool) or counted < 0 or not reason.strip():
             raise StockError("盤點數量須為 0 以上整數並填寫原因")
 
         def apply(body):
@@ -292,6 +292,7 @@ class Session:
         self._need("owner", "tech")
         qty = _qty(qty)
         brand, part_no = parse_ref(ref)
+        override_reason = override_reason.strip()
         if override_reason:
             self._need("owner")
         payload = {"kind": "issue", "wo": wo, "ref": f"{brand}:{part_no}", "qty": qty, "override": override_reason}
