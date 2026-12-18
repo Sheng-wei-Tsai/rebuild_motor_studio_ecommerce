@@ -94,6 +94,8 @@ class Catalog:
     def __init__(self, path=CATALOG):
         with Path(path).open(encoding="utf-8-sig") as f:
             self.rows = list(csv.DictReader(f))
+        for row in self.rows:
+            row["part_no"] = row["part_no"].upper()
         self.models = {(r["brand"], r["model"]) for r in self.rows}
 
     def find(self, text="", model=""):

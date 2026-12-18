@@ -13,7 +13,7 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   webServer: {
-    command: "npm run dev -- --hostname 127.0.0.1 --port 3107",
+    command: "python3 scripts/hfd-test-server.py",
     url: "http://127.0.0.1:3107",
     reuseExistingServer: false,
     timeout: 120_000,

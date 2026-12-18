@@ -13,6 +13,7 @@ export default function Owner() {
           <Link href="/admin/orders" className="action">
             數位工單 →
           </Link>
+          <Link href="/admin/stock" className="action">料號與本機庫存 →</Link>
           <Link href="/admin/materials" className="action">
             材料庫存 →
           </Link>
