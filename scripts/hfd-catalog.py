@@ -28,7 +28,7 @@ sources = {
     "光陽手冊": r"https://www\.kymco\.com\.tw/storage/app/(?:uploads/public|media/_manuals)/[^?#]+\.pdf#page=\d+",
     "台鈴原廠": r"https://www\.suzukimotor\.com\.tw/images/download/manual/[^?#]+\.pdf#page=\d+",
     "三陽原廠": r"https://tw\.sym-global\.com/storage/system/product/[^?#]+\.pdf#page=\d+",
-    "NCY": r"https://www\.ncy-motor\.com\.tw/cht/(?:kymco|sym|suzuki)-[a-z-]+/[\w-]+\.html",
+    "NCY": r"https://www\.ncy-motor\.com\.tw/cht/(?:kymco|sym|suzuki|yamaha|pgo|gogoro)-[a-z-]+/[\w-]+\.html",
     "台灣山葉": r"https://www\.yamaha-motor\.com\.tw/OfficalPartsWeb/PDF/[A-Z0-9]+\.pdf#page=\d+",
     "Webike": r"https://exp\.webike\.tw/(?:en/|index.php/zh-cn/)?sd/t\d+",
 }
@@ -187,7 +187,7 @@ const p=await b.newPage({viewport:{width,height:900}})
 await p.goto('file://'+process.cwd()+'/out/hfd.html')
 const count=async n=>assert.equal(await p.locator('#total').innerText(),n+' 筆料號')
 assert(await p.evaluate(()=>[...document.querySelectorAll("select")].every(s=>s.offsetWidth>=130)))
-await count(2245)
+await count(2247)
 await p.click('#next');assert.match(await p.locator('footer span').innerText(),/^2 /)
 await p.fill('input','4c6e764100');await count(1);assert.deepEqual(
   await p.locator('article a').evaluateAll(links=>links.map(a=>a.href.split('/').pop()).sort()),
@@ -196,7 +196,7 @@ await p.fill('input','皮帶')
 await p.getByText('三陽 779').click()
 await p.selectOption('#model','JET SL+');await count(1)
 assert.equal(await p.locator('article b').innerText(),'23100-FAD-000')
-await p.getByText('全部 2245').click()
+await p.getByText('全部 2247').click()
 await p.fill('input','')
 await p.selectOption('#series','勁戰');await count(863)
 assert(await p.locator('#gap').isVisible())
@@ -204,7 +204,7 @@ await p.fill('input','2JS-E7641-10');await count(1)
 assert.deepEqual(await p.locator('article a').allInnerTexts(),['NXC125RA 2UB3 p.18','NXC125SA B2J3 p.18'])
 await p.fill('input','')
 for(const [name,no] of Object.entries({'GP':'08401-08-2','迪爵':'23010-GCA-000','活力':'XILLA-260128-26-WH','Jog':'BCV-E111F-00','Many':'08401-08-2','雷霆':'SP-XILLA-20241107-6516'})){
- await p.selectOption('#series',name);await count({GP:27,迪爵:27,活力:6,Jog:1,Many:52,雷霆:46}[name])
+ await p.selectOption('#series',name);await count({GP:27,迪爵:27,活力:6,Jog:1,Many:53,雷霆:47}[name])
  await p.fill('input',no);await count(1)
  assert.equal(await p.locator('article b').innerText(),no)
  await p.fill('input','')

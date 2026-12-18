@@ -207,3 +207,16 @@ test("owner compares offers and replenishes to target", async ({
   await part.click();
   await expect(dialog.locator(".offers strong").first()).toContainText("$155");
 });
+test("海外型式僅供查詢", async ({ page }) => {
+  await page.goto("/admin/stock");
+  await page.getByRole("button", { name: "海外參考" }).click();
+  const query = page.getByLabel("搜尋材料");
+  await query.fill("11170-09J30-000");
+  await page.locator("button.partLine").first().click();
+  await expect(page.getByRole("dialog")).toContainText("泰國");
+  await expect(page.getByLabel("庫存操作")).toHaveCount(0);
+  await page.getByRole("button", { name: "關閉", exact: true }).click();
+  await page.getByRole("button", { name: "本地目錄", exact: true }).click();
+  await query.fill("11170-09J30-000");
+  await expect(page.locator("button.partLine")).toHaveCount(0);
+});

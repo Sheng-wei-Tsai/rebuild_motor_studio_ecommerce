@@ -51,7 +51,7 @@ def overview(session, stock):
         else:
             supplier = r["supplier"]
             prices.setdefault(ref, {}).setdefault(supplier, dict(supplier=supplier)).update(
-                quote=r["price"], quoted=data["at"], after=data["after"])
+                quote=r["price"], quoted=data["at"], after=data.get("after", -1))
     for ref, entries in prices.items():
         for entry in entries.values():
             entry["price"] = entry["quote"] if entry.get("after", -1) >= entry.get("last", 0) else entry.get("paid", entry.get("quote"))
