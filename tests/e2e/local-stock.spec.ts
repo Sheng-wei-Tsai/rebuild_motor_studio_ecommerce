@@ -138,3 +138,72 @@ test("owner can find a model, receive, count, issue, return and verify persisten
   await click("登出 owner");
   await expect(page.locator(".movement")).toHaveCount(0);
 });
+
+test("owner compares offers and replenishes to target", async ({
+  page,
+}, info) => {
+  const mobile = info.project.name === "mobile";
+  if (!mobile) await page.setViewportSize({ width: 1440, height: 950 });
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.goto("/admin/stock");
+  await click("海外參考");
+  const q = page.getByLabel("搜尋材料");
+  await q.fill("SR25JC");
+  await expect(page.locator(".partLine b").first()).toBeVisible();
+  await click("本地目錄");
+  await click("店主登入");
+  await page.getByLabel("PIN", { exact: true }).fill("881122");
+  await click("登入帳本");
+  await expect(page.getByText("登出 owner")).toBeVisible();
+  await q.fill(mobile ? "KYMCO 08401-08-2" : "SUZUKI 13781-31K00-000");
+  const part = page.locator("button.partLine").first();
+  const dialog = page.getByRole("dialog");
+  async function choose(label: string) {
+    await part.click();
+    await dialog.getByLabel("庫存操作").selectOption({ label });
+  }
+  async function save(label: string) {
+    await click("確認" + label);
+    await expect(dialog).toBeHidden();
+  }
+  await choose("補貨設定");
+  await dialog.getByLabel("安全量").fill("2");
+  await dialog.getByLabel("目標量").fill("1");
+  await click("確認補貨設定");
+  await expect(dialog.getByRole("alert")).toContainText("目標量");
+  await dialog.getByLabel("目標量").fill("8");
+  await save("補貨設定");
+  for (const [supplier, price] of [
+    ["測試甲行", "180"],
+    ["測試乙行", "145"],
+  ]) {
+    await choose("登錄報價");
+    await dialog.getByLabel("供應商").fill(supplier);
+    await dialog.getByLabel("單位報價").fill(price);
+    await save("登錄報價");
+  }
+  await page.getByRole("button", { name: /低庫存補貨/ }).click();
+  await expect(page.locator(".buyRow")).toContainText("補 8 件");
+  await expect(page.locator(".buyRow")).toContainText("測試乙行 · 估計 $1,160");
+  const shot = async (name: string) =>
+    page.screenshot({
+      scale: "css",
+      style: "nextjs-portal{display:none}",
+      path: "screenshots/" + name + "-" + (mobile ? "390" : "1440") + ".png",
+    });
+  await shot("restock");
+  await click("比價與進貨");
+  await expect(dialog.locator(".offers strong").first()).toContainText(
+    "測試乙行",
+  );
+  await expect(dialog.getByLabel("數量", { exact: true })).toHaveValue("8");
+  await shot("prices");
+  await dialog.getByLabel("供應商").fill("測試乙行");
+  await dialog.getByLabel("單位進價").fill("155");
+  await dialog.getByLabel("進貨單號").fill("test-replenish");
+  await save("進貨");
+  await expect(page.locator(".buyRow")).toHaveCount(0);
+  await part.click();
+  await expect(dialog.locator(".offers strong").first()).toContainText("$155");
+});
