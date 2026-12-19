@@ -22,6 +22,28 @@ class StockTest(unittest.TestCase):
         self.owner.add_user("tech", "tech", "654321")
         self.tech = self.stock.login("tech", "654321")
 
+    def test_buy(self):
+        import hfd_buy as buy
+        with self.assertRaises(StockError):
+            buy.overview(self.tech, [])
+        def overview():
+            return buy.overview(self.owner, self.owner.stock())
+        def save(action, key, **args):
+            return buy.save(self.owner, action, REF, MODEL, key, **args)
+        save("rule", "rule1", minimum=2, target=6)
+        self.assertEqual(overview()["low"][0]["need"], 6)
+        self.owner.receive(REF, MODEL, 2, "90", "A", "PO", "receipt")
+        save("quote", "q", supplier="A", unit_cost="85")
+        self.assertTrue(save("quote", "q", supplier="A", unit_cost="85")["duplicate"])
+        self.assertEqual(overview()["prices"][REF][0]["price"], 8500)
+        self.assertEqual(overview()["low"][0]["need"], 4)
+        self.owner.receive(REF, MODEL, 4, "80", "A", "PO2", "receipt2")
+        self.assertFalse(overview()["low"])
+        self.assertEqual(overview()["prices"][REF][0]["price"], 8000)
+        # Pre-sequence quotes must not break owner login or supersede a receipt.
+        self.stock.db.execute("UPDATE meta SET value=json_remove(value,'$.after') WHERE key='purchase:q'")
+        self.assertEqual(overview()["prices"][REF][0]["price"], 8000)
+
     def test_all_series_roundtrip(self):
         seen = set()
         with (ROOT / "data/hfd-series.csv").open(encoding="utf-8-sig") as f:

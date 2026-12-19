@@ -34,7 +34,19 @@ type Entry = {
   user: string;
   note: string;
 };
+type Price = {
+  supplier: string;
+  paid?: number;
+  purchased?: string;
+  quote?: number;
+  quoted?: string;
+  price: number;
+};
+type Rule = { minimum: number; target: number };
 type Book = {
+  rules: Record<string, Rule>;
+  prices: Record<string, Price[]>;
+  low: (Rule & { ref: string; item: string; have: number; need: number })[];
   stock: Balance[];
   orders: Order[];
   ledger: Entry[];
@@ -48,6 +60,8 @@ const brands: Record<string, string> = {
 };
 const actions: Record<string, string> = {
   receive: "進貨",
+  quote: "登錄報價",
+  rule: "補貨設定",
   count: "盤點",
   open_wo: "開工單",
   issue: "領料",
@@ -84,7 +98,31 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
   const modal = useRef<HTMLDialogElement>(null),
     token = useRef(""),
     requestId = useRef("");
+  const [abroad, setAbroad] = useState(false);
+  const [foreign, setForeign] = useState<Part[]>([]);
+  const [restock, setRestock] = useState(false);
   const item = selection[index];
+  const rule = item && book?.rules[refOf(item)];
+  const offers = item && book?.prices[refOf(item)];
+  const pending = item && book?.low.find((r) => r.ref === refOf(item));
+  async function market(next: boolean) {
+    setText("");
+    setFilter("");
+    setWork("");
+    setLimit(24);
+    setError("");
+    if (next && !foreign.length) {
+      try {
+        const resp = await fetch("/api/parts-reference");
+        if (!resp.ok) throw new Error();
+        setForeign(await resp.json());
+      } catch {
+        setError("無法載入海外目錄");
+        return;
+      }
+    }
+    setAbroad(next);
+  }
   const balances = useMemo(
     () => new Map(book?.stock.map((b) => [b.ref, b])),
     [book],
@@ -95,9 +133,9 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
   const results = useMemo(() => {
     const terms = text.trim().split(/\s+/).map(norm);
     const found = new Map<string, Part[]>();
-    for (const p of rows) {
+    for (const p of abroad ? foreign : rows) {
       const ref = refOf(p),
-        b = balances.get(ref);
+        b = abroad ? undefined : balances.get(ref);
       if (
         activeOrder &&
         (p.brand !== activeOrder.brand || p.model !== activeOrder.model)
@@ -129,7 +167,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
       (a, b) =>
         Number(balances.has(refOf(b[0]))) - Number(balances.has(refOf(a[0]))),
     );
-  }, [rows, text, brand, filter, balances, activeOrder]);
+  }, [rows, text, brand, filter, balances, activeOrder, abroad, foreign]);
   const openOrders =
     book?.orders.filter(
       (o) =>
@@ -140,6 +178,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
   function clear() {
     token.current = "";
     setBook(null);
+    setRestock(false);
     setText("");
     setWork("");
     select([]);
@@ -219,7 +258,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
         brand: item.brand,
         request_id: requestId.current,
       });
-      for (const name of ["qty", "counted"])
+      for (const name of ["qty", "counted", "minimum", "target"])
         if (name in fields) fields[name] = Number(fields[name]);
     }
     if (action === "login") e.currentTarget.reset();
@@ -230,7 +269,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
       (sum, b) => sum + Math.round(Number(b.value) * 100),
       0,
     ) ?? 0;
-  const label = book ? "帳面數量" : "適用車型";
+  const label = book && !abroad ? "帳面數量" : "適用車型";
   const visibleError = error && <p role="alert">{error}</p>;
   const loggedIn = !!book;
   return (
@@ -257,7 +296,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
       </div>
       <section className="metrics">
         <div>
-          <span>目錄料號</span>
+          <span>本地目錄料號</span>
           <strong>{new Set(rows.map(refOf)).size.toLocaleString()}</strong>
         </div>
         <div>
@@ -295,9 +334,70 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
           </button>
         )}
       </div>
+      {book && !history && (
+        <div className="purchase">
+          <button aria-expanded={restock} onClick={() => setRestock(!restock)}>
+            低庫存補貨 · {book.low.length} 項 {restock ? "↑" : "↓"}
+          </button>
+          {restock && (
+            <>
+              <p>
+                達安全量時補至目標量。金額按各家最近登錄的單價估算，請先確認庫存和運費。
+              </p>
+              {!book.low.length && (
+                <p>目前無待補品項。點選材料後可設定安全量。</p>
+              )}
+              {book.low.map((r) => {
+                const best = book.prices[r.ref]?.[0];
+                return (
+                  <div className="buyRow" key={r.ref}>
+                    <div>
+                      <b>{r.ref}</b> {r.item}
+                      <small>
+                        現有 {r.have} · 安全量 {r.minimum} · 目標 {r.target}
+                      </small>
+                    </div>
+                    <div>
+                      <b>補 {r.need} 件</b>
+                      <small>
+                        {best
+                          ? best.supplier +
+                            " · 估計 " +
+                            cash((best.price * r.need) / 100)
+                          : "待詢價"}
+                      </small>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setAbroad(false);
+                        setWork("");
+                        show(rows.filter((p) => refOf(p) === r.ref));
+                        setAction("receive");
+                      }}
+                    >
+                      比價與進貨
+                    </button>
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </div>
+      )}
+      {!history && (
+        <div className="deskBrands">
+          <button aria-pressed={!abroad} onClick={() => market(false)}>
+            本地目錄
+          </button>
+          <button aria-pressed={abroad} onClick={() => market(true)}>
+            海外參考
+          </button>
+          {abroad && <small>限查詢，請勿直接套用台灣車型。</small>}
+        </div>
+      )}
       <div role="status">{notice}</div>
       {!opened && visibleError}
-      {book && !history && (
+      {book && !history && !abroad && (
         <label className="workFilter">
           未結工單
           <select
@@ -337,7 +437,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
             setLimit(24);
           }}
         />
-        {!history && book && (
+        {!history && book && !abroad && (
           <select
             aria-label="庫存篩選"
             value={filter}
@@ -403,12 +503,12 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
             <span>品牌與料號</span>
             <span>品名</span>
             <span>{label}</span>
-            <span>{book ? "平均成本" : "資料來源"}</span>
+            <span>{book && !abroad ? "平均成本" : "資料來源"}</span>
           </div>
           {results.slice(0, limit).map((list) => {
             const p = list[0],
               ref = refOf(p),
-              b = balances.get(ref);
+              b = abroad ? undefined : balances.get(ref);
             return (
               <button className="partLine" key={ref} onClick={() => show(list)}>
                 <span>
@@ -419,7 +519,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                 </span>
                 <span>
                   {p.item}
-                  {book && (
+                  {book && !abroad && (
                     <small>
                       {p.model}
                       {list.length > 1 ? " 等" : ""}
@@ -427,7 +527,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                   )}
                 </span>
                 <span>
-                  {book
+                  {book && !abroad
                     ? b
                       ? b.on_hand + " 件"
                       : "未入帳"
@@ -435,7 +535,12 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                       (list.length > 1 ? " 等 " + list.length + " 筆" : "")}
                 </span>
                 <span>
-                  {book ? (b?.avg_cost ? cash(b.avg_cost) : "—") : p.source}　↗
+                  {book && !abroad
+                    ? b?.avg_cost
+                      ? cash(b.avg_cost)
+                      : "—"
+                    : p.source}
+                  　↗
                 </span>
               </button>
             );
@@ -526,7 +631,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
               <a href={item.url} target="_blank" rel="noreferrer">
                 核對{item.source}資料 ↗
               </a>
-              {!book ? (
+              {!book || abroad ? (
                 <p>
                   訂料前請核對型式、年式和規格。原廠手冊的規格代碼與供應商品號不一定是原廠訂貨號。
                 </p>
@@ -536,6 +641,32 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                     帳面數量　{balances.get(refOf(item))?.on_hand ?? "未入帳"}
                     　·　庫存成本 {cash(balances.get(refOf(item))?.value ?? 0)}
                   </p>
+                  <section className="offers">
+                    <b>供應商比價</b>
+                    <small>
+                      每家取最近登錄的進價或報價，由低到高排列，單位為新台幣。
+                    </small>
+                    {offers?.map((o) => (
+                      <div key={o.supplier}>
+                        <strong>
+                          {o.supplier}　{cash(o.price / 100)}
+                        </strong>
+                        {o.paid && (
+                          <small>
+                            進價 {cash(o.paid / 100)} ·{" "}
+                            {o.purchased?.slice(0, 10)}
+                          </small>
+                        )}
+                        {o.quote && (
+                          <small>
+                            報價 {cash(o.quote / 100)} ·{" "}
+                            {o.quoted?.slice(0, 10)}
+                          </small>
+                        )}
+                      </div>
+                    ))}
+                    {!offers && <small>尚無紀錄，可從庫存操作登錄報價。</small>}
+                  </section>
                   <label>
                     庫存操作
                     <select
@@ -583,10 +714,55 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                           name="qty"
                           type="number"
                           min="1"
-                          defaultValue="1"
+                          defaultValue={
+                            action === "receive" ? (pending?.need ?? 1) : 1
+                          }
                           required
                         />
                       </label>
+                    )}
+                    {action === "rule" && (
+                      <>
+                        <label>
+                          安全量
+                          <input
+                            name="minimum"
+                            type="number"
+                            min="0"
+                            required
+                            defaultValue={rule?.minimum}
+                          />
+                        </label>
+                        <label>
+                          目標量
+                          <input
+                            name="target"
+                            type="number"
+                            min="0"
+                            required
+                            defaultValue={rule?.target}
+                          />
+                        </label>
+                        <small>皆填 0 即停用</small>
+                      </>
+                    )}
+                    {action === "quote" && (
+                      <>
+                        <label>
+                          供應商
+                          <input name="supplier" required />
+                        </label>
+                        <label>
+                          單位報價
+                          <input
+                            name="unit_cost"
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            required
+                          />
+                        </label>
+                      </>
                     )}
                     {action === "receive" && (
                       <>
@@ -633,7 +809,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
             </>
           )}
           {visibleError}
-          {(!item || loggedIn) && (
+          {(!item || (loggedIn && !abroad)) && (
             <button className="primary" disabled={busy}>
               {busy ? "處理中…" : item ? "確認" + actions[action] : "登入帳本"}
             </button>
