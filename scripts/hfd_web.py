@@ -1,4 +1,5 @@
 """Internal stdin bridge for the loopback-only owner console. No network listener."""
+import hfd_buy
 import json
 import os
 import sys
@@ -7,6 +8,8 @@ from contextlib import closing
 from hfd_stock import Session, Stock, StockError
 
 ACTIONS = {
+    "quote": "ref model supplier unit_cost",
+    "rule": "ref model minimum target",
     "receive": "ref model qty unit_cost supplier doc_no",
     "count": "ref counted reason",
     "open_wo": "wo brand model",
@@ -33,18 +36,20 @@ def handle(stock, request):
         fields = ACTIONS[action].split() + ["request_id"]
         args = {k: request["fields"][k] for k in fields}
         for k, v in args.items():
-            if k in ("qty", "counted"):
+            if k in ("qty", "counted", "minimum", "target"):
                 if type(v) is not int or not 0 <= v <= 1000000:
                     raise StockError("請核對數量")
             elif not isinstance(v, str) or not v.strip() or len(v) > 160:
                 raise StockError("資料欄位不完整或過長")
             else:
                 args[k] = v.strip()
-        result = getattr(session, action)(**args)
+        result = (hfd_buy.save(session, action, **args) if action in ("rule", "quote")
+                  else getattr(session, action)(**args))
     elif action not in ("login", "read"):
         raise StockError("不支援此操作")
     stock.db.execute("BEGIN")
-    return dict(user=user, stock=session.stock(), orders=session.work_orders(),
+    balances = session.stock()
+    return dict(user=user, stock=balances, **hfd_buy.overview(session, balances), orders=session.work_orders(),
                 ledger=session.ledger()[:200], duplicate=result.get("duplicate", False))
 
 

@@ -59,7 +59,7 @@ def parse(brand, path):
 
 
 rows = set()
-for make in ("sym", "suzuki", "kymco"):
+for make in ("sym", "suzuki", "kymco", "yamaha", "pgo", "gogoro"):
     index = fetch(make + "-brake-pads.htm")
     for page in sorted(set(re.findall(r'href="([\w-]+-pages-\d+-0.htm)"', index))):
         index += fetch(page)
@@ -67,7 +67,8 @@ for make in ("sym", "suzuki", "kymco"):
     if not paths:
         raise ValueError("No detail pages found for " + make)
     for path in sorted(paths):
-        rows.update(parse(make.upper(), path))
+        for target in ("SYM", "SUZUKI", "KYMCO"):
+            rows.update(parse(target, path))
 with (CACHE / "review.csv").open("w", encoding="utf8") as out:
     csv.writer(out, lineterminator="\n").writerows(sorted(rows))
 print(len(rows), "candidate fitments", CACHE / "review.csv")
