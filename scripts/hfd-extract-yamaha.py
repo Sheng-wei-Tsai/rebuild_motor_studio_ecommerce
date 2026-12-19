@@ -28,7 +28,7 @@ def rows(code, everything=False):
     text = subprocess.run(["pdftotext", "-layout", str(raw / f"{code}.pdf"), "-"],
                           capture_output=True, text=True, check=True).stdout
     pages = text.split("\f")
-    cover = re.search(r"([A-Z0-9]+)\s*\(\s*" + code + r"\s*\)\s*TAIWAN", pages[0])
+    cover = re.search(r"([A-Z0-9-]+)\s*\(\s*" + code + r"\s*\)\s*TAIWAN", pages[0])
     model = f"{cover[1]} {code}"
     seen = set()
     for number, page in enumerate(pages, 1):
