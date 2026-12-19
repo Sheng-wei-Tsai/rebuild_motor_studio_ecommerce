@@ -14,7 +14,7 @@ raw.mkdir(parents=True, exist_ok=True)
 for name in sys.argv[1:]:
     cover = subprocess.run(["pdftotext", "-l", "1", "-layout", name, "-"],
                            capture_output=True, text=True, check=True).stdout
-    match = re.search(r"([A-Z0-9]+)\s*\(\s*([0-9A-Z]{4})\s*\)\s*TAIWAN", cover)
+    match = re.search(r"([A-Z0-9-]+)\s*\(\s*([0-9A-Z]{4})\s*\)\s*TAIWAN", cover)
     if not match:
         print("skip (no cover code):", name)
         continue

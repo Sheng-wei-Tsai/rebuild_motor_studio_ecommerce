@@ -98,31 +98,11 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
   const modal = useRef<HTMLDialogElement>(null),
     token = useRef(""),
     requestId = useRef("");
-  const [abroad, setAbroad] = useState(false);
-  const [foreign, setForeign] = useState<Part[]>([]);
   const [restock, setRestock] = useState(false);
   const item = selection[index];
   const rule = item && book?.rules[refOf(item)];
   const offers = item && book?.prices[refOf(item)];
   const pending = item && book?.low.find((r) => r.ref === refOf(item));
-  async function market(next: boolean) {
-    setText("");
-    setFilter("");
-    setWork("");
-    setLimit(24);
-    setError("");
-    if (next && !foreign.length) {
-      try {
-        const resp = await fetch("/api/parts-reference");
-        if (!resp.ok) throw new Error();
-        setForeign(await resp.json());
-      } catch {
-        setError("無法載入海外目錄");
-        return;
-      }
-    }
-    setAbroad(next);
-  }
   const balances = useMemo(
     () => new Map(book?.stock.map((b) => [b.ref, b])),
     [book],
@@ -133,9 +113,9 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
   const results = useMemo(() => {
     const terms = text.trim().split(/\s+/).map(norm);
     const found = new Map<string, Part[]>();
-    for (const p of abroad ? foreign : rows) {
+    for (const p of rows) {
       const ref = refOf(p),
-        b = abroad ? undefined : balances.get(ref);
+        b = balances.get(ref);
       if (
         activeOrder &&
         (p.brand !== activeOrder.brand || p.model !== activeOrder.model)
@@ -167,7 +147,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
       (a, b) =>
         Number(balances.has(refOf(b[0]))) - Number(balances.has(refOf(a[0]))),
     );
-  }, [rows, text, brand, filter, balances, activeOrder, abroad, foreign]);
+  }, [rows, text, brand, filter, balances, activeOrder]);
   const openOrders =
     book?.orders.filter(
       (o) =>
@@ -269,7 +249,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
       (sum, b) => sum + Math.round(Number(b.value) * 100),
       0,
     ) ?? 0;
-  const label = book && !abroad ? "帳面數量" : "適用車型";
+  const label = book ? "帳面數量" : "適用車型";
   const visibleError = error && <p role="alert">{error}</p>;
   const loggedIn = !!book;
   return (
@@ -369,7 +349,6 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                     </div>
                     <button
                       onClick={() => {
-                        setAbroad(false);
                         setWork("");
                         show(rows.filter((p) => refOf(p) === r.ref));
                         setAction("receive");
@@ -384,20 +363,9 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
           )}
         </div>
       )}
-      {!history && (
-        <div className="deskBrands">
-          <button aria-pressed={!abroad} onClick={() => market(false)}>
-            本地目錄
-          </button>
-          <button aria-pressed={abroad} onClick={() => market(true)}>
-            海外參考
-          </button>
-          {abroad && <small>限查詢，請勿直接套用台灣車型。</small>}
-        </div>
-      )}
       <div role="status">{notice}</div>
       {!opened && visibleError}
-      {book && !history && !abroad && (
+      {book && !history && (
         <label className="workFilter">
           未結工單
           <select
@@ -437,7 +405,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
             setLimit(24);
           }}
         />
-        {!history && book && !abroad && (
+        {!history && book && (
           <select
             aria-label="庫存篩選"
             value={filter}
@@ -503,12 +471,12 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
             <span>品牌與料號</span>
             <span>品名</span>
             <span>{label}</span>
-            <span>{book && !abroad ? "平均成本" : "資料來源"}</span>
+            <span>{book ? "平均成本" : "資料來源"}</span>
           </div>
           {results.slice(0, limit).map((list) => {
             const p = list[0],
               ref = refOf(p),
-              b = abroad ? undefined : balances.get(ref);
+              b = balances.get(ref);
             return (
               <button className="partLine" key={ref} onClick={() => show(list)}>
                 <span>
@@ -519,7 +487,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                 </span>
                 <span>
                   {p.item}
-                  {book && !abroad && (
+                  {book && (
                     <small>
                       {p.model}
                       {list.length > 1 ? " 等" : ""}
@@ -527,7 +495,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                   )}
                 </span>
                 <span>
-                  {book && !abroad
+                  {book
                     ? b
                       ? b.on_hand + " 件"
                       : "未入帳"
@@ -535,7 +503,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                       (list.length > 1 ? " 等 " + list.length + " 筆" : "")}
                 </span>
                 <span>
-                  {book && !abroad
+                  {book
                     ? b?.avg_cost
                       ? cash(b.avg_cost)
                       : "—"
@@ -631,7 +599,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
               <a href={item.url} target="_blank" rel="noreferrer">
                 核對{item.source}資料 ↗
               </a>
-              {!book || abroad ? (
+              {!book ? (
                 <p>
                   訂料前請核對型式、年式和規格。原廠手冊的規格代碼與供應商品號不一定是原廠訂貨號。
                 </p>
@@ -809,7 +777,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
             </>
           )}
           {visibleError}
-          {(!item || (loggedIn && !abroad)) && (
+          {(!item || loggedIn) && (
             <button className="primary" disabled={busy}>
               {busy ? "處理中…" : item ? "確認" + actions[action] : "登入帳本"}
             </button>
