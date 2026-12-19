@@ -147,11 +147,9 @@ test("owner compares offers and replenishes to target", async ({
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
   await page.goto("/admin/stock");
-  await click("海外參考");
+  await expect(page.getByRole("button", { name: "海外參考" })).toHaveCount(0);
+  expect((await page.request.get("/api/parts-reference")).status()).toBe(404);
   const q = page.getByLabel("搜尋材料");
-  await q.fill("SR25JC");
-  await expect(page.locator(".partLine b").first()).toBeVisible();
-  await click("本地目錄");
   await click("店主登入");
   await page.getByLabel("PIN", { exact: true }).fill("881122");
   await click("登入帳本");
@@ -207,16 +205,9 @@ test("owner compares offers and replenishes to target", async ({
   await part.click();
   await expect(dialog.locator(".offers strong").first()).toContainText("$155");
 });
-test("海外型式僅供查詢", async ({ page }) => {
+test("stock desk stays Taiwan-only", async ({ page, request }) => {
   await page.goto("/admin/stock");
-  await page.getByRole("button", { name: "海外參考" }).click();
-  const query = page.getByLabel("搜尋材料");
-  await query.fill("11170-09J30-000");
-  await page.locator("button.partLine").first().click();
-  await expect(page.getByRole("dialog")).toContainText("泰國");
-  await expect(page.getByLabel("庫存操作")).toHaveCount(0);
-  await page.getByRole("button", { name: "關閉", exact: true }).click();
-  await page.getByRole("button", { name: "本地目錄", exact: true }).click();
-  await query.fill("11170-09J30-000");
-  await expect(page.locator("button.partLine")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "海外參考" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "本地目錄" })).toHaveCount(0);
+  expect((await request.get("/api/parts-reference")).status()).toBe(404);
 });

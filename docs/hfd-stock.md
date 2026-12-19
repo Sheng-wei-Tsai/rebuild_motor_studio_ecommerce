@@ -52,8 +52,8 @@ hfd_demo_stock audit
 3. 「補貨設定」可逐項指定安全量和較高的目標量。兩欄都設 0 即停用。沒有設定的品項不提醒。設定後未入帳的品項以 0 件計，應先核對實物。
 4. 帳面量小於或等於安全量時，清單顯示目標量減帳面量，估價以最低參考單價乘缺額。尚無價格的品項顯示待詢價。清單不會寄送或扣款，也不含在途量。到貨後點「比價與進貨」核對實收數量並填入實際進價、供應商、單號，超過安全量便移出提醒。
 
-## 海外參考與歷史料號
+## 台灣原廠手冊與料號
 
-本地目錄另含 2003 年高手 RV180 LA18W 中文零件目錄。舊號可能停產或更替。NCY 的碟盤與傳動升級件屬副廠適配資料，訂購前請確認尺寸、輪位及配套零件。海外參考另存於 data/hfd-overseas.csv，只能查詢，無法由此開立本地工單或入帳。日本、泰國及其他海外版本不能直接推定台灣車適用。
+目錄只收台灣國內來源：台灣山葉零件目錄、光陽／三陽／台鈴官網車主或保養手冊、NCY 國內適配，以及 Webike 台灣供應商頁。舊號可能停產或更替。NCY 的碟盤與傳動升級件屬副廠適配資料，訂購前請確認尺寸、輪位及配套零件。
 
-在獨立的暫存工作目錄以 Python 3 執行 scripts/hfd-import 內的腳本。需要 curl 及 Poppler pdftotext。three-suz.py 將 CSV 輸出到標準輸出，其餘腳本在工作目錄產生待核對檔案。原始 PDF 的文字層可能有誤，請依每列連結的實體頁碼核對。先排除截斷、矛盾、舊版及重複編碼，再依海外版前綴分流。不要直接覆蓋既有資料。更新後用 hfd-catalog.py --test 檢查兩份目錄。
+更新時在獨立暫存目錄下載官方 PDF，勿把 PDF 或快取提交進版本庫。需要 curl 及 Poppler pdftotext。台灣山葉目錄用 `scripts/hfd-stage-pdfs.py` 依封面代碼歸檔，再用 `scripts/hfd-extract-yamaha.py` 抽出常用耗材；封面須含 TAIWAN。光陽手冊見 https://www.kymco.com.tw/manuals ，三陽手冊見 https://tw.sym-global.com/service ，台鈴手冊見 https://www.suzukimotor.com.tw/download_manual_beta.html 。每列保留官方 `#page=N` 連結。原始 PDF 文字層可能有誤，請依頁碼核對後再合併。更新後執行 `python3 scripts/hfd-catalog.py --test`。
