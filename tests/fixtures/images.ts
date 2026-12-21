@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { deflateSync } from "node:zlib";
 
-export const GPS_SECRET = "GPS-LAT-25.1170N-LNG-121.5320E";
-export const PLATE_SECRET = "CUSTOMER-PLATE-ABC-1234";
+export const GPS_MARKER = "exif-gps-marker-taipei";
+export const PLATE_MARKER = "xmp-plate-marker-demo";
 
 /** A real progressive JPEG from the workshop gallery (has APP0 + APP2 ICC). */
 export function realJpeg(): Buffer {
@@ -21,7 +21,7 @@ function segment(marker: number, payload: Buffer): Buffer {
 
 /** Little-endian EXIF block: IFD0 {Orientation, ImageDescription, GPS IFD ptr} + GPS IFD. */
 export function exifApp1(orientation = 6): Buffer {
-  const desc = Buffer.from(`${GPS_SECRET}\0`, "latin1");
+  const desc = Buffer.from(`${GPS_MARKER}\0`, "latin1");
   const tiff = Buffer.alloc(8 + 2 + 3 * 12 + 4 + 2 + 2 * 12 + 4 + desc.length + 16);
   tiff.write("II", 0, "latin1");
   tiff.writeUInt16LE(42, 2);
@@ -52,14 +52,14 @@ export function exifApp1(orientation = 6): Buffer {
 
 /** Injects EXIF/GPS (APP1), XMP (APP1), IPTC (APP13) and a COM segment into a JPEG. */
 export function jpegWithMetadata(base: Buffer = realJpeg(), orientation = 6): Buffer {
-  const xmp = segment(0xe1, Buffer.from(`http://ns.adobe.com/xap/1.0/\0<x:xmpmeta><exif:GPSLatitude>${GPS_SECRET}</exif:GPSLatitude></x:xmpmeta>`, "latin1"));
-  const iptc = segment(0xed, Buffer.from(`Photoshop 3.0\0${PLATE_SECRET}`, "latin1"));
-  const com = segment(0xfe, Buffer.from(PLATE_SECRET, "latin1"));
+  const xmp = segment(0xe1, Buffer.from(`http://ns.adobe.com/xap/1.0/\0<x:xmpmeta><exif:GPSLatitude>${GPS_MARKER}</exif:GPSLatitude></x:xmpmeta>`, "latin1"));
+  const iptc = segment(0xed, Buffer.from(`Photoshop 3.0\0${PLATE_MARKER}`, "latin1"));
+  const com = segment(0xfe, Buffer.from(PLATE_MARKER, "latin1"));
   // Insert right after SOI + APP0.
   const app0Len = base.readUInt16BE(4) + 2;
   const head = base.subarray(0, 2 + app0Len);
   const tail = base.subarray(2 + app0Len);
-  const trailer = Buffer.from(`TRAILER-${GPS_SECRET}`, "latin1");
+  const trailer = Buffer.from(`TRAILER-${GPS_MARKER}`, "latin1");
   return Buffer.concat([head, exifApp1(orientation), xmp, iptc, com, tail, trailer]);
 }
 
@@ -114,8 +114,8 @@ export function pngWithMetadata(width = 64, height = 48, rgb: [number, number, n
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     pngChunk("IHDR", ihdr),
-    pngChunk("tEXt", Buffer.from(`Comment\0${GPS_SECRET}`, "latin1")),
-    pngChunk("iTXt", Buffer.from(`Description\0\0\0\0\0${PLATE_SECRET}`, "latin1")),
+    pngChunk("tEXt", Buffer.from(`Comment\0${GPS_MARKER}`, "latin1")),
+    pngChunk("iTXt", Buffer.from(`Description\0\0\0\0\0${PLATE_MARKER}`, "latin1")),
     pngChunk("eXIf", exifApp1(1).subarray(10)),
     pngChunk("IDAT", deflateSync(raw)),
     pngChunk("IEND", Buffer.alloc(0)),
@@ -152,8 +152,8 @@ export function webpWithMetadata(): Buffer {
   const body = Buffer.concat([
     chunk("VP8X", vp8x),
     chunk("VP8 ", vp8),
-    chunk("EXIF", Buffer.from(GPS_SECRET, "latin1")),
-    chunk("XMP ", Buffer.from(`<x:xmpmeta>${PLATE_SECRET}</x:xmpmeta>`, "latin1")),
+    chunk("EXIF", Buffer.from(GPS_MARKER, "latin1")),
+    chunk("XMP ", Buffer.from(`<x:xmpmeta>${PLATE_MARKER}</x:xmpmeta>`, "latin1")),
   ]);
   const head = Buffer.alloc(12);
   head.write("RIFF", 0, "latin1");
