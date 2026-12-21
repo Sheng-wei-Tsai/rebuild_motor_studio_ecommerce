@@ -1,0 +1,33 @@
+.jadmin-layout {display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:28px;align-items:start}
+.jadmin-list {list-style:none;margin:0 0 24px;padding:0;display:flex;flex-direction:column;gap:8px}
+.jadmin-list button {width:100%;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px!important;height:auto}
+.jadmin-list button[aria-pressed=true] strong,.jadmin-list button[aria-pressed=true] small {color:white}
+.jadmin-list strong {font-size:15px;line-height:1.4}
+.jadmin-status {display:inline-block;font-size:12px;font-weight:800;letter-spacing:.06em;padding:2px 8px;border-radius:3px;background:#e9eaec;color:var(--ink)}
+.jadmin-status.s-preview_ready {background:#fff1c2;color:#6b4d00}
+.jadmin-status.s-published {background:#d9f2e6;color:#0d5a36}
+.jadmin-status.s-collecting {background:#e3ecfb;color:#1a3f7a}
+.jadmin-editor {display:flex;flex-direction:column;gap:14px;background:white;border:1px solid #e1e2e4;border-radius:8px;padding:22px}
+.jadmin-editor label,.jadmin-upload label {display:flex;flex-direction:column;gap:6px;font-weight:650;font-size:14px}
+.jadmin-editor textarea,.jadmin-upload textarea,.jadmin-login input {border:1px solid #c6c9cd;border-radius:7px;padding:10px 12px;font:inherit;font-weight:400;resize:vertical;width:100%}
+.jadmin-editor input:not([type]),.jadmin-editor input[type=text] {width:100%}
+.jadmin-head {display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.jadmin-head a {font-weight:700;color:var(--red)}
+.jadmin-photos {display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.jadmin-photos figure {margin:0;display:flex;flex-direction:column;gap:4px}
+.jadmin-photos img {width:100%;aspect-ratio:1;object-fit:cover;border-radius:5px;background:#eee}
+.jadmin-photos figcaption {font-size:12px;color:#0d5a36;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.jadmin-photos figcaption button {min-height:30px!important;padding:2px 8px!important;font-size:12px}
+.hub .jadmin-check {flex-direction:row!important;align-items:center;gap:10px!important;background:#fff4f4;border:1px solid #f3c6c8;border-radius:8px;padding:12px 14px;font-weight:800;color:var(--red-deep)}
+.hub .jadmin-check input {min-height:auto;width:22px;height:22px;accent-color:var(--red)}
+.jadmin-notes {white-space:pre-wrap;background:var(--paper-warm);padding:12px;border-radius:6px;font-size:13px}
+.jadmin-upload {display:flex;flex-direction:column;gap:12px;border:1px dashed #b5b8bc;border-radius:8px;padding:18px}
+.jadmin-upload h2 {font-size:18px!important;margin:0!important}
+.jadmin-problem {background:#fdecec;color:#8e1610;padding:12px 14px;border-radius:8px}
+.jadmin-login form {display:flex;flex-direction:column;gap:14px;max-width:420px}
+.jadmin-login label {display:flex;flex-direction:column;gap:6px;font-weight:650}
+@media (max-width:860px) {
+  .jadmin-layout {grid-template-columns:1fr}
+  .jadmin-editor {padding:16px}
+  .jadmin .pills button {flex:1 1 auto}
+}
