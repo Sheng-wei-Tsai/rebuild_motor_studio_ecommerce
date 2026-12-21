@@ -1,0 +1,36 @@
+import Link from "next/link";
+import { shopInfo } from "@/lib/data";
+
+export function lineAddFriendUrl() {
+  const id = (process.env.LINE_OFFICIAL_ACCOUNT_ID || shopInfo.lineOfficialId).trim();
+  return `https://line.me/R/ti/p/${encodeURIComponent(id)}`;
+}
+
+export function JournalCta() {
+  return (
+    <section className="journal-cta" aria-labelledby="journal-cta-title">
+      <div className="container journal-cta-inner">
+        <div>
+          <div className="eyebrow" style={{ color: "var(--red)" }}>
+            Book a visit · 預約進廠
+          </div>
+          <h2 id="journal-cta-title">你的車也該保養了嗎？</h2>
+          <p>
+            好發達車業｜{shopInfo.addressCn}。天母、士林在地機車行，實際狀況與報價依車況現場說明。
+          </p>
+        </div>
+        <div className="journal-cta-actions">
+          <Link className="action" href="/booking">
+            預約進廠 →
+          </Link>
+          <a className="journal-line-btn" href={lineAddFriendUrl()} target="_blank" rel="noopener noreferrer">
+            加入 LINE 詢問
+          </a>
+          <a className="journal-tel" href={shopInfo.telHref}>
+            {shopInfo.phone}
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
