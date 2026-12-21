@@ -10,12 +10,19 @@
 // Cookie-authenticated writes additionally require a same-origin JSON request
 // (CSRF guard, same pattern as the StockDesk / demo desk APIs).
 
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { acceptsDemo } from "@/lib/demo-request";
 import { bearerMatches } from "@/lib/journal/pipeline";
 
 export const ADMIN_COOKIE = "hfd-journal-admin";
 export type AdminMode = "token" | "demo" | "unavailable";
+
+const demoKeyStore = globalThis as typeof globalThis & { __hfdJournalDemoKey?: string };
+
+function ephemeralDemoKey(): string {
+  demoKeyStore.__hfdJournalDemoKey ??= randomBytes(32).toString("hex");
+  return demoKeyStore.__hfdJournalDemoKey;
+}
 
 export function adminMode(): AdminMode {
   if (process.env.JOURNAL_ADMIN_TOKEN) return "token";
@@ -23,8 +30,8 @@ export function adminMode(): AdminMode {
 }
 
 export function sessionValue(mode: AdminMode): string {
-  const secret = mode === "token" ? process.env.JOURNAL_ADMIN_TOKEN! : "hfd-journal-local-demo";
-  return createHmac("sha256", secret).update(`journal-admin-session:${mode}`).digest("hex");
+  const signingKey = mode === "token" ? process.env.JOURNAL_ADMIN_TOKEN! : ephemeralDemoKey();
+  return createHmac("sha256", signingKey).update(`journal-admin-session:${mode}`).digest("hex");
 }
 
 function same(a: string, b: string) {

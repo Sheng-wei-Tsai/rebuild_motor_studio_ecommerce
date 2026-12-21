@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildDeterministicCopy, generateJournalCopy } from "@/lib/journal/copywriter";
 import { ImagePrivacyError, stripExifMetadata } from "@/lib/journal/exif";
@@ -14,8 +14,8 @@ import {
 import { buildDraftPreviewFlex, verifyLineSignature } from "@/lib/line/client";
 import { handleLineWebhook } from "@/lib/line/webhook";
 import {
-  GPS_SECRET,
-  PLATE_SECRET,
+  GPS_MARKER,
+  PLATE_MARKER,
   jpegMarkers,
   jpegWithMetadata,
   pngChunkTypes,
@@ -24,12 +24,14 @@ import {
   webpWithMetadata,
 } from "../fixtures/images";
 
-const SECRET = "test-channel-secret";
-const OWNER = "U0123456789abcdef0123456789abcdef";
-const RIDER = "Uffffffffffffffffffffffffffffffff";
+const CHANNEL_KEY = `fixture-channel-${randomBytes(8).toString("hex")}`;
+const ACCESS_KEY = `fixture-access-${randomBytes(8).toString("hex")}`;
+const SHORTCUT_KEY = `fixture-shortcut-${randomBytes(8).toString("hex")}`;
+const OWNER = `U${"1".repeat(32)}`;
+const RIDER = `U${"9".repeat(32)}`;
 
-function sign(body: string, secret = SECRET) {
-  return createHmac("sha256", secret).update(body).digest("base64");
+function sign(body: string, key = CHANNEL_KEY) {
+  return createHmac("sha256", key).update(body).digest("base64");
 }
 
 type Call = { url: string; body: unknown };
@@ -76,11 +78,11 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_URL", "");
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
   vi.stubEnv("GEMINI_API_KEY", "");
-  vi.stubEnv("LINE_CHANNEL_SECRET", SECRET);
-  vi.stubEnv("LINE_CHANNEL_ACCESS_TOKEN", "test-access-token");
+  vi.stubEnv("LINE_CHANNEL_SECRET", CHANNEL_KEY);
+  vi.stubEnv("LINE_CHANNEL_ACCESS_TOKEN", ACCESS_KEY);
   vi.stubEnv("LINE_OWNER_USER_IDS", ` ${OWNER} , Uanotherowner00000000000000000000`);
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://haofada.test");
-  vi.stubEnv("JOURNAL_SHORTCUT_TOKEN", "shortcut-secret-token");
+  vi.stubEnv("JOURNAL_SHORTCUT_TOKEN", SHORTCUT_KEY);
 });
 
 afterEach(() => {
@@ -92,17 +94,17 @@ describe("verifyLineSignature", () => {
   const body = JSON.stringify({ events: [{ type: "follow" }] });
 
   it("accepts a valid HMAC-SHA256 signature", () => {
-    expect(verifyLineSignature(body, sign(body), SECRET)).toBe(true);
+    expect(verifyLineSignature(body, sign(body), CHANNEL_KEY)).toBe(true);
   });
 
   it("rejects tampered, empty, wrong-secret and wrong-length signatures", () => {
-    expect(verifyLineSignature(`${body} `, sign(body), SECRET)).toBe(false);
-    expect(verifyLineSignature(body, "", SECRET)).toBe(false);
-    expect(verifyLineSignature(body, null, SECRET)).toBe(false);
-    expect(verifyLineSignature(body, sign(body, "other-secret"), SECRET)).toBe(false);
-    expect(verifyLineSignature(body, sign(body).slice(0, 20), SECRET)).toBe(false);
-    expect(verifyLineSignature(body, `${sign(body)}AAAA`, SECRET)).toBe(false);
-    expect(verifyLineSignature(body, "not base64 !!", SECRET)).toBe(false);
+    expect(verifyLineSignature(`${body} `, sign(body), CHANNEL_KEY)).toBe(false);
+    expect(verifyLineSignature(body, "", CHANNEL_KEY)).toBe(false);
+    expect(verifyLineSignature(body, null, CHANNEL_KEY)).toBe(false);
+    expect(verifyLineSignature(body, sign(body, "other-fixture-key"), CHANNEL_KEY)).toBe(false);
+    expect(verifyLineSignature(body, sign(body).slice(0, 20), CHANNEL_KEY)).toBe(false);
+    expect(verifyLineSignature(body, `${sign(body)}AAAA`, CHANNEL_KEY)).toBe(false);
+    expect(verifyLineSignature(body, "not base64 !!", CHANNEL_KEY)).toBe(false);
     expect(verifyLineSignature(body, sign(body), "")).toBe(false);
   });
 });
@@ -111,12 +113,12 @@ describe("verifyLineSignature", () => {
 describe("stripExifMetadata", () => {
   it("removes JPEG APP1 EXIF/GPS, XMP, IPTC, COM and trailers but keeps image segments", () => {
     const dirty = jpegWithMetadata(realJpeg(), 1);
-    expect(dirty.includes(Buffer.from(GPS_SECRET))).toBe(true);
-    expect(dirty.includes(Buffer.from(PLATE_SECRET))).toBe(true);
+    expect(dirty.includes(Buffer.from(GPS_MARKER))).toBe(true);
+    expect(dirty.includes(Buffer.from(PLATE_MARKER))).toBe(true);
 
     const out = stripExifMetadata(dirty, "image/jpeg");
-    expect(out.buffer.includes(Buffer.from(GPS_SECRET))).toBe(false);
-    expect(out.buffer.includes(Buffer.from(PLATE_SECRET))).toBe(false);
+    expect(out.buffer.includes(Buffer.from(GPS_MARKER))).toBe(false);
+    expect(out.buffer.includes(Buffer.from(PLATE_MARKER))).toBe(false);
     expect(out.buffer.includes(Buffer.from("Exif\0\0", "latin1"))).toBe(false);
     expect(out.removedSegments).toEqual(expect.arrayContaining(["APP1", "APP13", "COM", "TRAILER", "APP2"]));
 
@@ -139,7 +141,7 @@ describe("stripExifMetadata", () => {
 
   it("keeps only the Orientation tag so portrait phone photos are not sideways", () => {
     const out = stripExifMetadata(jpegWithMetadata(realJpeg(), 6), "image/jpeg");
-    expect(out.buffer.includes(Buffer.from(GPS_SECRET))).toBe(false);
+    expect(out.buffer.includes(Buffer.from(GPS_MARKER))).toBe(false);
     const exif = out.buffer.indexOf(Buffer.from("Exif\0\0", "latin1"));
     expect(exif).toBeGreaterThan(0);
     // Fresh block: Exif header + 26-byte TIFF with one IFD entry, no GPS pointer.
@@ -153,16 +155,16 @@ describe("stripExifMetadata", () => {
     const dirty = pngWithMetadata();
     const out = stripExifMetadata(dirty, "image/png");
     expect(pngChunkTypes(out.buffer)).toEqual(["IHDR", "IDAT", "IEND"]);
-    expect(out.buffer.includes(Buffer.from(GPS_SECRET))).toBe(false);
-    expect(out.buffer.includes(Buffer.from(PLATE_SECRET))).toBe(false);
+    expect(out.buffer.includes(Buffer.from(GPS_MARKER))).toBe(false);
+    expect(out.buffer.includes(Buffer.from(PLATE_MARKER))).toBe(false);
     expect(out.removedSegments).toEqual(["tEXt", "iTXt", "eXIf"]);
     expect([out.width, out.height]).toEqual([64, 48]);
   });
 
   it("removes WebP EXIF / XMP chunks, clears VP8X flags and fixes the RIFF length", () => {
     const out = stripExifMetadata(webpWithMetadata(), "image/webp");
-    expect(out.buffer.includes(Buffer.from(GPS_SECRET))).toBe(false);
-    expect(out.buffer.includes(Buffer.from(PLATE_SECRET))).toBe(false);
+    expect(out.buffer.includes(Buffer.from(GPS_MARKER))).toBe(false);
+    expect(out.buffer.includes(Buffer.from(PLATE_MARKER))).toBe(false);
     expect(out.buffer.readUInt32LE(4)).toBe(out.buffer.length - 8);
     expect(out.buffer[20] & 0x0c).toBe(0);
     expect([out.width, out.height]).toEqual([32, 16]);
@@ -466,7 +468,7 @@ describe("shortcut upload API", () => {
     form.append("note", "GP125 煞車來令片更換");
     form.append("batch_date", "2026-12-20");
     const res = await handleShortcutUpload(
-      new Request(url, { method: "POST", headers: { authorization: "Bearer shortcut-secret-token" }, body: form }),
+      new Request(url, { method: "POST", headers: { authorization: `Bearer ${SHORTCUT_KEY}` }, body: form }),
       { transport },
     );
     expect(res.status).toBe(200);
@@ -488,7 +490,7 @@ describe("shortcut upload API", () => {
     const res = await handleShortcutUpload(
       new Request(url, {
         method: "POST",
-        headers: { authorization: "Bearer shortcut-secret-token", "content-type": "application/json" },
+        headers: { authorization: `Bearer ${SHORTCUT_KEY}`, "content-type": "application/json" },
         body: JSON.stringify({
           note: "SUI 換電瓶",
           photos: [
