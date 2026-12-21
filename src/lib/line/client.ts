@@ -1,0 +1,244 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { sourceLabel, type JournalDraft } from "@/lib/journal/types";
+
+// ---------------------------------------------------------------------------
+// Signature + identity
+// ---------------------------------------------------------------------------
+
+/** Verifies `x-line-signature` (base64 HMAC-SHA256 of the raw body). */
+export function verifyLineSignature(
+  rawBody: string,
+  signature: string | null | undefined,
+  channelSecret: string,
+): boolean {
+  if (!signature || !channelSecret) return false;
+  const expected = createHmac("sha256", channelSecret).update(rawBody, "utf8").digest();
+  let given: Buffer;
+  try {
+    given = Buffer.from(signature, "base64");
+  } catch {
+    return false;
+  }
+  // Reject non-canonical base64 (e.g. trailing junk silently ignored by the decoder).
+  if (given.toString("base64") !== signature.trim()) return false;
+  if (given.length !== expected.length) return false;
+  return timingSafeEqual(given, expected);
+}
+
+export function ownerLineUserIds(): string[] {
+  return (process.env.LINE_OWNER_USER_IDS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export function isOwnerLineUser(userId: string | null | undefined): boolean {
+  if (!userId) return false;
+  return ownerLineUserIds().includes(userId);
+}
+
+export function siteUrl(): string {
+  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000";
+  return raw.replace(/\/+$/, "");
+}
+
+// ---------------------------------------------------------------------------
+// Messaging API transport (injectable for tests)
+// ---------------------------------------------------------------------------
+
+export type LineTransport = (url: string, init: RequestInit) => Promise<Response>;
+
+export type LineMessage = Record<string, unknown>;
+
+export type LineApiOptions = {
+  transport?: LineTransport;
+  accessToken?: string;
+};
+
+const API = "https://api.line.me/v2/bot";
+const DATA_API = "https://api-data.line.me/v2/bot";
+
+function token(options: LineApiOptions) {
+  return options.accessToken ?? process.env.LINE_CHANNEL_ACCESS_TOKEN ?? "";
+}
+
+export type LineSendResult = { ok: boolean; status: number; skipped?: boolean };
+
+async function postJson(path: string, body: unknown, options: LineApiOptions): Promise<LineSendResult> {
+  const accessToken = token(options);
+  if (!accessToken) return { ok: false, status: 0, skipped: true };
+  const transport = options.transport ?? fetch;
+  const res = await transport(`${API}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify(body),
+  });
+  return { ok: res.ok, status: res.status };
+}
+
+export function replyLineMessage(replyToken: string, messages: LineMessage[], options: LineApiOptions = {}) {
+  return postJson("/message/reply", { replyToken, messages: messages.slice(0, 5) }, options);
+}
+
+export function pushLineMessage(to: string, messages: LineMessage[], options: LineApiOptions = {}) {
+  return postJson("/message/push", { to, messages: messages.slice(0, 5) }, options);
+}
+
+export async function fetchLineMessageContent(
+  messageId: string,
+  options: LineApiOptions = {},
+): Promise<{ data: Buffer; mimeType: string }> {
+  const accessToken = token(options);
+  if (!accessToken) throw new Error("LINE_CHANNEL_ACCESS_TOKEN is not configured");
+  if (!/^[0-9A-Za-z_-]{1,64}$/.test(messageId)) throw new Error("invalid LINE message id");
+  const transport = options.transport ?? fetch;
+  const res = await transport(`${DATA_API}/message/${messageId}/content`, {
+    method: "GET",
+    headers: { authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) throw new Error(`LINE content download failed (${res.status})`);
+  const length = Number(res.headers.get("content-length") ?? "0");
+  if (length > 10 * 1024 * 1024) throw new Error("LINE image exceeds 10 MB");
+  const data = Buffer.from(await res.arrayBuffer());
+  return { data, mimeType: res.headers.get("content-type") ?? "image/jpeg" };
+}
+
+// ---------------------------------------------------------------------------
+// Message builders
+// ---------------------------------------------------------------------------
+
+export const text = (value: string): LineMessage => ({ type: "text", text: value.slice(0, 5000) });
+
+function absolute(url: string, base: string) {
+  if (/^https?:\/\//.test(url)) return url;
+  return `${base}${url.startsWith("/") ? "" : "/"}${url}`;
+}
+
+function clip(value: string, max: number) {
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
+}
+
+function postbackButton(label: string, action: string, draftId: string, style: "primary" | "secondary" | "link", color?: string) {
+  return {
+    type: "button",
+    style,
+    height: "sm",
+    ...(color ? { color } : {}),
+    action: {
+      type: "postback",
+      label,
+      data: `action=${action}&draftId=${encodeURIComponent(draftId)}`,
+      displayText: label,
+    },
+  };
+}
+
+/** LINE Flex bubble previewing a journal draft with 4 one-tap actions. */
+export function buildDraftPreviewFlex(draft: JournalDraft, base: string = siteUrl()): LineMessage {
+  const photoCount = draft.photos.length;
+  const cover = draft.photos[0] ? absolute(draft.photos[0].publicUrl, base) : null;
+  const title = draft.title || "（尚未產生標題）";
+  const igSnippet = clip(draft.igCaption.replace(/\s+/g, " "), 90);
+  const row = (label: string, value: string) => ({
+    type: "box",
+    layout: "baseline",
+    spacing: "sm",
+    contents: [
+      { type: "text", text: label, size: "xs", color: "#8a8d93", flex: 2 },
+      { type: "text", text: value || "—", size: "xs", color: "#101113", flex: 5, wrap: true },
+    ],
+  });
+  const bubble: Record<string, unknown> = {
+    type: "bubble",
+    size: "mega",
+    ...(cover && cover.startsWith("https://")
+      ? {
+          hero: {
+            type: "image",
+            url: cover,
+            size: "full",
+            aspectRatio: "20:13",
+            aspectMode: "cover",
+          },
+        }
+      : {}),
+    header: {
+      type: "box",
+      layout: "vertical",
+      backgroundColor: "#101113",
+      paddingAll: "14px",
+      contents: [
+        { type: "text", text: "維修日誌草稿預覽", color: "#ffffff", weight: "bold", size: "md" },
+        { type: "text", text: "HAOFADA MOTOR STUDIO", color: "#df161c", size: "xxs", weight: "bold" },
+      ],
+    },
+    body: {
+      type: "box",
+      layout: "vertical",
+      spacing: "md",
+      contents: [
+        { type: "text", text: clip(title, 80), weight: "bold", size: "md", wrap: true, color: "#101113" },
+        {
+          type: "box",
+          layout: "vertical",
+          spacing: "xs",
+          contents: [
+            row("照片", `${photoCount} 張（已清除 GPS）`),
+            row("日期", draft.batchDate),
+            row("來源", sourceLabel(draft.source)),
+            row("車款", draft.bikeModel),
+            row("項目", draft.serviceTags.join("、")),
+          ],
+        },
+        { type: "separator" },
+        { type: "text", text: clip(draft.summary || "（尚無摘要）", 160), size: "sm", wrap: true, color: "#25262a" },
+        { type: "text", text: `IG：${igSnippet || "—"}`, size: "xs", wrap: true, color: "#55585d" },
+        {
+          type: "text",
+          text: "⚠️ 發布前請確認照片未露出客人車牌與人臉",
+          size: "xs",
+          wrap: true,
+          color: "#df161c",
+          weight: "bold",
+        },
+      ],
+    },
+    footer: {
+      type: "box",
+      layout: "vertical",
+      spacing: "sm",
+      contents: [
+        postbackButton("✅ 發布到官網", "publish_web", draft.id, "primary", "#df161c"),
+        postbackButton("📣 發布官網＋排程 IG", "publish_all", draft.id, "primary", "#101113"),
+        postbackButton("✏️ 重新整理文案", "regenerate", draft.id, "secondary"),
+        postbackButton("🗑️ 取消草稿", "cancel", draft.id, "link"),
+        {
+          type: "button",
+          style: "link",
+          height: "sm",
+          action: { type: "uri", label: "在後台編輯", uri: `${base}/admin/journal?draft=${encodeURIComponent(draft.id)}` },
+        },
+      ],
+    },
+  };
+  return {
+    type: "flex",
+    altText: clip(`維修日誌草稿：${title}（${photoCount} 張照片）`, 400),
+    contents: bubble,
+  };
+}
+
+export function riderQuickReply(base: string = siteUrl()) {
+  const link = (label: string, path: string) => ({
+    type: "action",
+    action: { type: "uri", label, uri: `${base}${path}` },
+  });
+  return {
+    items: [
+      link("預約進廠", "/booking"),
+      link("維修日誌", "/journal"),
+      link("工位候時", "/workshop"),
+      link("門市聯絡", "/contact"),
+    ],
+  };
+}
