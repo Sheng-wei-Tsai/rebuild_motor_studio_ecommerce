@@ -3,6 +3,7 @@ import "./globals.css";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { LineWidget } from "@/components/LineWidget";
+import { CaptureChannel } from "@/components/marketing/TrackedLink";
 import { shopInfo } from "@/lib/data";
 import { buildLocalBusinessSchema } from "@/lib/seo";
 
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <main className="site-main">{children}</main>
         <Footer />
         <LineWidget />
+        <CaptureChannel />
       </body>
     </html>
   );

@@ -10,11 +10,17 @@ function socialUrls(): string[] {
     .filter((s) => URL.canParse(s) && new URL(s).protocol === "https:");
 }
 
-export function buildLocalBusinessSchema() {
+type LiveRating = { rating: number | null; userRatingCount: number | null };
+
+/** Pass `live` only with numbers just read from Google Places; without them no rating is claimed. */
+export function buildLocalBusinessSchema(live?: LiveRating) {
   const sameAs = socialUrls();
+  const rated = live?.rating && live.rating >= 1 && live.rating <= 5 && live.userRatingCount && live.userRatingCount > 0;
   return {
     "@context": "https://schema.org",
     "@type": "MotorcycleRepair",
+    // Same id on every page, so the rating block on / and /contact merges with the layout's.
+    "@id": `${process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "") || "http://localhost:3000"}/#shop`,
     name: `${shopInfo.nameCn} | ${shopInfo.nameEn}`,
     image: "/assets/original-logo.png",
     telephone: shopInfo.phone,
@@ -63,5 +69,8 @@ export function buildLocalBusinessSchema() {
       })),
     },
     ...(sameAs.length ? { sameAs } : {}),
+    ...(rated
+      ? { aggregateRating: { "@type": "AggregateRating", ratingValue: live.rating, reviewCount: live.userRatingCount, bestRating: 5, worstRating: 1 } }
+      : {}),
   };
 }

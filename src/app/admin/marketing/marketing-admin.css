@@ -1,0 +1,37 @@
+.mk .panel {margin-top:22px;border-radius:8px}
+.mk h3 {margin:28px 0 10px;font-size:18px}
+.mk label {display:flex;flex-direction:column;gap:6px;font-weight:650;font-size:14px;min-width:0}
+.mk textarea {border:1px solid #c6c9cd;border-radius:7px;padding:10px 12px;font:inherit;font-weight:400;line-height:1.7;resize:vertical;width:100%}
+.mk input,.mk select {width:100%;font-weight:400}
+.mk .pills {margin-bottom:0}
+.mk .pills a:not(.action) {font-weight:700;padding:8px 12px 8px 0}
+.mk-config {list-style:none;margin:0 0 18px;padding:0;display:flex;flex-wrap:wrap;gap:10px 26px}
+.mk-config li {display:flex;align-items:center;gap:9px;min-width:0}
+.mk-config code {font-size:13px;overflow-wrap:anywhere}
+.mk-on,.mk-off {font-size:12px;font-weight:800;padding:3px 8px;border-radius:3px;white-space:nowrap;background:#d9f2e6;color:#0d5a36}
+.mk-off {background:#e9eaec;color:var(--ink)}
+.mk-preview {margin:0;padding-left:20px;line-height:1.7;overflow-wrap:anywhere}
+.mk-reply {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.mk-reply form,.mk-result {display:flex;flex-direction:column;gap:16px;min-width:0}
+.mk-reply form>.primary {align-self:flex-start}
+.mk-reply fieldset {border:0;margin:0;padding:0;min-width:0}
+.mk-reply legend {font-weight:650;font-size:14px;margin-bottom:6px;padding:0}
+.mk-stars {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.mk-stars button {padding:9px 4px}
+.mk-builder {display:grid;grid-template-columns:1fr 1fr 2fr auto;gap:14px;align-items:end}
+.mk-table {width:100%;border-collapse:collapse;margin-bottom:14px;font-variant-numeric:tabular-nums}
+.mk-table th,.mk-table td {text-align:right;padding:11px 8px;border-bottom:1px solid #e1e3e6;font-size:15px}
+.mk-table th:first-child {text-align:left}
+.mk-table thead th {font-size:13px;color:#535b67}
+.mk-sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:900px) {
+  .mk-reply,.mk-builder {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px) {
+  .mk-table thead {display:none}
+  .mk-table,.mk-table tbody {display:block}
+  .mk-table tr {display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:14px 0;border-bottom:1px solid #e1e3e6}
+  .mk-table th[scope=row] {grid-column:1/-1}
+  .mk-table th,.mk-table td {border:0;padding:0;text-align:left}
+  .mk-table td::before {content:attr(data-label);display:block;font-size:12px;color:#535b67;font-weight:400}
+}

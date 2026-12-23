@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CheckResult } from "@/lib/check/diagnose";
 import { LIMITS, MILEAGE_PRESETS, MORE_BIKES, POPULAR_BIKES, SYMPTOMS, type Symptom } from "@/lib/check/options";
 import { shopInfo } from "@/lib/data";
+import { trackMarketing } from "@/lib/marketing/track";
 
 type Spec = CheckResult["catalog"]["specs"][number];
 
@@ -170,8 +171,10 @@ export function CheckClient() {
         body: JSON.stringify({ bikeModel: bike, symptoms, mileageKm: km ? Number(km) : undefined, note: note || undefined }),
       });
       const data = await res.json();
-      if (res.ok) setResult(data);
-      else setError(data.error);
+      if (res.ok) {
+        setResult(data);
+        trackMarketing("check_submit");
+      } else setError(data.error);
     } catch {
       setError("連線失敗，請再試一次，或直接來電。");
     } finally {

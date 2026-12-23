@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { TrackedLink } from "@/components/marketing/TrackedLink";
 import { shopInfo } from "@/lib/data";
 
 export function lineAddFriendUrl() {
@@ -20,15 +20,15 @@ export function JournalCta({ service }: { service?: string }) {
           </p>
         </div>
         <div className="journal-cta-actions">
-          <Link className="action" href={service ? `/booking?service=${service}` : "/booking"}>
+          <TrackedLink className="action" event="booking_click" href={service ? `/booking?service=${service}` : "/booking"}>
             預約進廠 →
-          </Link>
-          <a className="journal-line-btn" href={lineAddFriendUrl()} target="_blank" rel="noopener noreferrer">
+          </TrackedLink>
+          <TrackedLink className="journal-line-btn" event="line_click" href={lineAddFriendUrl()} target="_blank" rel="noopener noreferrer">
             加入 LINE 詢問
-          </a>
-          <a className="journal-tel" href={shopInfo.telHref}>
+          </TrackedLink>
+          <TrackedLink className="journal-tel" event="booking_click" href={shopInfo.telHref}>
             {shopInfo.phone}
-          </a>
+          </TrackedLink>
         </div>
       </div>
     </section>

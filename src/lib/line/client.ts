@@ -1,4 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { cleanBike, cleanText } from "@/lib/check/options";
+import { shopInfo } from "@/lib/data";
 import { sourceLabel, type JournalDraft } from "@/lib/journal/types";
 
 // ---------------------------------------------------------------------------
@@ -225,6 +227,81 @@ export function buildDraftPreviewFlex(draft: JournalDraft, base: string = siteUr
     type: "flex",
     altText: clip(`維修日誌草稿：${title}（${photoCount} 張照片）`, 400),
     contents: bubble,
+  };
+}
+
+/**
+ * Thank-you card after a vehicle is picked up. Callers must send it only to
+ * riders who follow the OA and opted in (docs/service-privacy.md). The review
+ * button is optional and must never be tied to a reward.
+ */
+export function buildDeliveryThanksFlex(input: {
+  bikeModel: string;
+  workSummary: string;
+  nextCheckNote?: string;
+  reviewUrl?: string;
+}): LineMessage {
+  const bike = cleanBike(input.bikeModel) || "您的愛車";
+  const next = cleanText(input.nextCheckNote ?? "", 120);
+  const reviewUrl = input.reviewUrl?.trim() ?? "";
+  const canReview = URL.canParse(reviewUrl) && new URL(reviewUrl).protocol === "https:" && reviewUrl.length <= 1000;
+  const block = (label: string, value: string) => ({
+    type: "box",
+    layout: "vertical",
+    spacing: "xs",
+    contents: [
+      { type: "text", text: label, size: "xs", color: "#6b6e74", weight: "bold" },
+      { type: "text", text: value, size: "sm", color: "#101113", wrap: true },
+    ],
+  });
+  return {
+    type: "flex",
+    altText: clip(`好發達車業：${bike} 已交車，謝謝您。`, 400),
+    contents: {
+      type: "bubble",
+      size: "mega",
+      header: {
+        type: "box",
+        layout: "vertical",
+        backgroundColor: "#101113",
+        paddingAll: "14px",
+        contents: [
+          { type: "text", text: "交車完成，謝謝您", color: "#ffffff", weight: "bold", size: "md" },
+          { type: "text", text: "HAOFADA MOTOR STUDIO", color: "#df161c", size: "xxs", weight: "bold" },
+        ],
+      },
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "lg",
+        contents: [
+          { type: "text", text: bike, weight: "bold", size: "lg", color: "#101113", wrap: true },
+          block("今日服務", cleanText(input.workSummary, 200) || "服務內容請見門市工單"),
+          ...(next ? [block("下次建議檢查", next)] : []),
+          { type: "separator" },
+          { type: "text", text: `騎起來有任何不對勁，請直接來電 ${shopInfo.phone}。`, size: "xs", color: "#55585d", wrap: true },
+        ],
+      },
+      footer: {
+        type: "box",
+        layout: "vertical",
+        spacing: "sm",
+        contents: [
+          { type: "button", style: "secondary", height: "sm", action: { type: "uri", label: "致電門市", uri: shopInfo.telHref } },
+          ...(canReview
+            ? [
+                {
+                  type: "button",
+                  style: "link",
+                  height: "sm",
+                  adjustMode: "shrink-to-fit",
+                  action: { type: "uri", label: "如果滿意，幫師傅留個 Google 評論 ⭐", uri: reviewUrl },
+                },
+              ]
+            : []),
+        ],
+      },
+    },
   };
 }
 
