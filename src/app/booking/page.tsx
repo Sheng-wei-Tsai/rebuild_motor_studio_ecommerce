@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import { BookingForm } from "@/components/BookingForm";
 import { shopInfo } from "@/lib/data";
 import { buildBookingSlots } from "@/lib/booking";
+import { bookingPrefill } from "@/lib/check/options";
 
 export const metadata: Metadata = {
   title: "電話預約",
   description: "預約好發達車業機車保養、維修、排氣定檢與看車服務。",
 };
 
-export default async function BookingPage({ searchParams }: { searchParams: Promise<{ service?: string }> }) {
-  const { service } = await searchParams;
+export default async function BookingPage({ searchParams }: { searchParams: Promise<{ service?: string; bike?: string | string[]; note?: string | string[] }> }) {
+  const { service, ...query } = await searchParams;
+  const prefill = bookingPrefill(query);
   const slots = buildBookingSlots();
 
   return (
@@ -25,7 +27,7 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
       </section>
       <section className="section">
         <div className="container">
-          <BookingForm key={service} initial={service} slots={slots} />
+          <BookingForm key={JSON.stringify([service, prefill])} initial={service} prefill={prefill} slots={slots} />
         </div>
       </section>
     </>

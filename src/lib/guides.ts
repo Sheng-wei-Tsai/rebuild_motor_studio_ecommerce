@@ -377,7 +377,12 @@ export const OFFICIAL_PART_HOSTS = [
   "www.suzukimotor.com.tw",
 ];
 
-const PART_CATEGORIES: { name: string; pattern: RegExp }[] = [
+/** `source` labels the catalog uses for those manufacturer sites. */
+export const OFFICIAL_SOURCES = ["台灣山葉", "三陽原廠", "光陽原廠", "光陽手冊", "台鈴原廠"];
+
+export type PartCategory = { name: string; pattern: RegExp };
+
+const PART_CATEGORIES: PartCategory[] = [
   { name: "火星塞", pattern: /火星塞(?!蓋)/ },
   { name: "電瓶", pattern: /電瓶|^蓄電池總成$/ },
   { name: "傳動皮帶", pattern: /皮帶/ },
@@ -395,13 +400,14 @@ export type PartRow = {
   models: { model: string; url: string }[];
 };
 
-type CsvPart = { brand: string; partNo: string; item: string; model: string; source: string; url: string };
+export type CsvPart = { brand: string; partNo: string; item: string; model: string; source: string; url: string };
 
 // The catalog verifier (scripts/hfd-catalog.py) enforces plain fields with no
 // embedded commas, so a split is a complete parser here.
 const csvLines = (text: string) => text.trim().split(/\r?\n/).slice(1).map((line) => line.split(","));
 
-async function readCatalog() {
+/** Taiwan manufacturer rows only; dealer and overseas rows never leave this function. */
+export async function readCatalog() {
   const [parts, series] = await Promise.all([
     readFile(path.join(process.cwd(), "data", "hfd-parts.csv"), "utf8"),
     readFile(path.join(process.cwd(), "data", "hfd-series.csv"), "utf8"),
@@ -409,7 +415,7 @@ async function readCatalog() {
   return {
     parts: csvLines(parts)
       .map(([brand, partNo, item, model, source, url]): CsvPart => ({ brand, partNo, item, model, source, url }))
-      .filter((p) => URL.canParse(p.url) && OFFICIAL_PART_HOSTS.includes(new URL(p.url).hostname)),
+      .filter((p) => OFFICIAL_SOURCES.includes(p.source) && URL.canParse(p.url) && OFFICIAL_PART_HOSTS.includes(new URL(p.url).hostname)),
     seriesOf: new Map(csvLines(series).map(([name, brand, model]) => [`${brand}:${model}`, name])),
   };
 }
@@ -419,12 +425,21 @@ export async function loadGuideParts(guide: Guide): Promise<PartRow[]> {
   const select = guide.parts;
   if (!select) return [];
   const { parts, seriesOf } = await readCatalog();
+  return groupParts(
+    parts.filter((p) => {
+      if (p.brand !== select.brand) return false;
+      const series = seriesOf.get(`${p.brand}:${p.model}`);
+      return Boolean((series && select.series.includes(series)) || select.model?.test(p.model));
+    }),
+    PART_CATEGORIES,
+  );
+}
+
+/** One row per part number, ordered by category; items outside the categories are dropped. */
+export function groupParts(parts: CsvPart[], categories: PartCategory[]): PartRow[] {
   const rows = new Map<string, PartRow>();
   for (const p of parts) {
-    if (p.brand !== select.brand) continue;
-    const series = seriesOf.get(`${p.brand}:${p.model}`);
-    if (!(series && select.series.includes(series)) && !select.model?.test(p.model)) continue;
-    const category = PART_CATEGORIES.find((c) => c.pattern.test(p.item))?.name;
+    const category = categories.find((c) => c.pattern.test(p.item))?.name;
     if (!category) continue;
     const item = p.item.replace(/(\dV) (?=\d)/, "$1");
     const key = `${category}|${item}|${p.partNo}`;
@@ -432,7 +447,7 @@ export async function loadGuideParts(guide: Guide): Promise<PartRow[]> {
     if (!row.models.some((m) => m.model === p.model)) row.models.push({ model: p.model, url: p.url });
     rows.set(key, row);
   }
-  const order = PART_CATEGORIES.map((c) => c.name);
+  const order = categories.map((c) => c.name);
   return [...rows.values()].sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category));
 }
 
