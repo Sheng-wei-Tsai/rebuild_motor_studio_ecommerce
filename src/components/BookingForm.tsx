@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { TrackedLink } from "@/components/marketing/TrackedLink";
 import { brands, serviceTimes, services, shopInfo } from "@/lib/data";
 import type { BookingSlot } from "@/lib/booking";
 import { LIMITS } from "@/lib/check/options";
@@ -68,7 +69,7 @@ export function BookingForm({ slots, initial, prefill }: { slots: BookingSlot[];
       {summary && <div role="status">
         <strong>{summary}</strong>
         <p>尚未送出預約。請致電告知以上需求，由門市確認時間。</p>
-        <a className="button" href={shopInfo.telHref}>致電 {shopInfo.phone}</a>
+        <TrackedLink className="button" event="booking_click" href={shopInfo.telHref}>致電 {shopInfo.phone}</TrackedLink>
       </div>}
     </fieldset>
   );

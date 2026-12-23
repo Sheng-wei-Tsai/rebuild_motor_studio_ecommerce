@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { TrackView, TrackedLink } from "@/components/marketing/TrackedLink";
 import { JournalCta, lineAddFriendUrl } from "@/components/journal/JournalCta";
 import {
   GUIDES,
@@ -131,6 +132,7 @@ export default async function GuidePage({ params }: Props) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }}
         />
       ))}
+      <TrackView event="guide_view" />
       <article>
         <header className="section journal-hero journal-post-hero">
           <div className="container">
@@ -142,12 +144,12 @@ export default async function GuidePage({ params }: Props) {
             <h1 className="display">{guide.title}</h1>
             <p className="lead">{guide.description}</p>
             <div className="guide-hero-actions">
-              <Link className="action" href={`/booking?service=${guide.serviceId}`}>
+              <TrackedLink className="action" event="booking_click" href={`/booking?service=${guide.serviceId}`}>
                 預約這項服務
-              </Link>
-              <a className="action outline" href={lineAddFriendUrl()} target="_blank" rel="noopener noreferrer">
+              </TrackedLink>
+              <TrackedLink className="action outline" event="line_click" href={lineAddFriendUrl()} target="_blank" rel="noopener noreferrer">
                 LINE 詢問
-              </a>
+              </TrackedLink>
             </div>
           </div>
         </header>

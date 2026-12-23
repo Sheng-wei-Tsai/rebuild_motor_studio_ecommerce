@@ -65,7 +65,8 @@ test("owner console: demo login, upload, privacy check, publish to /journal", as
   });
   await page.locator('textarea[name="note"]').fill(note);
   await page.getByRole("button", { name: "上傳並產生草稿" }).click();
-  await expect(page.getByRole("status")).toHaveText("已建立草稿並產生文案。");
+  // Scoped to main: the dev server's "Compiling..." badge is also a status.
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("已建立草稿並產生文案。");
 
   const editor = page.getByRole("region", { name: "草稿內容" });
   const title = editor.getByLabel("標題");

@@ -1,19 +1,11 @@
-import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { diagnose, type CheckInput } from "@/lib/check/diagnose";
 import { LIMITS, SYMPTOMS, cleanBike, type Symptom } from "@/lib/check/options";
-import { createRateLimiter } from "@/lib/check/rate-limit";
+import { clientKey, createRateLimiter } from "@/lib/check/rate-limit";
 
 const MAX_BODY = 4096;
 const headers = { "cache-control": "no-store" };
 const allow = createRateLimiter({ limit: 20, windowMs: 60_000, maxKeys: 5000 });
-
-// Addresses are kept only as a hash with a per-process salt, in memory.
-const salt = randomBytes(16);
-function clientKey(request: Request): string {
-  const address = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
-  return createHash("sha256").update(salt).update(address).digest("base64");
-}
 
 const fail = (error: string, status = 400, extra: Record<string, string> = {}) =>
   NextResponse.json({ error }, { status, headers: { ...headers, ...extra } });
