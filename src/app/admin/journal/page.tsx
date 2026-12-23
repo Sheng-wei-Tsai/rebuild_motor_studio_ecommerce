@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { siteUrl } from "@/lib/line/client";
 import { JournalAdmin } from "./JournalAdmin";
 
 export const metadata: Metadata = {
@@ -8,5 +9,7 @@ export const metadata: Metadata = {
 
 export default async function JournalAdminPage({ searchParams }: { searchParams: Promise<{ draft?: string }> }) {
   const { draft } = await searchParams;
-  return <JournalAdmin focus={typeof draft === "string" ? draft : undefined} />;
+  return (
+    <JournalAdmin focus={typeof draft === "string" ? draft : undefined} bookingUrl={`${siteUrl()}/booking`} />
+  );
 }

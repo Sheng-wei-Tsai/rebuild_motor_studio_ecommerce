@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { usedBikes } from "@/lib/data";
+import { GUIDES } from "@/lib/guides";
 import { listPublishedPosts } from "@/lib/journal/store";
 import { siteUrl } from "@/lib/line/client";
 
@@ -10,6 +11,7 @@ const STATIC_PAGES: { path: string; priority: number; changeFrequency: "daily" |
   { path: "/", priority: 1, changeFrequency: "weekly" },
   { path: "/services", priority: 0.9, changeFrequency: "monthly" },
   { path: "/journal", priority: 0.9, changeFrequency: "daily" },
+  { path: "/guide", priority: 0.9, changeFrequency: "weekly" },
   { path: "/cases", priority: 0.8, changeFrequency: "monthly" },
   { path: "/booking", priority: 0.8, changeFrequency: "monthly" },
   { path: "/used-bikes", priority: 0.7, changeFrequency: "weekly" },
@@ -28,6 +30,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${base}${p.path === "/" ? "" : p.path}`,
       changeFrequency: p.changeFrequency,
       priority: p.priority,
+    })),
+    ...GUIDES.map((guide) => ({
+      url: `${base}/guide/${guide.slug}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
     })),
     ...posts.map((post) => ({
       url: `${base}/journal/${post.slug}`,

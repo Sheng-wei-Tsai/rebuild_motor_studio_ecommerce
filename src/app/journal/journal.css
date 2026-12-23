@@ -29,6 +29,10 @@
 .journal-prose h3 {font-size:1.1rem;margin:1rem 0 .4rem}
 .journal-prose p,.journal-prose li {line-height:1.85;color:#2d3036}
 .journal-prose ul {padding-left:1.2rem}
+.journal-guides {background:var(--paper-warm);border-left:5px solid var(--red);padding:18px 20px}
+.journal-guides h2 {font-size:1.1rem;margin:0 0 8px;font-weight:900}
+.journal-guides ul {margin:0;padding:0;list-style:none}
+.journal-guides a {display:block;padding:9px 0;font-weight:700;line-height:1.55;text-underline-offset:4px}
 .journal-privacy {font-size:.85rem;color:var(--gray-oil);border-top:1px solid #e1e2e4;padding-top:12px}
 .journal-cta {background:var(--paper-warm);border-top:4px solid var(--red);padding:48px 0}
 .journal-cta-inner {display:flex;justify-content:space-between;align-items:center;gap:28px;flex-wrap:wrap}
