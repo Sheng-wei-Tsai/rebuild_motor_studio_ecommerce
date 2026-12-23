@@ -100,6 +100,70 @@ function formatDate(batchDate: string): string {
   return `${y} 年 ${m} 月 ${d} 日`;
 }
 
+// ---------------------------------------------------------------------------
+// Google Business Profile + Threads
+//
+// Both are pure functions of fields every draft already has, so old posts get
+// them too and no database column is needed. They stay rule-based even when
+// Gemini is configured: a rewrite could not be stored and would change on
+// every view.
+// ---------------------------------------------------------------------------
+
+export const GBP_MAX = 220;
+export const THREADS_MAX = 480;
+
+export type SocialSource = Pick<JournalCopy, "bikeModel" | "serviceTags"> & { rawNotes: string };
+
+const THREADS_TIPS: Record<string, string> = {
+  大保養: "大保養不是全部換新，拆開看過、量過，還能用的就留著。",
+  換機油: "機油別只看里程，常跑短程、走走停停的車，時間到了也該檢查。",
+  傳動清潔: "起步會抖不一定要換零件，先開傳動蓋清粉塵、看磨耗再說。",
+  皮帶: "皮帶要看裂痕和寬度，也要對手冊的里程，不要等斷在路上。",
+  火星塞: "火星塞拆下來看顏色，就能看出不少燃燒狀況。",
+  煞車: "煞車手感變軟或有異音，就先檢查，不要等。",
+  來令片: "來令片磨到見底會傷碟盤，換機油時順便看一下厚度。",
+  化油器: "化油車久停之前先處理汽油，之後會好發很多。",
+  輪胎: "胎壓不足很傷胎，建議定期量，不要只用腳踢。",
+  電瓶: "換電瓶之前，記得連充電系統一起檢查。",
+  汽門: "引擎聲音變大或變得沒力，早點檢查會比拖著好。",
+};
+
+/** Redacted note without any clause that mentions money. */
+function socialNote(rawNotes: string, max: number): string {
+  const text = cleanNotes(rawNotes)
+    .map((line) => (/[。！？!?]$/.test(line) ? line : `${line}。`))
+    .join("")
+    .split(/(?<=[。！？；，、!?;]|,(?!\d))/)
+    .filter((clause) => !PRICE_PATTERN.test(clause))
+    .join("")
+    .replace(/[，、；,;]+$/, "。");
+  return text.length > max ? `${text.slice(0, Math.max(0, max - 1))}…` : text;
+}
+
+const socialModel = (bikeModel: string) => redactSensitive(bikeModel.trim()).slice(0, 30);
+
+/** Google 商家最新動態 (at most GBP_MAX characters, link included). */
+export function buildGbpPost(source: SocialSource, options: { bookingUrl?: string } = {}): string {
+  const model = socialModel(source.bikeModel);
+  const work = source.serviceTags.slice(0, 3).join("、") || "進廠整理";
+  const head = `【天母機車行施工紀錄】${model || "機車"}｜${work}`;
+  const tail =
+    "好發達車業在天母東路，實際狀況依現場檢查說明。" +
+    (options.bookingUrl ? `\n預約進廠：${options.bookingUrl}` : "歡迎預約進廠。");
+  const note = socialNote(source.rawNotes, GBP_MAX - head.length - tail.length - 2);
+  return [head, note, tail].filter(Boolean).join("\n");
+}
+
+/** Threads 師傅筆記 (at most THREADS_MAX characters). */
+export function buildThreadsPost(source: SocialSource): string {
+  const model = socialModel(source.bikeModel);
+  const tip = source.serviceTags.map((t) => THREADS_TIPS[t]).find(Boolean) ?? "車子有異狀先拍照、錄音，師傅比較好判斷。";
+  const head = `在天母修車的日常筆記。這次進來的是${model ? ` ${model}` : "一台機車"}。`;
+  const tail = `我的習慣：${tip}\n\n台北騎士有遇過類似狀況嗎？留言聊聊，我看到會回。`;
+  const note = socialNote(source.rawNotes, THREADS_MAX - head.length - tail.length - 4);
+  return [head, note, tail].filter(Boolean).join("\n\n");
+}
+
 export function buildDeterministicCopy(input: CopyInput): JournalCopy {
   const notes = cleanNotes(input.rawNotes);
   const joined = notes.join(" ");
@@ -167,6 +231,8 @@ export function buildDeterministicCopy(input: CopyInput): JournalCopy {
     serviceTags,
     igCaption,
     igHashtags,
+    gbpPost: buildGbpPost({ rawNotes: input.rawNotes, bikeModel, serviceTags }),
+    threadsPost: buildThreadsPost({ rawNotes: input.rawNotes, bikeModel, serviceTags }),
   };
 }
 
