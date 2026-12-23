@@ -1,0 +1,70 @@
+.check-layout {display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,64px);align-items:start}
+.check-form {display:grid;gap:30px;min-width:0}
+.check-form fieldset {border:0;margin:0;padding:0;min-width:0;display:grid;gap:14px}
+.check-form legend {font-size:1.2rem;font-weight:900;padding:0;margin-bottom:14px}
+.check-form .field {font-weight:700;font-size:.9rem}
+.check-form .field input,.check-form .field textarea {width:100%;font-size:1rem;font-weight:400;border-radius:3px}
+.check-form .field textarea {min-height:88px}
+.check-pills {display:flex;flex-wrap:wrap;gap:8px}
+.check-pills button,.check-pills label {position:relative;display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1px solid #9a9da2;border-radius:3px;background:white;color:var(--ink);font-weight:700;font-size:.95rem;cursor:pointer}
+.check-pills button:hover,.check-pills label:hover {border-color:var(--ink)}
+.check-pills button[aria-pressed=true],.check-pills label:has(:checked) {background:var(--ink);border-color:var(--ink);color:var(--cream)}
+.check-pills label:has(:focus-visible) {outline:3px solid var(--red);outline-offset:2px}
+.check-pills input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.check-submit {border:0;cursor:pointer;width:100%}
+.check-submit:disabled {opacity:.6;cursor:wait}
+.check-form .error {margin:0;font-size:1rem}
+.check-note {margin:0;font-size:.9rem;line-height:1.7;color:var(--gray-oil)}
+.check-empty {background:var(--paper-warm);border-top:4px solid var(--red);padding:26px 28px}
+.check-empty h2 {margin:0 0 8px;font-size:1.3rem;font-weight:900}
+.check-list {margin:10px 0 14px;padding-left:1.2rem;line-height:1.9}
+.check-result {display:grid;gap:36px;min-width:0;overflow-wrap:anywhere}
+.check-result p {line-height:1.75}
+.check-result h3 {font-size:1.3rem;font-weight:900;margin:0 0 12px}
+.check-verdict {background:var(--ink);color:var(--cream);padding:26px 28px;border-top:6px solid var(--brass)}
+.check-verdict h2 {font-size:clamp(1.5rem,2.6vw,2.1rem);font-weight:950;line-height:1.3;margin:14px 0 8px;scroll-margin-top:170px}
+.check-verdict h2:focus {outline:none}
+.check-verdict p {margin:0 0 8px}
+.check-badge {display:inline-block;background:var(--brass);color:var(--ink);font-weight:850;padding:5px 12px;border-radius:3px}
+.check-soon,.check-safety {border-color:var(--red)}
+.check-soon .check-badge {background:var(--cream)}
+.check-safety .check-badge {background:var(--red);color:white}
+.check-verdict .check-disclaimer {margin:14px 0 0;padding-top:12px;border-top:1px solid #55585d;font-size:.9rem;color:var(--gray-line)}
+.check-causes {list-style:none;counter-reset:cause;margin:0;padding:0;border-top:1px solid #d5d7da}
+.check-causes li {counter-increment:cause;position:relative;padding:16px 0 16px 48px;border-bottom:1px solid #d5d7da}
+.check-causes li::before {content:counter(cause);position:absolute;left:4px;top:12px;font:900 1.7rem Arial,sans-serif;color:var(--red)}
+.check-causes h4 {margin:0 0 4px;font-size:1.08rem;font-weight:850}
+.check-causes p {margin:0}
+.check-specs {border:1px solid #d5d7da;border-radius:3px;margin-top:12px}
+.check-specs summary {cursor:pointer;padding:12px 16px;font-weight:850;background:var(--paper-warm)}
+.check-specs summary small {margin-left:6px;color:var(--gray-oil);font-weight:600}
+.check-specs table {width:100%;border-collapse:collapse;table-layout:fixed;font-size:.92rem}
+.check-specs th {text-align:left;font-size:.8rem;color:var(--gray-oil);padding:10px 16px 0}
+.check-specs td {padding:12px 16px;vertical-align:top;line-height:1.6;border-bottom:1px solid #e8e9eb}
+.check-specs tr:last-child td {border-bottom:0}
+.check-specs code {font-family:var(--f-mono);font-weight:700;font-size:1rem}
+.check-specs td small {display:block;color:var(--gray-oil)}
+.check-specs td a {font-weight:700;color:var(--red-deep);display:inline-block}
+.check-specs .check-models a {font-weight:400;color:var(--ink);margin-right:12px;text-decoration-color:#9a9da2;text-underline-offset:3px}
+.check-result .check-specs + .check-note {margin-top:12px}
+.check-cta {background:var(--paper-warm);border-left:5px solid var(--red);padding:24px 26px}
+.check-actions {display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin-bottom:14px}
+.check-guides {list-style:none;margin:0;padding:0;border-top:1px solid #d5d7da}
+.check-guides a {display:block;padding:13px 0;border-bottom:1px solid #d5d7da;font-weight:700;line-height:1.55;text-decoration:none}
+.check-guides a:hover {color:var(--red-deep)}
+@media (max-width:900px) {
+  .check-layout {grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:700px) {
+  .check-verdict,.check-empty,.check-cta {padding:22px 20px}
+  .check-verdict h2 {scroll-margin-top:140px}
+  .check-actions {flex-direction:column;align-items:stretch}
+  .check-actions .journal-line-btn {justify-content:center}
+  .check-actions .journal-tel {align-self:center}
+  .check-specs thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .check-specs table,.check-specs tbody,.check-specs tr,.check-specs td {display:block}
+  .check-specs tr {padding:12px 16px;border-bottom:1px solid #e8e9eb}
+  .check-specs td {padding:2px 0;border:0}
+  .check-specs td a {padding:8px 0}
+  .check-specs .check-models a {padding:5px 0}
+}

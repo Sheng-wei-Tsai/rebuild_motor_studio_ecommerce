@@ -40,6 +40,9 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
           </p>
           <Link className="journal-back" href="/guide" style={{ margin: "14px 0 0" }}>
             看天母保養指南 →
+          </Link>{" "}
+          <Link className="journal-back" href="/check" style={{ margin: "14px 0 0 18px" }}>
+            車況快篩 →
           </Link>
         </div>
       </section>
