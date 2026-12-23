@@ -7,6 +7,7 @@
 //  * Gemini is an optional enhancement; any failure falls back to the
 //    deterministic writer below so keyless environments and tests always work.
 
+import { geminiJson, type GeminiOptions } from "@/lib/gemini";
 import type { JournalCopy } from "@/lib/journal/types";
 
 type Entry = { label: string; slug: string; pattern: RegExp; hashtag: string };
@@ -49,7 +50,7 @@ export const SERVICE_TAGS: Entry[] = [
 
 const BASE_HASHTAGS = ["#天母機車行", "#士林機車行", "#好發達車業", "#台北機車保養", "#機車保養"];
 
-const PRICE_PATTERN = /NT\s?\$|\$\s?\d|\d[\d,]*\s*(元|塊)|價格|售價|費用/;
+export const PRICE_PATTERN = /NT\s?\$|\$\s?\d|\d[\d,]*\s*(元|塊)|價格|售價|費用/;
 
 export type CopyInput = {
   rawNotes: string;
@@ -238,23 +239,14 @@ export function buildDeterministicCopy(input: CopyInput): JournalCopy {
 
 type LlmFields = Pick<JournalCopy, "title" | "summary" | "bodyMarkdown" | "igCaption">;
 
-export type CopyOptions = {
-  fetchImpl?: typeof fetch;
-  apiKey?: string;
-  timeoutMs?: number;
-};
+export type CopyOptions = GeminiOptions;
 
 async function enhanceWithGemini(
   input: CopyInput,
   base: JournalCopy,
   options: CopyOptions,
 ): Promise<LlmFields | null> {
-  const apiKey = options.apiKey ?? process.env.GEMINI_API_KEY;
-  if (!apiKey) return null;
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 8000);
+  if (!(options.apiKey ?? process.env.GEMINI_API_KEY)) return null;
   const prompt = [
     "你是台北天母「好發達車業」機車行的文案助理。請用繁體中文（台灣用語）改寫下列維修日誌。",
     "嚴格規則：不可加入價格、金額、未提到的零件或工項、客人姓名、車牌或電話；只能使用師傅筆記中的事實。",
@@ -263,43 +255,20 @@ async function enhanceWithGemini(
     `車款：${base.bikeModel || "未提供"}；工項：${base.serviceTags.join("、") || "未提供"}；日期：${input.batchDate}；照片數：${input.photoCount}`,
     `師傅筆記：${redactSensitive(input.rawNotes).slice(0, 1500)}`,
   ].join("\n");
-  try {
-    const res = await fetchImpl(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
-        }),
-        signal: controller.signal,
-      },
-    );
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
-    };
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) return null;
-    const parsed = JSON.parse(text) as Partial<LlmFields>;
-    const fields: (keyof LlmFields)[] = ["title", "summary", "bodyMarkdown", "igCaption"];
-    for (const f of fields) if (typeof parsed[f] !== "string" || !parsed[f]!.trim()) return null;
-    const out = parsed as LlmFields;
-    // Reject hallucinated prices the owner never wrote.
-    const notesHavePrice = PRICE_PATTERN.test(input.rawNotes);
-    if (!notesHavePrice && fields.some((f) => PRICE_PATTERN.test(out[f]))) return null;
-    return {
-      title: redactSensitive(out.title).slice(0, 80),
-      summary: redactSensitive(out.summary).slice(0, 240),
-      bodyMarkdown: redactSensitive(out.bodyMarkdown).slice(0, 6000),
-      igCaption: redactSensitive(out.igCaption).slice(0, 1800),
-    };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
+  const parsed = (await geminiJson(prompt, options)) as Partial<LlmFields> | null;
+  if (!parsed) return null;
+  const fields: (keyof LlmFields)[] = ["title", "summary", "bodyMarkdown", "igCaption"];
+  for (const f of fields) if (typeof parsed[f] !== "string" || !parsed[f]!.trim()) return null;
+  const out = parsed as LlmFields;
+  // Reject hallucinated prices the owner never wrote.
+  const notesHavePrice = PRICE_PATTERN.test(input.rawNotes);
+  if (!notesHavePrice && fields.some((f) => PRICE_PATTERN.test(out[f]))) return null;
+  return {
+    title: redactSensitive(out.title).slice(0, 80),
+    summary: redactSensitive(out.summary).slice(0, 240),
+    bodyMarkdown: redactSensitive(out.bodyMarkdown).slice(0, 6000),
+    igCaption: redactSensitive(out.igCaption).slice(0, 1800),
+  };
 }
 
 export async function generateJournalCopy(

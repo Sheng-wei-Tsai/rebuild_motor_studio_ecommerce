@@ -3,28 +3,33 @@
 import { useRef, useState } from "react";
 import { brands, serviceTimes, services, shopInfo } from "@/lib/data";
 import type { BookingSlot } from "@/lib/booking";
+import { LIMITS } from "@/lib/check/options";
 
-export function BookingForm({ slots, initial }: { slots: BookingSlot[]; initial?: string }) {
+type Prefill = { bike: string; note: string; brandId: string };
+
+export function BookingForm({ slots, initial, prefill }: { slots: BookingSlot[]; initial?: string; prefill?: Prefill }) {
   const [summary, setSummary] = useState("");
   const selected = services.find(s => s.id === initial);
+  const brand = brands.find(b => b.id === prefill?.brandId)?.nameCn;
   const fields = useRef<HTMLFieldSetElement>(null);
 
   function preview() {
     if (!fields.current) return;
     const values = new Map<string, string>();
     for (const field of Array.from(fields.current.elements)) {
-      if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) {
+      if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement) {
         if (!field.reportValidity()) return;
-        values.set(field.name, field.value);
+        values.set(field.name, field.value.trim());
       }
     }
     const service = services.find(s => s.id === values.get("service"));
-    setSummary(["date", "time", "brand", "model"].map(key => values.get(key)).concat(service?.nameCn).join(" · "));
+    setSummary(["date", "time", "brand", "model"].map(key => values.get(key)).concat(service?.nameCn, values.get("note")).filter(Boolean).join(" · "));
   }
 
   return (
     <fieldset ref={fields} className="card grid" style={{ padding: "1.5rem", minWidth: 0, margin: 0 }}
       aria-label="電話預約需求" onChange={() => setSummary("")}>
+      {(prefill?.bike || prefill?.note) && <p style={{ margin: 0 }}>已帶入車況快篩的內容，請確認或修改。這裡不會自動送出。</p>}
       <div className="grid grid-2">
         <label className="field">服務項目
           <select name="service" defaultValue={selected?.id ?? ""} required>
@@ -33,7 +38,7 @@ export function BookingForm({ slots, initial }: { slots: BookingSlot[]; initial?
           </select>
         </label>
         <label className="field">品牌
-          <select name="brand" defaultValue="" required>
+          <select name="brand" defaultValue={brand ?? ""} required>
             <option disabled value="">請選擇品牌</option>
             {brands.map(b => <option key={b.id}>{b.nameCn}</option>)}
             <option>其他品牌</option>
@@ -41,7 +46,10 @@ export function BookingForm({ slots, initial }: { slots: BookingSlot[]; initial?
         </label>
       </div>
       <label className="field">車型年份
-        <input name="model" autoComplete="off" required maxLength={45} pattern=".*\S.*" placeholder="例如野狼 125，請勿填寫車牌或個資" />
+        <input name="model" defaultValue={prefill?.bike} autoComplete="off" required maxLength={45} pattern=".*\S.*" placeholder="例如野狼 125，請勿填寫車牌或個資" />
+      </label>
+      <label className="field">症狀或備註（選填）
+        <textarea name="note" autoComplete="off" defaultValue={prefill?.note} maxLength={LIMITS.bookingNote} placeholder="例如起步會抖，請勿填寫車牌、電話或個資" />
       </label>
       <div className="grid grid-2">
         <label className="field">希望日期
