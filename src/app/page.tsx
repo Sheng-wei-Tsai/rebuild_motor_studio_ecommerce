@@ -3,6 +3,10 @@ import { cases } from "@/lib/cases-data";
 import { services } from "@/lib/data";
 import { HeroParallax } from "@/components/home/HeroParallax";
 import { EvidenceGrid } from "@/components/home/EvidenceGrid";
+import { GoogleReviewsSection } from "@/components/GoogleReviewsSection";
+
+// Keeps the page static while refreshing the live Google rating every hour.
+export const revalidate = 3600;
 
 const offerings = [
   ["maintenance", "日常保養", "M10 6h15v7l7 6v21H6V13h4zM6 22h26M10 13h9v5h-9zM41 22q-10 13 0 14 10-1 0-14z"],
@@ -32,6 +36,7 @@ export default function HomePage() {
         </div>
       </section>
       <EvidenceGrid cases={cases.slice(0,4)} />
+      <GoogleReviewsSection />
       <div className="container actions section">
         <Link className="action" href="/new">探索新車 →</Link>
         <Link className="button" href="/used-bikes">瀏覽二手車</Link>

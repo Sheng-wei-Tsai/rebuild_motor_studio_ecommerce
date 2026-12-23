@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BookingForm } from "@/components/BookingForm";
+import { TrackedLink } from "@/components/marketing/TrackedLink";
 import { shopInfo } from "@/lib/data";
 import { buildBookingSlots } from "@/lib/booking";
 import { bookingPrefill } from "@/lib/check/options";
@@ -21,7 +22,7 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
           <div className="eyebrow">Booking · 電話預約</div>
           <h1 className="display" style={{ fontSize: "clamp(3rem, 7vw, 5rem)", margin: 0 }}>預約進廠</h1>
           <p className="lead">
-            先在這裡整理需求，再致電 <a href={shopInfo.telHref}>{shopInfo.phone}</a> 確認。選項僅供討論，資料只留在此頁。
+            先在這裡整理需求，再致電 <TrackedLink event="booking_click" href={shopInfo.telHref}>{shopInfo.phone}</TrackedLink> 確認。選項僅供討論，資料只留在此頁。
           </p>
         </div>
       </section>

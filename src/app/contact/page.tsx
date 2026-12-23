@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { ContactForm } from "@/components/ContactForm";
+import { GoogleReviewsSection } from "@/components/GoogleReviewsSection";
 import { shopInfo } from "@/lib/data";
+
+// Keeps the page static while refreshing the live Google rating every hour.
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: "聯絡我們",
@@ -41,6 +45,9 @@ export default function ContactPage() {
             </div>
           </div>
           <ContactForm />
+        </div>
+        <div className="container" style={{ marginTop: "2rem" }}>
+          <GoogleReviewsSection variant="card" />
         </div>
       </section>
     </>

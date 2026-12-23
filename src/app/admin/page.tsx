@@ -16,6 +16,9 @@ export default function Owner() {
           <Link href="/admin/journal" className="action">
             維修日誌後台 →
           </Link>
+          <Link href="/admin/marketing" className="action">
+            評論與免費流量 →
+          </Link>
           <Link href="/admin/stock" className="action">料號與本機庫存 →</Link>
           <Link href="/admin/materials" className="action">
             材料庫存 →
