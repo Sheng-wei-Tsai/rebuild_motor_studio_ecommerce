@@ -437,14 +437,24 @@ class SupabaseBackend implements Backend {
       .select(SELECT_DRAFT)
       .in("status", statuses)
       .order("updated_at", { ascending: false })
-      .limit(200);
+      .limit(200)
+      .abortSignal(AbortSignal.timeout(2000))
+      .retry(false);
     if (error) this.fail(error);
     return (data as DraftRow[]).map(rowToDraft);
   }
   async findBySlug(slug: string) {
-    const { data, error } = await this.db.from("journal_drafts").select(SELECT_DRAFT).eq("slug", slug).maybeSingle();
+    const { data, error } = await this.db
+      .from("journal_drafts")
+      .select(SELECT_DRAFT)
+      .eq("slug", slug)
+      .abortSignal(AbortSignal.timeout(2000))
+      .retry(false);
     if (error) this.fail(error);
-    return data ? rowToDraft(data as DraftRow) : null;
+    // Only a successful empty collection proves absence. A bodyless gateway
+    // response can otherwise be normalized to null by maybeSingle().
+    if (!Array.isArray(data) || data.length > 1) this.fail(null);
+    return data.length ? rowToDraft(data[0] as DraftRow) : null;
   }
   async insertPhoto(photo: JournalPhoto, data: Buffer) {
     const bucket = this.db.storage.from(JOURNAL_BUCKET);

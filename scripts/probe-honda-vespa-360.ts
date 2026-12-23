@@ -73,8 +73,8 @@ async function main() {
       }
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       await sleep(1500);
-    } catch (e: any) {
-      console.log(`  Error: ${e.message?.slice(0, 80)}`);
+    } catch (e) {
+      console.log(`  Error: ${String(e).slice(0, 80)}`);
     }
     await page.close();
 

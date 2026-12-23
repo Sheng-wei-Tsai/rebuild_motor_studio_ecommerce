@@ -130,7 +130,7 @@ describe("getGoogleReviews", () => {
 describe("Google reviews section and schema", () => {
   const render = (data: Awaited<ReturnType<typeof getGoogleReviews>>) => renderToStaticMarkup(createElement(GoogleReviewsView, { data, variant: "home" }));
 
-  it("shows live numbers with Google attribution, filter notice and matching JSON-LD", async () => {
+  it("shows live numbers with Google attribution, filter notice without rating markup", async () => {
     configure();
     const html = render(await getGoogleReviews({ fetchImpl: placesFetch() }));
     expect(html).toContain("4.6");
@@ -140,8 +140,8 @@ describe("Google reviews section and schema", () => {
     expect(html).toMatch(/4 星以上/);
     expect(html).toContain("由 Google 翻譯");
     expect(html).not.toContain("等很久");
-    const schema = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1]);
-    expect(schema.aggregateRating).toEqual({ "@type": "AggregateRating", ratingValue: 4.6, reviewCount: 37, bestRating: 5, worstRating: 1 });
+    expect(html).toContain("留下評論");
+    expect(html).not.toContain("aggregateRating");
   });
 
   it("shows no rating, count, schema or placeholder testimonial in fallback mode", async () => {
@@ -152,11 +152,8 @@ describe("Google reviews section and schema", () => {
     for (const t of testimonials) expect(html).not.toContain(t.quote);
   });
 
-  it("adds aggregateRating only for real values", () => {
+  it("omits aggregateRating", () => {
     expect(buildLocalBusinessSchema()).not.toHaveProperty("aggregateRating");
-    for (const live of [{ rating: null, userRatingCount: null }, { rating: 0, userRatingCount: 3 }, { rating: 4.5, userRatingCount: 0 }])
-      expect(buildLocalBusinessSchema(live)).not.toHaveProperty("aggregateRating");
-    expect(buildLocalBusinessSchema({ rating: 4.5, userRatingCount: 8 })["@id"]).toBe(buildLocalBusinessSchema()["@id"]);
   });
 });
 

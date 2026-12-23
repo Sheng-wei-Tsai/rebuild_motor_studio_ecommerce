@@ -1,4 +1,7 @@
+import { prepareShop } from "./workshop";
 import { test, expect } from "@playwright/test";
+
+test.beforeEach(async ({ request }) => prepareShop(request, true));
 
 test("server rejects ungranted roles and trims each role's data", async ({
   page,
