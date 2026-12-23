@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { buildGbpPost, buildThreadsPost } from "@/lib/journal/copywriter";
 import type { JournalDraft } from "@/lib/journal/types";
 import "./journal-admin.css";
 
@@ -44,7 +45,7 @@ function readAsBase64(file: File): Promise<string> {
   });
 }
 
-export function JournalAdmin({ focus }: { focus?: string }) {
+export function JournalAdmin({ focus, bookingUrl }: { focus?: string; bookingUrl: string }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [selected, setSelected] = useState<string | undefined>(focus);
   const [notice, setNotice] = useState("");
@@ -180,7 +181,7 @@ export function JournalAdmin({ focus }: { focus?: string }) {
             onUpload={(body) => act({ action: "upload", ...body }, "已建立草稿並產生文案。")}
           />
         </aside>
-        {current ? <DraftEditor key={current.id + current.updatedAt} draft={current} act={act} /> : <p>沒有草稿。</p>}
+        {current ? <DraftEditor key={current.id + current.updatedAt} draft={current} act={act} bookingUrl={bookingUrl} /> : <p>沒有草稿。</p>}
       </div>
     </div>
   );
@@ -189,16 +190,20 @@ export function JournalAdmin({ focus }: { focus?: string }) {
 function DraftEditor({
   draft,
   act,
+  bookingUrl,
 }: {
   draft: JournalDraft;
   act: (body: Record<string, unknown>, done: string, method?: string) => Promise<unknown>;
+  bookingUrl: string;
 }) {
   const [title, setTitle] = useState(draft.title);
   const [summary, setSummary] = useState(draft.summary);
   const [body, setBody] = useState(draft.bodyMarkdown);
   const [caption, setCaption] = useState(draft.igCaption);
   const [hashtags, setHashtags] = useState(draft.igHashtags.join(" "));
-  const [copied, setCopied] = useState(false);
+  const [gbp, setGbp] = useState(() => buildGbpPost(draft, { bookingUrl }));
+  const [threads, setThreads] = useState(() => buildThreadsPost(draft));
+  const [copied, setCopied] = useState("");
   const [checked, setChecked] = useState(draft.plateChecked);
   const editable = draft.status !== "cancelled";
   const published = draft.status === "published";
@@ -213,8 +218,7 @@ function DraftEditor({
   });
   const save = () => act(fields(), "已儲存修改。", "PATCH");
 
-  async function copyIg() {
-    const text = `${caption}\n\n${hashtags}`;
+  async function copy(channel: string, text: string) {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -225,8 +229,8 @@ function DraftEditor({
       document.execCommand("copy");
       area.remove();
     }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setCopied(channel);
+    setTimeout(() => setCopied(""), 2000);
   }
 
   return (
@@ -295,15 +299,32 @@ function DraftEditor({
         IG Hashtags
         <input value={hashtags} onChange={(e) => setHashtags(e.target.value)} disabled={!editable} />
       </label>
+      <label>
+        Google 商家動態
+        <textarea rows={5} value={gbp} onChange={(e) => setGbp(e.target.value)} disabled={!editable} />
+      </label>
+      <label>
+        Threads 師傅筆記
+        <textarea rows={7} value={threads} onChange={(e) => setThreads(e.target.value)} disabled={!editable} />
+      </label>
+      <small>這兩則依師傅筆記自動產生，可先修改再複製，修改不會儲存。含金額的句子會自動略過。</small>
       <details>
         <summary>師傅原始筆記</summary>
         <pre className="jadmin-notes">{draft.rawNotes || "（無）"}</pre>
       </details>
 
       <div className="pills">
-        <button type="button" onClick={copyIg}>
-          {copied ? "已複製 ✓" : "複製 IG 文案＋Hashtags"}
-        </button>
+        {(
+          [
+            ["複製 IG 文案＋Hashtags", `${caption}\n\n${hashtags}`],
+            ["複製 Google 商家動態", gbp],
+            ["複製 Threads 師傅筆記", threads],
+          ] as const
+        ).map(([label, text]) => (
+          <button key={label} type="button" onClick={() => copy(label, text)}>
+            {copied === label ? "已複製 ✓" : label}
+          </button>
+        ))}
         {editable && (
           <button type="button" onClick={save}>
             儲存修改

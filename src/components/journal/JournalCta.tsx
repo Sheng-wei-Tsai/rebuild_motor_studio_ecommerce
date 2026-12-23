@@ -6,7 +6,7 @@ export function lineAddFriendUrl() {
   return `https://line.me/R/ti/p/${encodeURIComponent(id)}`;
 }
 
-export function JournalCta() {
+export function JournalCta({ service }: { service?: string }) {
   return (
     <section className="journal-cta" aria-labelledby="journal-cta-title">
       <div className="container journal-cta-inner">
@@ -20,7 +20,7 @@ export function JournalCta() {
           </p>
         </div>
         <div className="journal-cta-actions">
-          <Link className="action" href="/booking">
+          <Link className="action" href={service ? `/booking?service=${service}` : "/booking"}>
             預約進廠 →
           </Link>
           <a className="journal-line-btn" href={lineAddFriendUrl()} target="_blank" rel="noopener noreferrer">
