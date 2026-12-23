@@ -15,7 +15,7 @@ export default function ServicesPage() {
           <div className="eyebrow">Services · 服務項目</div>
           <h1 className="display" style={{ fontSize: "clamp(3rem, 7vw, 5rem)", margin: 0 }}>我們的服務</h1>
           <p className="lead">從日常通勤車保養到老車整車翻修，全品牌均可服務。</p>
-          <p>不確定該做哪一項？先看<Link href="/guide" style={{ fontWeight: 700 }}>天母騎士的保養指南</Link>。</p>
+          <p>不確定該做哪一項？先看<Link href="/guide" style={{ fontWeight: 700 }}>天母騎士的保養指南</Link>，或用<Link href="/check" style={{ fontWeight: 700 }}>車款規格與症狀快篩</Link>找方向。</p>
         </div>
       </section>
       <section className="section">

@@ -34,6 +34,9 @@ export default async function GuideIndex({ searchParams }: { searchParams: Promi
           </div>
           <h1 className="display">天母騎士的保養指南</h1>
           <p className="lead">什麼時候該檢查、該看哪裡、料號怎麼對。車款規格取自台灣官方手冊，每一筆都附出處。</p>
+          <Link className="journal-back" href="/check" style={{ margin: "14px 0 0" }}>
+            不確定哪裡有問題？用車況快篩 →
+          </Link>
         </div>
       </section>
       <section className="section">
