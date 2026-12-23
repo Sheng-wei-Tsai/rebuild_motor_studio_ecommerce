@@ -53,3 +53,38 @@
 - 目錄只收台灣官網手冊與國內供應商資料。台灣山葉零件目錄、光陽／三陽／台鈴車主手冊以官方 PDF 頁碼核對耗材規格。
 - 店主比較同品牌料號的供應商最近進價及登錄報價，按安全量與目標量產生補貨清單，核對後手動進貨。
 - 使用暫存帳本驗收供應商價格、庫存門檻、重送與到貨，驗證桌機、手機及目錄。
+
+## Phase 6｜LINE 官方帳號＋雙通道拍照發官網維修日誌（已上線 `bd071e2`）
+- **階段 A（正式 LINE OA）**：`/api/line/webhook` 驗證原始請求 HMAC-SHA256 簽章、以 `line_webhook_events` 去重、提醒與優惠預設關閉；`LINE_OWNER_USER_IDS` 白名單與車主完全隔離；提供 `scripts/deploy-line-rich-menu.mjs` 部署六格圖文選單。
+- **階段 B（雙通道維修日誌）**：老闆透過 LINE 傳圖或 iPhone 捷徑 (`/api/journal/shortcut-upload`) 共用同一套去 EXIF/GPS（僅保留方向）、遮蔽車牌／電話與天母在地 SEO／IG 文案引擎；公開 `/journal`、`/journal/[slug]`（JSON-LD `BlogPosting`）、`sitemap.xml`、`robots.txt`，以及店主審核後台 `/admin/journal`（fail-closed 權杖保護與強制確認無車牌／人臉）。
+- 外部帳號啟用步驟見 `docs/line-journal-setup.md`；資料表已預留 Stage C `ig_*` 欄位。
+
+## Phase 7｜Native AI 零廣告在地自然流量成長引擎（規劃中，零付費廣告）
+核心策略：不寫空泛 AI 廢文、不買假評論、不花廣告費；用 Native AI 放大好發達三個真實護城河——**每天真實施工照片（Phase 6）**、**1,835 筆純台灣原廠手冊料號資料庫（Phase 5）**與**天母東路在地專業信任**。所有功能均須遵守 `docs/service-privacy.md`（不洩露車牌／人臉／個資、不編造未確認價格、未同意不推播）。
+
+### 7.1 一魚四吃 AI 內容放大器（One Repair → 4 Organic Channels）
+- 延續 Phase 6「老闆傳照＋一句話」，在 `src/lib/journal/copywriter.ts` 與 `/admin/journal` 同步產出四種免費自然流量素材：
+  1. 官網 SEO 維修日誌 (`/journal/[slug]`) 加上自動內鏈（連回對應車款／天母專題頁與預約）。
+  2. Instagram 自動發文（Stage C：待 IG 專業帳號＋FB 粉專權杖就緒，將 `ig_status='pending'` 排程／即時發布為單圖或輪播貼文）。
+  3. **Google 商家最新動態（GBP Post）** 文案（150 字內＋帶預約連結，附一鍵複製；每週真實施工圖文拉高 Google 地圖活躍權重）。
+  4. **Threads 天母師傅真實筆記**短文（第一人稱避坑／經驗談，附一鍵複製，不編價格與未提及零件）。
+
+### 7.2 天母／士林高意圖 SEO ＋ AI 搜尋推薦（GEO）
+- **在地專題與車款保養落地頁 (`/guide/[slug]`)**：首波 6–8 篇高意圖頁（天母排氣定檢、天母勁戰 1–7 代原廠料號與保養、迪爵／JET SL 通勤保養、台北老偉士牌專修實錄、天母機車發不動／沒電道路救援檢查、10,000 公里大保養實拍清單）。
+- 每頁自動串接 `data/hfd-parts.csv` 真實台灣原廠手冊規格＋最新 `/journal` 相關施工實拍＋`FAQPage` / `Service` JSON-LD，並自動收錄至 `sitemap.ts`。
+- **GEO（AI 搜尋友善）**：新增 `/llms.txt`（乾淨 Markdown 摘要門市位置、營業時間、專長、服務與真實案例），強化 `buildLocalBusinessSchema()` 的 `areaServed`（天母、天母東路、石牌、蘭雅、芝山、士林、北投、榮總周邊）、`hasOfferCatalog` 與 `sameAs`。
+
+### 7.3 Native AI「車款原廠規格＋症狀快篩小幫手」(`/check`)
+- 免登入公開互動工具：騎士選車款（對接 1,835 筆台灣原廠料號）＋輸入里程與症狀（冷車難發、起步抖動、煞車異音、大保養評估）。
+- Grounded AI（嚴格引用 `data/hfd-parts.csv` 與原廠週期，絕不編造報價或危險結論；無 `GEMINI_API_KEY` 時以規則引擎穩定運作）輸出：對應原廠耗材規格、3 個常見可能原因與檢查重點、並一鍵帶入 `/booking` 或 LINE 詢問。
+
+### 7.4 Google 五星口碑飛輪＋免個資免費管道成效追蹤
+- **交車感謝＋溫和評論引導**：工單交車卡片附「今日保養摘要＋下次里程」與直達 Google 評論短網址按鈕（僅對已同意互動車主發送，零利誘、零假評）。
+- **AI Google 評論回覆助理**（`/admin`）：貼入客人評論生成有溫度、帶天母在地與服務關鍵字的回覆草稿（店家核對後手動貼上）。
+- **無個資 UTM 來源看板**：在 `/admin/insights` 彙總 `google_search` / `google_maps` / `ig` / `threads` / `line` 帶來的匿名預約點擊，不存個資與自由文字，符合 `docs/service-privacy.md`。
+
+### 建議推進順序
+1. **#P7-1（7.2 + 7.1 文案升級）**：天母高意圖 SEO 落地頁＋`/llms.txt` GEO＋Threads／Google 商家一鍵文案（最快被 Google 收錄且零門檻立刻開始發文）。
+2. **#P7-2（7.3）**：Native AI 車款原廠規格＋症狀快篩 (`/check`) 導流預約。
+3. **#P7-3（7.4）**：AI Google 評論回覆助理＋交車評論引導＋無個資 UTM 成效追蹤。
+4. **#P7-4（Stage C）**：Instagram Graph API 自動發文（待 IG 商業帳號＋FB 粉專 Meta 權杖備妥啟動）。
