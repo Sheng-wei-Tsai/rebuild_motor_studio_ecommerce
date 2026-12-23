@@ -5,7 +5,7 @@
  * Strategy: probe frame indices 0..35 (stopping after 3 consecutive 404s).
  * SYM uses both 0-based and 1-based numbering, so start at 0 and try both.
  */
-import { writeFileSync, mkdirSync, existsSync } from "fs";
+import { writeFileSync, mkdirSync } from "fs";
 import { join } from "path";
 import { execFileSync } from "child_process";
 

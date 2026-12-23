@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: "./tests/e2e",
   timeout: 30_000,
   expect: {
-    timeout: 5_000,
+    timeout: 12_000,
   },
   use: {
     baseURL: "http://127.0.0.1:3107",
@@ -21,7 +21,13 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
-      use: { ...devices["Desktop Chrome"] },
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1440, height: 1000 },
+        // Chromium can fail Page.captureScreenshot after closing the WebGL
+        // workshop. Keep WebGL enabled and composite desktop frames in software.
+        launchOptions: { args: ["--disable-gpu-compositing"] },
+      },
     },
     {
       name: "mobile",

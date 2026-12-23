@@ -4,7 +4,7 @@
  * 360° rotation frames. Also probes known SYM CDN path variations more aggressively.
  */
 import { chromium, type Page } from "playwright";
-import { writeFileSync, mkdirSync, existsSync } from "fs";
+import { writeFileSync, mkdirSync, readdirSync, existsSync } from "fs";
 import { join } from "path";
 import { execFileSync } from "child_process";
 
@@ -298,7 +298,7 @@ async function main() {
     // Check if 360 frames already exist
     const existingDir = join(PUBLIC_BIKES, id, "360");
     if (existsSync(existingDir)) {
-      const existing = require("fs").readdirSync(existingDir).filter((f: string) => f.endsWith(".webp"));
+      const existing = readdirSync(existingDir).filter((f: string) => f.endsWith(".webp"));
       if (existing.length >= 4) {
         console.log(`  already has ${existing.length} frames — skip`);
         results.push({ id, count: existing.length });

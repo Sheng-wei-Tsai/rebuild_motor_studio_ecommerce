@@ -13,7 +13,7 @@ test("guide index lists guides, filters by category and stays inside the viewpor
   const total = await cards.count();
   expect(total).toBeGreaterThanOrEqual(6);
   expect(await overflow(page)).toBeLessThanOrEqual(1);
-  await page.screenshot({ path: `screenshots/guide-${testInfo.project.name === "mobile" ? 390 : 1440}.png`, fullPage: true });
+  await page.screenshot({ path: `test-results/guide-${testInfo.project.name === "mobile" ? 390 : 1440}.png`, fullPage: true });
 
   await page.getByRole("navigation", { name: "依主題篩選" }).getByRole("link", { name: "車款保養" }).click();
   await expect(page).toHaveURL(/category=/);
