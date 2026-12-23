@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JournalCta } from "@/components/journal/JournalCta";
 import { JournalMarkdown } from "@/components/journal/JournalMarkdown";
+import { relatedGuides } from "@/lib/guides";
 import { getPublishedPostBySlug } from "@/lib/journal/store";
 import { siteUrl } from "@/lib/line/client";
 import { buildLocalBusinessSchema } from "@/lib/seo";
@@ -49,6 +50,7 @@ export default async function JournalPost({ params }: Props) {
     image: absolute(shop.image, base),
     url: base,
   };
+  const guides = relatedGuides(post);
   const schema = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
@@ -110,6 +112,18 @@ export default async function JournalPost({ params }: Props) {
                 </div>
               )}
               <JournalMarkdown source={post.bodyMarkdown} />
+              {guides.length > 0 && (
+                <aside className="journal-guides" aria-labelledby="journal-guides-title">
+                  <h2 id="journal-guides-title">相關天母保養指南</h2>
+                  <ul>
+                    {guides.map((g) => (
+                      <li key={g.slug}>
+                        <Link href={`/guide/${g.slug}`}>{g.title}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                </aside>
+              )}
               <p className="journal-privacy">照片已移除 GPS 與拍攝資訊，並於發布前確認未露出車牌與人臉。</p>
             </div>
           </div>

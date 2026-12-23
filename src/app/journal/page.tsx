@@ -38,6 +38,9 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
           <p className="lead">
             師傅收工前用手機拍下的施工紀錄。每張照片上線前都已移除 GPS 定位，並確認未露出車牌與人臉。
           </p>
+          <Link className="journal-back" href="/guide" style={{ margin: "14px 0 0" }}>
+            看天母保養指南 →
+          </Link>
         </div>
       </section>
 

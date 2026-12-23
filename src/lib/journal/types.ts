@@ -48,6 +48,10 @@ export type JournalCopy = {
   serviceTags: string[];
   igCaption: string;
   igHashtags: string[];
+  /** Google Business Profile update. Derived from the note, never stored. */
+  gbpPost: string;
+  /** First-person Threads note. Derived from the note, never stored. */
+  threadsPost: string;
 };
 
 export class JournalError extends Error {
