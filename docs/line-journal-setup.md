@@ -22,6 +22,8 @@
 | `JOURNAL_ADMIN_TOKEN` | `/admin/journal` 後台登入權杖 | 正式環境回 503；本機需按「示範登入」 |
 | `SUPABASE_URL`／`SUPABASE_SERVICE_ROLE_KEY` | 永久儲存（Postgres＋Storage） | 改用伺服器記憶體（重啟即清空，只適合本機） |
 | `GEMINI_API_KEY`（選用） | 用 Gemini 潤飾文案 | 使用內建文案產生器 |
+| `GOOGLE_PLACES_ID`／`GOOGLE_PLACES_API_KEY`（選用） | 官網即時顯示 Google 地圖評分與評論（第 6 節） | 只顯示前往 Google 地圖的按鈕，不列數字 |
+| `GOOGLE_REVIEW_URL`／`GOOGLE_MAPS_URL`（選用） | Google 商家的評論短網址／地圖連結（https） | 依 Place ID 或店名地址產生連結 |
 
 權杖請用 `openssl rand -hex 32` 產生，只放在 Vercel 環境變數，**不要**放進 Git 或聊天工具。
 
@@ -155,7 +157,50 @@ curl -X POST https://<你的網域>/api/journal/shortcut-upload \
 
 ---
 
+## 6. Google 地圖評價、評論回覆與免費管道成效（約 3 分鐘）
+
+### 6.1 取得 Place ID
+
+1. 開啟 Google 的 [Place ID Finder](https://developers.google.com/maps/documentation/places/web-service/place-id)。
+2. 搜尋「好發達車業 天母東路8巷99號」，**核對店名與地址**，複製 `ChIJ...` 開頭的 Place ID，設為 `GOOGLE_PLACES_ID`。
+
+### 6.2 取得 Places API (New) 金鑰
+
+1. 到 [Google Cloud Console](https://console.cloud.google.com/) 建立專案並連結帳單帳戶（Google 要求綁定付款方式）。
+2. **API 和服務 → 程式庫** → 搜尋 **Places API (New)** → 啟用。舊版「Places API」不適用。
+3. **憑證 → 建立憑證 → API 金鑰**。「API 限制」只勾 **Places API (New)**。金鑰只在伺服器使用，請勿加上 `NEXT_PUBLIC_`，也不要設定「HTTP 參照網址」限制，否則伺服器會被拒絕。
+4. 設為 `GOOGLE_PLACES_API_KEY`，在 Vercel **重新部署**。
+
+**費用**：讀取評論屬於「Place Details Enterprise + Atmosphere」，目前每月前 1,000 次免費。網站每小時最多更新一次，一份快取每月約 744 次。多個部署環境（例如 Preview）或伺服器重啟會增加次數，所以：
+
+- 只在 Production 設定金鑰。
+- 到 **Places API (New) → 配額** 把 Place Details 每日上限設為 30 次左右，確保不會超出免費額度。達到上限時，網站會自動改為只顯示地圖按鈕。
+- 費率可能調整，請以 [Google 官方價目表](https://developers.google.com/maps/billing-and-pricing/pricing) 為準。
+
+### 6.3 取得評論短網址
+
+Google 搜尋「我的商家」→ **要求評論**（Ask for reviews）→ 複製連結，設為 `GOOGLE_REVIEW_URL`。未設定時會用 Place ID 自動產生。
+
+到 `/admin/marketing` 確認狀態為「已連線」。評分與則數直接來自 Google，不能手動填寫。
+
+### 6.4 啟用成效統計
+
+在 Supabase SQL Editor 執行 [`supabase/migrations/003_marketing_events.sql`](../supabase/migrations/003_marketing_events.sql)（或 `npm run db:migrate`）。資料表只存「日期、管道、事件、次數」，anon／authenticated 一律拒絕。
+
+### 6.5 日常使用 `/admin/marketing`
+
+- 登入方式與 `/admin/journal` 相同（`JOURNAL_ADMIN_TOKEN`）。
+- **評論回覆**：貼上評論 → 產生草稿 → 核對、修改 → 複製，再自行貼到 Google 商家。系統不會自動送出。
+- **管道連結**：選頁面與管道 → 複製，放到 Google 商家檔案、IG 自介、Threads 或 LINE 圖文選單。
+- **交車感謝卡片**：`buildDeliveryThanksFlex()` 目前只產生 LINE 訊息內容，尚未接上自動發送。之後接上時，只能發給已加入官方帳號並同意接收的車主。
+- 不要用折扣、贈品交換評論，也不要只請滿意的客人留評，兩者都違反 Google 政策。
+
+---
+
 ## 隱私提醒
+
+- 評論回覆助理會先遮蔽車牌、電話、信箱與證號。啟用 `GEMINI_API_KEY` 時，遮蔽後的評論與評論者名稱會送到 Google 產生草稿。
+- 官網顯示 Google 評論時，評論者頭像直接由 Google 伺服器載入。
 
 - 啟用 `GEMINI_API_KEY` 代表施工說明（已遮蔽車牌與電話）會送到 Google 產生文案；不需要可留空。
 - 日誌只記錄事件類型，不記錄請求內容、userId 或憑證。
