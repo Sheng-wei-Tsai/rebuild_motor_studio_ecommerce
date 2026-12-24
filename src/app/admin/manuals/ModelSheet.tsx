@@ -164,7 +164,7 @@ export function ModelSheet({ model, facts, job, code, tools, close, allJobs }: {
                   <li key={s.id}>
                     <a href={s.url} target="_blank" rel="noreferrer">{s.title}</a>
                     <span>{ACCESS[s.access]}，{s.language === "en" ? "英文" : "中文"}，{s.publisher}{s.edition ? `，${s.edition}` : ""}</span>
-                    <span>{s.lastChecked.replaceAll("-", "/")} 人工核對{st ? `，${day(st.checkedAt)} 自動檢查${{ ok: "沒有變動", changed: "有變動", missing: "連結失效", unreachable: "連不上", blocked: "網站不允許" }[st.result]}` : ""}{s.check.why ? `。${s.check.why}` : ""}</span>
+                    <span>{s.lastChecked.replaceAll("-", "/")} 重新打開核對{st ? `，${day(st.checkedAt)} 自動檢查${{ ok: "沒有變動", changed: "有變動", missing: "連結失效", unreachable: "連不上", blocked: "網站不允許" }[st.result]}` : ""}{s.check.why ? `。${s.check.why}` : ""}</span>
                     {st?.confirmedBy ? <span>{st.confirmedBy} 在 {day(st.confirmedAt!)} 確認：{st.outcome === "still_valid" ? "數值仍正確" : "數值要更新"}{st.note ? `（${st.note}）` : ""}</span> : null}
                   </li>
                 );
