@@ -23,7 +23,7 @@ export function BenchRow({ taken }: { taken?: boolean }) {
 
 /** The middle can by itself, standing where it stands in the row. */
 export function BenchCan({ className = "" }: { className?: string }) {
-  const { props } = getImageProps({ src: "/chest/row-can.webp", alt: "", quality: 80, width: 800, height: 1728, sizes: "(max-width: 899px) 160px, 300px" });
+  const { props } = getImageProps({ src: "/chest/row-can.webp", alt: "", quality: 75, width: 800, height: 1728, sizes: "(max-width: 899px) 160px, 300px" });
   return (
     <div className={`bench-can ${className}`} aria-hidden="true">
       {/* eslint-disable-next-line jsx-a11y/alt-text, @next/next/no-img-element -- alt comes from getImageProps */}

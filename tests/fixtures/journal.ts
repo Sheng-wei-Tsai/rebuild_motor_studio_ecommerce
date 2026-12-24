@@ -27,6 +27,7 @@ export function journalFixture(count: number): JournalView[] {
         const photo = casePhoto(`/cases/${PHOTOS[(i + k) % PHOTOS.length]}.jpg`, "");
         return { id: `fixture-${i}-${k}`, draftId: `fixture-${i}`, storagePath: "", publicUrl: photo.src, mimeType: "image/jpeg", width: photo.width, height: photo.height, sortOrder: k, exifStripped: true, createdAt: "" };
       }),
+      genuineParts: [], manualRef: null, igPermalink: null,
       ...(i === 0 && { genuineParts: [{ name: "火星塞", partNo: "94700-00879" }, { name: "空氣濾清器" }], manualRef: { title: "測試用的維修手冊" }, igPermalink: "https://www.instagram.com/p/fixture/" }),
     };
   });
