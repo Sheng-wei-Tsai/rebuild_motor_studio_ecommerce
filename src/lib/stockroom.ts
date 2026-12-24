@@ -158,7 +158,7 @@ export const tyreBays: TyreBay[] = [
 export const tyres = tyreBays.flatMap((b) => b.tyres);
 
 /** Only the loads and speeds that a page listed in labelSources states. */
-const loads: Record<string, number> = { 49: 185, 78: 425 };
+const loads: Record<string, number> = { 49: 185 };
 const speeds: Record<string, number> = { J: 100, L: 120, H: 210 };
 
 /** A label's size, taken apart in the order it is printed. */
