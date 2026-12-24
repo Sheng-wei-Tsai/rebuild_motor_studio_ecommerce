@@ -1,0 +1,117 @@
+/*
+  The walk: one camera move from the hero to the row of cans on the bench. Nothing is hijacked: the stage is
+  position:sticky, the page scrolls on by itself, and a scroll-driven animation enlarges the picture meanwhile.
+  How another section joins is in docs/design.md.
+
+  The eye never moves, so every step of the zoom is a crop of one picture. The numbers come from
+  rowPlace() in lib/chest.ts, as fractions of the stage height; tests/unit/chest.test.ts compares them.
+*/
+:root {
+  --bar: 68px; /* the sticky header */
+  --walk-h: calc(100svh - var(--bar)); /* the frame both sections share */
+  --stage-h: min(196vw, 920px); /* the hero picture */
+  --zoom: 2.54;
+  --row-x: -.06259;
+  --row-y: .24382;
+  --can-hero: calc(var(--stage-h) * .15249);
+  --can: calc(var(--can-hero) * var(--zoom)); /* a can in the last frame */
+  --row-base: 18%; /* its foot above the bottom of the frame */
+  /* the enlarged picture around the middle can, in can heights: left of it, above and below its foot, full width */
+  --shot: 1.3; --shot-up: 2.62; --shot-down: .58; --shot-w: 2.6;
+}
+@media (min-width:900px) {
+  :root {
+    --bar: 84px;
+    --stage-h: max(580px, min(100svh - var(--header), 62vw));
+    --zoom: 2.9;
+    --row-x: .07976;
+    --row-y: .43897;
+    --can-hero: calc(var(--stage-h) * .21381);
+    --shot: 2.35; --shot-up: 1.64; --shot-down: .4; --shot-w: 4.7;
+  }
+}
+
+/* The last frame as a picture of its own. Fills its parent, which is --walk-h high. */
+.bench-row {position:absolute;inset:0;overflow:hidden;background:#5d6267}
+.bench-row img,.bench-can img {position:absolute;max-width:none;display:block}
+.bench-row img {left:calc(50% - var(--can) * var(--shot));bottom:calc(var(--row-base) - var(--can) * var(--shot-down));width:calc(var(--can) * var(--shot-w));height:calc(var(--can) * (var(--shot-up) + var(--shot-down)))}
+/* The middle can alone, standing exactly where it stands in the row. Move the wrapper with a transform. */
+.bench-can {position:absolute;left:calc(50% - var(--can) * .3125);bottom:calc(var(--row-base) - var(--can) * .04);width:calc(var(--can) * .5);height:calc(var(--can) * 1.08);pointer-events:none}
+.bench-can img {inset:0;width:100%;height:100%}
+
+/* Without the zoom (reduced motion, older browsers, odd window shapes) the sections simply follow each other. */
+.walk-first,.walk-shot {display:none}
+.walk-pin > .walk-cam {position:relative}
+
+@supports (animation-timeline:view()) {
+  @media (prefers-reduced-motion:no-preference) and (min-width:900px) and (min-aspect-ratio:6/5) and (min-height:560px),
+         (prefers-reduced-motion:no-preference) and (max-width:899px) and (max-aspect-ratio:4/5) {
+    .walk-from {
+      --walk-z: 120vh; /* how far the visitor scrolls while the picture grows */
+      --pin-h: max(var(--stage-h), var(--walk-h));
+      --pin-top: min(var(--bar), 100svh - var(--stage-h));
+      z-index: 1;
+      overflow: clip;
+      view-timeline: --walk block;
+      animation: walk-gone linear both;
+      animation-timeline: --walk;
+      animation-range: contain calc(100% - var(--walk-z)) contain 100%;
+    }
+    .walk-from::after {content:"";display:block;height:var(--walk-z)}
+    @media (min-width:900px) {
+      /* the title shares the pin's place in the grid, so it is pinned and enlarged with the wall it hangs on */
+      .walk-from {grid-template-rows:calc(var(--pin-h) + var(--walk-z))}
+      .walk-from::after {display:none}
+      .walk-from > .walk-cam {position:sticky;top:var(--pin-top)}
+    }
+
+    .walk-pin {position:sticky;top:var(--pin-top);height:var(--pin-h);overflow:clip}
+    .walk-pin > .walk-cam,.walk-from > .walk-cam {
+      transform-origin: 0 0;
+      animation-name: walk-in, walk-lock; /* longhands: the build turns a list in the shorthand into a duration of 0s */
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --walk;
+      animation-range: contain calc(100% - var(--walk-z)) contain 100%;
+    }
+    /* on a phone the title stands above the picture and has scrolled away before the zoom begins */
+    @media (max-width:899px) {.walk-from > .walk-cam {animation:none}}
+    /* it comes to rest a little before the next section takes over */
+    @keyframes walk-in {
+      0% {transform:none;animation-timing-function:cubic-bezier(.42,0,.3,1)}
+      88%,to {transform:translate(calc(-50% * (var(--zoom) - 1) - var(--zoom) * var(--row-x) * var(--stage-h)), calc(var(--bar) - var(--pin-top) + .82 * var(--walk-h) - var(--zoom) * var(--row-y) * var(--stage-h))) scale(var(--zoom))}
+    }
+    @keyframes walk-lock {0%,6% {pointer-events:auto} 6.1%,to {pointer-events:none}}
+    /* at the very end the next section, already waiting behind with the same picture, takes over */
+    @keyframes walk-gone {0%,99.98% {opacity:1;pointer-events:auto} to {opacity:0;pointer-events:none}}
+
+    .walk-shot {
+      display: block;
+      position: absolute;
+      z-index: 5;
+      max-width: none;
+      left: calc(50% + var(--row-x) * var(--stage-h) - var(--can-hero) * var(--shot));
+      top: calc(var(--row-y) * var(--stage-h) - var(--can-hero) * var(--shot-up));
+      width: calc(var(--can-hero) * var(--shot-w));
+      height: calc(var(--can-hero) * (var(--shot-up) + var(--shot-down)));
+      pointer-events: none;
+      animation: walk-sharp linear both;
+      animation-timeline: --walk;
+      animation-range: contain calc(100% - var(--walk-z)) contain 100%;
+    }
+    .walk-shot img {display:block;width:100%;height:100%}
+    /* soft edges, outside the last frame, so that the sharp picture has no outline while it is still small */
+    .walk-shot {mask:linear-gradient(90deg,#0000,#000 9%,#000 91%,#0000),linear-gradient(#0000,#000 7%,#000 97%,#0000);mask-composite:intersect}
+    @keyframes walk-sharp {0%,22% {opacity:0} 46%,to {opacity:1}}
+    .walk-next {position:relative;z-index:0;margin-top:calc(-1 * var(--walk-h))}
+    .walk-first {display:block;position:sticky;top:var(--bar);height:var(--walk-h);overflow:clip}
+
+    /* an open drawer, or someone using the keyboard in the hero: no zoom, no overlap */
+    .walk-from:is(:has(details[open]),:has(:focus-visible)) :is(.walk-cam,.walk-shot),
+    .walk-from:is(:has(details[open]),:has(:focus-visible)) {animation:none}
+    .walk-from:is(:has(details[open]),:has(:focus-visible)) .walk-shot {opacity:0}
+    .walk-from:has(details[open])::after {display:none}
+    .walk-from:has(details[open]) .walk-pin {position:relative;top:auto;height:auto;overflow:visible}
+    .walk-from:has(details[open]) + .walk-next {margin-top:0}
+  }
+}
