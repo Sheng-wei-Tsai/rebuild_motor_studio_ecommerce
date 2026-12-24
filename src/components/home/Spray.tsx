@@ -8,8 +8,10 @@ import type { Sprayer } from "./film";
 type Props = { before: string; after: string; width: number; height: number };
 type Controls = { all(): void; reset(): void };
 
-// public/wurth/held.webp: its size and where the end of the straw is, as fractions of it (scripts/wurth/build.py)
-const CAN = { width: 520, height: 1204, tipX: 0.187, tipY: 0.0965 };
+// public/wurth/held.webp, as fractions of the picture: the end of the straw, the foot, the width of the can; and how far it leans
+const CAN = { width: 520, height: 1204, tipX: 0.187, tipY: 0.0965, footX: 0.614, footY: 0.963, body: 0.57, lean: 2 };
+// public/chest/row-can.webp, the same can on the hero's bench: its foot and its width
+const BENCH = { footX: 0.625, footY: 0.968, body: 0.5385 };
 const LEAN = -30; // degrees: the can tips towards the part while it sprays
 const REST = -4;
 const DEG = Math.PI / 180;
@@ -61,6 +63,25 @@ export function Spray({ before, after, width, height }: Props) {
     };
     const canShare = () => (unit < 420 ? 0.31 : 0.29);
 
+    /** Tell the can on the bench where to land, so that it becomes the one in the visitor's hand. */
+    const meet = () => {
+      const bench = box.closest(".wash")?.querySelector<HTMLElement>(".bench-can");
+      if (!bench?.offsetWidth) return;
+      const [frame, stage] = [box.closest(".wash-scene")!, button].map((e) => e.getBoundingClientRect());
+      const w = unit * canShare();
+      const h = (w * CAN.height) / CAN.width;
+      // from the end of the straw to the foot of the can, turned as it rests
+      const [fx, fy] = [w * (CAN.footX - CAN.tipX), h * (CAN.footY - CAN.tipY)];
+      const [c, s] = [Math.cos(REST * DEG), Math.sin(REST * DEG)];
+      const x = stage.left - frame.left + rest.x * unit + fx * c - fy * s;
+      const y = stage.top - frame.top + rest.y * unit + fx * s + fy * c;
+      bench.style.setProperty("--to-x", `${x - bench.offsetLeft - bench.offsetWidth * BENCH.footX}px`);
+      bench.style.setProperty("--to-y", `${y - bench.offsetTop - bench.offsetHeight * BENCH.footY}px`);
+      bench.style.setProperty("--to-k", String((w * CAN.body) / (bench.offsetWidth * BENCH.body)));
+      bench.style.setProperty("--to-r", `${CAN.lean + REST}deg`);
+      bench.dataset.lands = "";
+    };
+
     const size = () => {
       unit = button.clientWidth;
       if (!unit) return;
@@ -71,6 +92,7 @@ export function Spray({ before, after, width, height }: Props) {
       mist.height = mist.clientHeight * ratio;
       holder.style.width = `${unit * canShare()}px`;
       place();
+      meet();
     };
 
     /** The jet: a narrow cone of fine droplets from the straw to where it lands, and a little that bounces off. */

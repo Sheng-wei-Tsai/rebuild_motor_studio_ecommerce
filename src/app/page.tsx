@@ -52,6 +52,9 @@ export default function HomePage() {
         <ChestStage />
       </section>
 
+      <CarburetorBay />
+      <Stockroom />
+
       <section className="lacquer precision" aria-labelledby="precision">
         <div className="container">
           <div className="precision-text">
@@ -66,9 +69,6 @@ export default function HomePage() {
           <TorqueInstrument />
         </div>
       </section>
-
-      <CarburetorBay />
-      <Stockroom />
 
       <section className="lacquer jobs" aria-labelledby="jobs">
         <div className="container">
