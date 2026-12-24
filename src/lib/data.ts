@@ -1,4 +1,4 @@
-import type { Brand, ContentDecision, NewBike, Product, Service, ShopInfo, UsedBike } from "@/types/content";
+import type { Brand, ContentDecision, NewBike, Product, Service, ShopInfo } from "@/types/content";
 
 export const brands: Brand[] = [
   { id: "sym", name: "SYM", nameCn: "三陽", color: "#1B5E20", established: "1954" },
@@ -103,8 +103,6 @@ export const services: Service[] = [
 ];
 
 // Owner-confirmed stock only (docs/launch-decisions.md). Never add sample bikes here.
-export const usedBikes: UsedBike[] = [];
-
 export const products: Product[] = [
   { id: "wurth-engine-oil", nameCn: "Würth 機油（德國原裝）", nameEn: "WURTH ENGINE OIL", brandCoverage: "ALL", category: "油品" },
   { id: "sym-brake-pads", nameCn: "野狼煞車皮", nameEn: "SYM BRAKE PADS", brandCoverage: "SYM", category: "煞車" },
@@ -577,9 +575,9 @@ export const contentDecisions: ContentDecision[] = [
   {
     key: "usedBikeInventory",
     label: "二手車庫存",
-    currentValue: usedBikes.length ? `${usedBikes.length} 台` : "目前庫存請洽門市",
+    currentValue: "由門市上架",
     status: "needs-confirmation",
-    note: "只刊登店主確認過車況、里程與售價的車輛。",
+    note: "用 LINE、手機發文頁或 /admin/vehicles 上架。沒填的價格、年份與里程，網站顯示「請洽門市」。",
   },
   {
     key: "prices",

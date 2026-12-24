@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BikeCard } from "@/components/BikeCard";
 import { LetteredHeading } from "@/components/Lettering";
 import { NewBikeCard } from "@/components/NewBikeCard";
 import { Viewer360 } from "@/components/Viewer360";
 import { brands, newBikes, shopInfo } from "@/lib/data";
+import { listPublicVehicles } from "@/lib/vehicles/store";
+import "../used-bikes/used-bikes.css";
 import "./new.css";
 
 export const metadata: Metadata = {
@@ -31,6 +34,7 @@ export default async function NewBikesPage({ searchParams }: PageProps) {
   const { brand = "ALL", type = "ALL" } = await searchParams;
   const stocked = brands.filter((b) => newBikes.some((bike) => bike.brand === b.name));
   const shown = newBikes.filter((bike) => (brand === "ALL" || bike.brand === brand) && (type === "ALL" || bike.type === type));
+  const inShop = (await listPublicVehicles("new").catch(() => [])).filter((v) => !v.sold);
   const href = (b: string, t: string) => `/new?brand=${b}&type=${t}`;
 
   return (
@@ -50,6 +54,14 @@ export default async function NewBikesPage({ searchParams }: PageProps) {
           </figure>
         </div>
       </section>
+      {inShop.length > 0 && (
+        <section className="enamel bikes-sale" aria-labelledby="in-shop">
+          <div className="container">
+            <h2 id="in-shop">店裡現車</h2>
+            <ul className="bike-list">{inShop.map((bike, i) => <BikeCard key={bike.id} bike={bike} large={i === 0} />)}</ul>
+          </div>
+        </section>
+      )}
       <div className="enamel"><div className="container new-bikes">
         <nav className="pick-links" aria-label="依品牌篩選">
           {[{ name: "ALL", nameCn: "全部品牌" }, ...stocked].map((b) => (
@@ -67,7 +79,7 @@ export default async function NewBikesPage({ searchParams }: PageProps) {
           return bikes.length > 0 && (
             <section key={b.id} aria-labelledby={`brand-${b.id}`}>
               <h2 id={`brand-${b.id}`}>{b.nameCn} <small>{bikes.length} 款</small></h2>
-              <ul>{bikes.map((bike) => <NewBikeCard key={bike.id} bike={bike} />)}</ul>
+              <ul>{bikes.map((bike) => <NewBikeCard key={bike.id} bike={bike} inShop={inShop.filter((v) => v.catalogId === bike.id)} />)}</ul>
             </section>
           );
         })}

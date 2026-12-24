@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
-import { usedBikes } from "@/lib/data";
 import { GUIDES } from "@/lib/guides";
 import { listPublishedPosts } from "@/lib/journal/store";
 import { siteUrl } from "@/lib/line/client";
+import { listPublicVehicles } from "@/lib/vehicles/store";
+import { vehiclePath } from "@/lib/vehicles/types";
 
 // Rendered per request so newly published journal posts are listed at once.
 export const dynamic = "force-dynamic";
@@ -24,7 +25,8 @@ const STATIC_PAGES: { path: string; priority: number; changeFrequency: "daily" |
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
-  const posts = await listPublishedPosts().catch(() => []);
+  const [posts, bikes] = await Promise.all([listPublishedPosts().catch(() => []), listPublicVehicles().catch(() => [])]);
+  const full = (src: string) => (/^https?:/.test(src) ? src : `${base}${src}`);
   return [
     ...STATIC_PAGES.map((p) => ({
       url: `${base}${p.path === "/" ? "" : p.path}`,
@@ -41,12 +43,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(post.updatedAt),
       changeFrequency: "monthly" as const,
       priority: 0.7,
-      images: post.photos.slice(0, 5).map((p) => (/^https?:/.test(p.publicUrl) ? p.publicUrl : `${base}${p.publicUrl}`)),
+      images: post.photos.slice(0, 5).map((p) => full(p.publicUrl)),
     })),
-    ...usedBikes.map((bike) => ({
-      url: `${base}/used-bikes/${bike.id}`,
+    ...bikes.filter((b) => !b.sold).map((bike) => ({
+      url: `${base}${vehiclePath(bike)}`,
+      lastModified: new Date(bike.updatedAt),
       changeFrequency: "weekly" as const,
-      priority: 0.5,
+      priority: 0.6,
+      images: bike.photos.slice(0, 5).map((p) => full(p.src)),
     })),
   ];
 }

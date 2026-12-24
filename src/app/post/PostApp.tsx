@@ -76,10 +76,10 @@ export function PostApp() {
 
   // The one-time key is after the #, so it is never sent in a request for the page.
   useEffect(() => {
-    const secret = /(?:^#|&)login=([\w-]+)/.exec(location.hash)?.[1];
-    if (secret) history.replaceState(null, "", "/post");
-    void (async () => {
+    const enter = async () => {
+      const secret = /(?:^#|&)login=([\w-]+)/.exec(location.hash)?.[1];
       if (secret) {
+        history.replaceState(null, "", "/post");
         try {
           await api("/login", "POST", { secret, home: matchMedia("(display-mode: standalone)").matches });
         } catch (error) {
@@ -88,7 +88,12 @@ export function PostApp() {
         }
       }
       await home();
-    })();
+    };
+    void enter();
+    // A new link opened while this page is already open changes only the part after the #.
+    const link = () => void (location.hash.includes("login=") && enter());
+    addEventListener("hashchange", link);
+    return () => removeEventListener("hashchange", link);
   }, [home, signedOut]);
 
   // The phone's back button goes to the first screen instead of leaving the page.
@@ -112,7 +117,7 @@ export function PostApp() {
   return (
     <div className="postpage">
       <header className="post-bar">
-        {screen.at === "compose" || screen.at === "review" ? <button type="button" className="post-back" onClick={leave}>返回</button> : <Image src="/assets/sign.svg" alt="" width={44} height={37} priority />}
+        {screen.at === "compose" || screen.at === "review" ? <button type="button" className="post-back" onClick={leave}>返回</button> : <Image src="/assets/sign.svg" alt="" width={44} height={37} loading="eager" />}
         <h1 ref={top} tabIndex={-1}>
           {screen.at === "compose" ? TYPE_NAME[screen.batch.type] : screen.at === "review" ? "預覽" : screen.at === "done" ? "完成" : "發文"}
         </h1>
@@ -223,6 +228,9 @@ function Home({ data, unsent, start, resume, open, reload, signedOut }: {
       setNote(`「${next.title}」${STATE_NAME[next.state]}，官網已更新。`);
     });
 
+  // A batch still on its way is listed once, where it can be finished.
+  const drafts = data.drafts.filter((d) => !unsent.some((b) => b.draftId === d.id));
+
   return (
     <>
       <ul className="fronts post-types">
@@ -247,11 +255,11 @@ function Home({ data, unsent, start, resume, open, reload, signedOut }: {
         </section>
       )}
 
-      {data.drafts.length > 0 && (
+      {drafts.length > 0 && (
         <section>
           <h2>等你確認</h2>
           <ul className="post-list">
-            {data.drafts.map((d) => (
+            {drafts.map((d) => (
               <li key={d.id}>
                 <button type="button" onClick={() => open(d)}>
                   <Thumb item={d} />

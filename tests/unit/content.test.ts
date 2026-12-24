@@ -1,15 +1,18 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import UsedBikesPage from "@/app/used-bikes/page";
-import BikeDetailPage, { generateMetadata } from "@/app/used-bikes/[id]/page";
+import { generateMetadata } from "@/app/used-bikes/[id]/page";
 import { JournalCta, lineAddFriendUrl } from "@/components/journal/JournalCta";
 import * as data from "@/lib/data";
-import { brands, contentDecisions, newBikes, products, services, shopInfo, usedBikes } from "@/lib/data";
+import { brands, contentDecisions, newBikes, products, services, shopInfo } from "@/lib/data";
 import { riderQuickReply } from "@/lib/line/client";
-import type { UsedBike } from "@/types/content";
+import { resetMemoryJournalStore } from "@/lib/journal/store";
+import { BikePage } from "@/lib/vehicles/page";
+import { addPhotoToVehicle, createVehicle, publishVehicle, setVehicleStatus, updateVehicle } from "@/lib/vehicles/store";
+import { realJpeg } from "../fixtures/images";
 import demoMenu from "../../public/line/rich-menu.demo.json";
 
 const DEMO_PATHS = ["/workshop", "/garage", "/orders", "/tech", "/line", "/admin"];
@@ -50,29 +53,17 @@ describe("business content", () => {
 });
 
 describe("used bike inventory", () => {
-  // Synthetic record: proves the page works once the owner supplies real stock.
-  const bike: UsedBike = {
-    id: "test-bike-125",
-    lot: 1,
-    brand: "SYM",
-    nameCn: "測試車",
-    nameEn: "TEST BIKE",
-    year: 2020,
-    price: 12345,
-    mileageKm: 6789,
-    displacementCc: 125,
-    condition: "B",
-    color: "#2E5234",
-    tags: [],
+  const detail = (id: string) => BikePage({ kind: "used", id });
+  const show = async (page: Promise<ReactNode>) => renderToStaticMarkup(await page);
+  const post = async (text: string) => {
+    const { id } = await createVehicle({ kind: "used", source: "admin", ownerRef: "test", text });
+    await addPhotoToVehicle(id, { data: realJpeg(), mimeType: "image/jpeg" });
+    return publishVehicle(id, { confirmPrivacy: true });
   };
-  const detail = (id: string) => BikeDetailPage({ params: Promise.resolve({ id }) });
-  afterEach(() => {
-    usedBikes.length = 0;
-  });
+  beforeEach(resetMemoryJournalStore);
 
-  it("ships empty and points to the shop, real cases and an inquiry", () => {
-    expect(usedBikes).toEqual([]);
-    const html = renderToStaticMarkup(UsedBikesPage());
+  it("ships empty and points to the shop, real cases and an inquiry", async () => {
+    const html = await show(UsedBikesPage());
     expect(html).toContain("目前庫存請洽門市");
     expect(html).toContain('href="/cases?work=vespa-gts300-major-service"');
     expect(html).toContain('href="/booking?service=vespa-specialist"');
@@ -81,16 +72,44 @@ describe("used bike inventory", () => {
   });
 
   it("lists one real bike with its own detail page", async () => {
-    usedBikes.push(bike);
-    const list = renderToStaticMarkup(UsedBikesPage());
-    expect(list).toContain('href="/used-bikes/test-bike-125"');
+    const { id } = await post("測試車 125 2020 6789公里 12345元");
+    const list = await show(UsedBikesPage());
+    expect(list).toContain(`href="/used-bikes/${id}"`);
     expect(list).toContain("NT$ 12,345");
     expect(list).not.toContain("目前庫存請洽門市");
-    const page = renderToStaticMarkup(await detail(bike.id));
-    expect(page).toContain("6,789 km");
+    const page = await show(detail(id));
+    expect(page).toContain("6,789 公里");
     expect(page).toContain(shopInfo.telHref);
-    expect(page).not.toMatch(/prototype/i);
-    expect((await generateMetadata({ params: Promise.resolve({ id: bike.id }) })).title).toContain("測試車");
+    expect(page).toContain('"price":12345');
+    expect((await generateMetadata({ params: Promise.resolve({ id }) })).title).toContain("測試車");
+  });
+
+  it("asks people to phone about what the shop did not say, and offers no price to search engines", async () => {
+    const { id } = await post("測試車");
+    const page = await show(detail(id));
+    expect(page.match(/請洽門市/g)!.length).toBeGreaterThanOrEqual(3);
+    expect(page).not.toMatch(/NT\$|"offers"|mileageFromOdometer|vehicleModelDate/);
+  });
+
+  it("shows a sold bike as sold, without a price, and hides one taken down", async () => {
+    const { id } = await post("測試車 125 2020 6789公里 12345元");
+    await setVehicleStatus(id, "sold");
+    const page = await show(detail(id));
+    expect(page).toContain("這台車已經賣出");
+    expect(page).toContain("schema.org/SoldOut");
+    expect(page).not.toContain("NT$");
+    const list = await show(UsedBikesPage());
+    expect(list).toContain("最近售出");
+    expect(list).toContain("目前庫存請洽門市");
+    await setVehicleStatus(id, "unlisted");
+    await expect(detail(id)).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    expect(await show(UsedBikesPage())).not.toContain("測試車");
+  });
+
+  it("cannot be broken out of through a bike's note", async () => {
+    const { id } = await post("測試車");
+    await updateVehicle(id, { note: "</script><script>alert(1)</script>" });
+    expect(await show(detail(id))).not.toContain("<script>alert(1)");
   });
 
   it("answers 404 for retired prototype URLs", async () => {
