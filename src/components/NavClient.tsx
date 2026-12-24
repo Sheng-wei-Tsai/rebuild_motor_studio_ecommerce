@@ -7,7 +7,8 @@ const main = [
   ["/services", "服務項目"], ["/cases", "施工案例"], ["/journal", "維修日誌"], ["/guide", "保養指南"], ["/contact", "怎麼來"],
 ];
 const more = [
-  ["/check", "車況快篩"], ["/used-bikes", "二手車"], ["/new", "新車"], ["/shop", "零件配件"], ["/about", "關於我們"],
+  ["/check", "車況快篩", "從症狀找可能的原因"], ["/used-bikes", "二手車", "收購、寄售與老偉士"], ["/new", "新車", "三陽、光陽、山葉"],
+  ["/shop", "零件配件", "機油、煞車、輪胎"], ["/about", "關於我們", "2002 年學藝至今"],
 ];
 
 export function NavClient() {
@@ -26,10 +27,10 @@ export function NavClient() {
     return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
 
-  const link = ([href, label]: string[]) => (
+  const link = ([href, label, note]: string[]) => (
     <Link key={href} href={href} onClick={close}
       aria-current={pathname === href || pathname.startsWith(href + "/") ? "page" : undefined}>
-      {label}
+      {label}{note && <small>{note}</small>}
     </Link>
   );
 
@@ -39,7 +40,7 @@ export function NavClient() {
       close();
       Array.from(nav.current?.querySelectorAll<HTMLElement>("[aria-expanded]") ?? []).find(b => b.offsetParent)?.focus();
     }}>
-      <div id="menu" className="nav-links" data-open={open}>
+      <div id="menu" className="nav-links nav-sheet" data-open={open}>
         <div className="nav-main">{main.map(link)}</div>
         <div className="nav-group">
           <button className="nav-more-toggle" type="button" aria-controls="more" aria-expanded={open} onClick={() => setOpen(!open)}>更多</button>

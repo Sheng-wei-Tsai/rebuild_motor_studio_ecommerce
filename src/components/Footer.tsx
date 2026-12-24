@@ -14,10 +14,9 @@ export function Footer() {
   return (
     <footer className="site-footer">
       <div className="container">
-        <Image className="footer-sign" src="/assets/sign.png" alt="好發達 Haofada Motor Studio 招牌" width={444} height={372} sizes="148px" />
+        <Image className="footer-sign" src="/assets/sign.svg" alt="好發達 Haofada Motor Studio 招牌" width={444} height={372} />
         <div>
-          <h2>{shopInfo.nameCn}</h2>
-          <p>{shopInfo.addressCn}</p>
+          <p className="footer-address">{shopInfo.nameCn}<br />{shopInfo.addressCn}</p>
           <p lang="en">{shopInfo.addressEn}</p>
           <p><a className="footer-phone" href={shopInfo.telHref}>{shopInfo.phone}</a></p>
           <HoursTable />

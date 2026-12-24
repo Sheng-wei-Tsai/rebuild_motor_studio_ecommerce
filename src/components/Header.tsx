@@ -6,7 +6,7 @@ import { hours } from "@/lib/hours";
 export function Header() {
   return (
     <>
-      <section className="shop-band" aria-label="營業時間與電話">
+      <section className="shop-band steel" aria-label="營業時間與電話">
         <div className="container">
           <ul>
             <li>平日 {hours(shopInfo.hoursWeekday)}</li>

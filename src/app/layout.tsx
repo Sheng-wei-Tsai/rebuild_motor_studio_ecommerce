@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Noto_Sans_TC } from "next/font/google";
+import { WDXL_Lubrifont_TC } from "next/font/google";
 import "./globals.css";
 import "./workspace.css";
 import { Footer } from "@/components/Footer";
@@ -9,9 +9,10 @@ import { CaptureChannel } from "@/components/marketing/TrackedLink";
 import { shopInfo } from "@/lib/data";
 import { buildLocalBusinessSchema } from "@/lib/seo";
 
-// Headings, buttons and figures only: body text uses the reader's own Chinese font.
+// 滑油字, a Taiwanese signwriter's hand: close to the letters on the shop's own sign.
+// Headings, labels and figures only: body text uses the reader's own Chinese font.
 // Its many small files load on demand.
-const heading = Noto_Sans_TC({ subsets: ["latin"], preload: false, adjustFontFallback: false, variable: "--font-heading" });
+const heading = WDXL_Lubrifont_TC({ weight: "400", subsets: ["latin"], preload: false, adjustFontFallback: false, variable: "--font-heading" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
