@@ -21,7 +21,7 @@ test("public journal lists posts and a post exposes BlogPosting JSON-LD + bookin
   // No horizontal overflow on either layout.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
-  await page.screenshot({ path: `screenshots/journal-${mobile ? 390 : 1440}.png`, fullPage: true });
+  await page.screenshot({ path: `test-results/journal-${mobile ? 390 : 1440}.png`, fullPage: true });
 
   const href = await page.locator(".journal-card").filter({ hasText: "偉士牌" }).first().getAttribute("href");
   expect(href).toMatch(/^\/journal\/[a-z0-9-]+$/);
@@ -29,6 +29,7 @@ test("public journal lists posts and a post exposes BlogPosting JSON-LD + bookin
   await expect(page).toHaveTitle(/｜天母好發達車業維修日誌$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("偉士牌");
   const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
+  expect(ld.join("")).not.toContain("aggregateRating");
   const posting = ld.map((t) => JSON.parse(t)).find((j) => j["@type"] === "BlogPosting");
   expect(posting).toBeTruthy();
   expect(posting.publisher["@type"]).toBe("MotorcycleRepair");

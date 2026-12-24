@@ -1,6 +1,6 @@
+import { observePlaces } from "@/lib/launch/checks";
 import { TrackedLink } from "@/components/marketing/TrackedLink";
 import { getGoogleReviews, type GoogleReview, type GoogleReviews } from "@/lib/marketing/google-reviews";
-import { buildLocalBusinessSchema } from "@/lib/seo";
 import "./google-reviews.css";
 
 type Variant = "home" | "card";
@@ -44,7 +44,7 @@ function Review({ review }: { review: GoogleReview }) {
 
 export function GoogleReviewsView({ data, variant }: { data: GoogleReviews; variant: Variant }) {
   const live = data.mode === "google";
-  const section = (
+  return (
     <section className={`greviews greviews-${variant}`} aria-labelledby="google-reviews-title">
       <div className={variant === "home" ? "container" : undefined}>
         <div className="greviews-bar">
@@ -64,7 +64,7 @@ export function GoogleReviewsView({ data, variant }: { data: GoogleReviews; vari
               {live ? "查看全部 Google 地圖評價 ↗" : "前往 Google 地圖看車主真實評價 ↗"}
             </TrackedLink>
             <TrackedLink className="greviews-write" event="review_link_click" href={data.writeReviewUrl} target="_blank" rel="noopener noreferrer">
-              {live ? "幫師傅留個好評 ⭐" : "歡迎留下一則 Google 評論 ⭐"}
+              {live ? "留下評論" : "歡迎留下一則 Google 評論 ⭐"}
             </TrackedLink>
           </div>
         </div>
@@ -84,18 +84,10 @@ export function GoogleReviewsView({ data, variant }: { data: GoogleReviews; vari
       </div>
     </section>
   );
-  if (!live) return section;
-  return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(buildLocalBusinessSchema(data)).replace(/</g, "\\u003c") }}
-      />
-      {section}
-    </>
-  );
 }
 
 export async function GoogleReviewsSection({ variant = "home" }: { variant?: Variant }) {
-  return <GoogleReviewsView data={await getGoogleReviews()} variant={variant} />;
+  const data = await getGoogleReviews();
+  observePlaces(data.mode);
+  return <GoogleReviewsView data={data} variant={variant} />;
 }
