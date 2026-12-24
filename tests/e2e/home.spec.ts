@@ -4,7 +4,7 @@ import { contentDecisions, shopInfo } from "../../src/lib/data";
 test("home page exposes primary navigation and CTAs", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { level: 1, name: "天母機車維修保養＆排氣定檢站" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: `${shopInfo.nameCn} 天母機車維修保養・排氣定檢站` })).toBeVisible();
   const main = page.getByRole("main");
   await expect(main.getByRole("link", { name: "預約進廠" })).toHaveAttribute("href", "/booking");
   await expect(main.getByRole("link", { name: "打電話" })).toHaveAttribute("href", shopInfo.telHref);
@@ -67,6 +67,54 @@ test("help widget answers a quick reply and links only to live pages", async ({ 
   await expect(dialog.getByText(/週一/)).toBeVisible();
 });
 
+const sign = (page: Page) => page.getByRole("main").getByRole("button", { name: "好發達霓虹燈招牌" });
+const light = (page: Page) => page.locator(".neon-name").evaluate((el) => Number(getComputedStyle(el).opacity));
+
+test("the neon sign comes on by itself, and its chain switches it off and on", async ({ page }) => {
+  await page.goto("/");
+  await expect.poll(() => light(page)).toBe(1);
+  await expect(sign(page)).toHaveAttribute("aria-pressed", "true");
+  await sign(page).press("Enter");
+  await expect(sign(page)).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => light(page)).toBe(0);
+  // off means off: nothing in the sign moves any more
+  expect(await page.locator(".neon").evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length)).toBe(0);
+  await sign(page).click();
+  await expect.poll(() => light(page)).toBe(1);
+});
+
+test("the sign rests while nobody can see it", async ({ page }) => {
+  await page.goto("/");
+  await expect.poll(() => light(page)).toBe(1);
+  const buzz = () => page.locator(".neon-road").evaluate((el) => el.getAnimations().find((a) => (a as CSSAnimation).animationName === "neon-buzz")?.playState);
+  await expect.poll(buzz).toBe("running");
+  await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
+  await expect.poll(buzz).toBe("paused");
+});
+
+test("the tear-off calendar shows the day it is in Taipei", async ({ page }) => {
+  // half past five in the afternoon in London is already tomorrow in Taipei
+  await page.clock.setFixedTime(new Date("2027-02-28T17:30:00Z"));
+  await page.goto("/");
+  const booking = page.getByRole("main").getByRole("link", { name: "預約進廠" });
+  await expect(booking).toContainText(/3\s*月\s*1\s*星期一/);
+  for (const link of [booking, page.getByRole("main").getByRole("link", { name: "打電話" })]) {
+    const box = (await link.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  test("the sign burns, and the calendar does not guess a date", async ({ page }) => {
+    await page.goto("/");
+    expect(await light(page)).toBe(1);
+    const booking = page.getByRole("main").getByRole("link", { name: "預約進廠" });
+    await expect(booking).toBeVisible();
+    await expect(booking).not.toContainText(/\d/);
+  });
+});
+
 /** Where the enlarged row stands: the scale of the picture, and the middle can in the window. */
 const zoom = (page: Page) => page.evaluate(() => {
   const cam = document.querySelector(".walk-pin > .walk-cam")!;
@@ -85,6 +133,10 @@ test("scrolling walks up to the cans on the bench, and the keyboard brings the b
   await expect.poll(async () => (await zoom(page)).scale).toBeGreaterThan(2.4);
   expect((await zoom(page)).sharp).toBeCloseTo(1, 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  // the next section waits behind with the same picture in the same place
+  const top = (of: string) => page.locator(of).first().evaluate((el) => el.getBoundingClientRect().top);
+  await page.evaluate(() => scrollBy({ top: document.querySelector(".walk-from")!.getBoundingClientRect().bottom - innerHeight, behavior: "instant" }));
+  await expect.poll(async () => Math.abs((await top(".walk-shot img")) - (await top(".walk-next .bench-row img")))).toBeLessThan(1);
   // someone tabbing back through the page has to see what is focused
   await page.locator('details[data-drawer="errands"] summary').focus();
   await page.keyboard.press("Shift+Tab");
@@ -99,6 +151,11 @@ test.describe("reduced motion", () => {
     await page.evaluate(() => scrollTo({ top: 400, behavior: "instant" }));
     await expect(page.locator(".walk-shot")).toBeHidden();
     expect((await zoom(page)).scale).toBe(1);
+  });
+  test("the neon sign is simply on", async ({ page }) => {
+    await page.goto("/");
+    await expect.poll(() => light(page)).toBe(1);
+    expect(await page.locator(".neon").evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
   });
 });
 
