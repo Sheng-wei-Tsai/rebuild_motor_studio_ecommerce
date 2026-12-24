@@ -9,6 +9,7 @@ export const metadata: Metadata = { title: "店主工作台", robots: { index: f
 // Real tools, each behind its own sign-in. Simulated tools are listed separately.
 const tools = [
   ["/admin/journal", "維修日誌後台"],
+  ["/admin/manuals", "原廠手冊查詢"],
   ["/admin/marketing", "評論與免費流量"],
   ["/admin/stock", "料號與本機庫存"],
 ];
