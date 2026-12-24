@@ -31,7 +31,7 @@ export function HelpWidget() {
     <button ref={launcher} className="ask-launcher" type="button" onClick={() => setOpen(true)} aria-label="開啟常見問題" aria-expanded={open}>
       有問題？<span>看常見問題</span>
     </button>
-    {open && <section className="ask-panel" role="dialog" aria-label="常見問題" onKeyDown={(e) => e.key === "Escape" && close()}>
+    {open && <section className="ask-panel enamel" role="dialog" aria-label="常見問題" onKeyDown={(e) => e.key === "Escape" && close()}>
       <header>
         <strong>常見問題</strong>
         <button type="button" onClick={close} aria-label="關閉常見問題" autoFocus>關閉</button>

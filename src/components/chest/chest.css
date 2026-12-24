@@ -1,0 +1,92 @@
+/* The tool chest. --h is the height of the picture; every drawer front is placed as a fraction of it
+   (lib/chest.ts), so the buttons sit on the picture without any script. */
+.chest {--h:min(183vw,860px);--fg:var(--chalk);position:relative;min-height:var(--h);overflow:hidden;background:#4c4d4e;color:var(--chalk);--focus:#fff;scroll-margin-top:68px}
+.chest canvas,.chest-still {position:absolute;inset:0 0 auto;width:100%;height:var(--h)}
+.chest canvas {z-index:1;display:block;opacity:0;transition:opacity .5s}
+.chest[data-mode=live] canvas {opacity:1}
+.chest[data-mode=still] canvas {pointer-events:none}
+.chest-still img {display:block;width:100%;height:100%;object-fit:cover}
+/* pictures of open drawers are only for when there is no live scene */
+.chest details .chest-still {z-index:1}
+.chest[data-mode=live] details .chest-still {display:none}
+@media (min-width:900px) {.chest details .chest-still {right:auto;width:64%}.chest details .chest-still img {object-position:0 50%}}
+
+.chest summary {position:absolute;z-index:2;left:calc(50% + var(--tl) * var(--h));top:calc(var(--h) * (.5 + var(--tt)));width:calc(var(--tw) * var(--h));height:calc(var(--th) * var(--h));list-style:none;cursor:pointer;border-radius:3px;-webkit-tap-highlight-color:#ffffff24;user-select:none}
+.chest summary::-webkit-details-marker {display:none}
+.chest summary:focus-visible {outline-offset:-2px}
+/* the words are painted on the drawer in the picture; here they are for screen readers */
+.when-shut {position:absolute;inset:0;overflow:hidden;color:transparent;font-size:1px}
+.when-open {display:none}
+.chest[data-mode=still] summary:hover {background:linear-gradient(90deg,#ffffff1f,#ffffff08)}
+.chest:has(details[open]) details:not([open]) summary {visibility:hidden}
+.chest details[open] .when-shut {display:none}
+.chest details[open] .when-open {display:block}
+/* once open, the same button closes the drawer from the corner of the sheet */
+.chest details[open] summary {--focus:var(--ink);left:auto;right:10px;top:calc(var(--h) * .4 + 12px);z-index:4;display:flex;align-items:center;width:auto;height:auto;min-height:48px;padding:0 14px;color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:.28em;text-decoration-thickness:1px}
+.chest details[open] summary:hover {background:none;text-decoration-thickness:2px}
+
+.sheet {position:relative;z-index:3;margin-top:calc(var(--h) * .4);padding:16px var(--gutter) 26px;border-top:12px solid;border-image:var(--pull) 12;box-shadow:0 -16px 40px #00000080}
+.sheet h2 {padding-right:120px;font-size:clamp(2rem,1.7rem + 1vw,2.875rem);line-height:1.2}
+.sheet h3 {font-size:1.5rem}
+.sheet-service p {margin-top:6px;color:var(--fg-2)}
+.sheet-service + .sheet-service {margin-top:14px;padding-top:12px;border-top:1px solid var(--line-c)}
+.sheet dl {display:flex;flex-wrap:wrap;gap:4px 30px;margin:8px 0 0}
+.sheet dl div {display:flex;align-items:baseline;gap:10px}
+.sheet dt {color:var(--fg-2);font-size:.9375rem}
+.sheet dd {margin:0;font-family:var(--head);font-size:1.5625rem;line-height:1.35;letter-spacing:.02em}
+.sheet-actions {display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.sheet-actions .button {flex:1 1 40%;padding-inline:8px;font-size:1.3125rem}
+.sheet .sheet-tools-title {margin-top:22px;font-size:1.3125rem}
+.sheet-tools {margin:6px 0 0;padding:0;list-style:none;border-top:1.5px solid var(--ink)}
+.sheet-tools button {position:relative;width:100%;min-height:48px;padding:8px 0 9px;border:0;border-bottom:1px solid var(--line-c);background:none;font-size:.9375rem;line-height:1.55;text-align:left;cursor:pointer;transition:padding .4s var(--glide),background .2s}
+.sheet-tools strong {margin-right:.5em;font-family:var(--head);font-size:1.25rem;font-weight:400;line-height:1.2;letter-spacing:.03em}
+.sheet-tools button::before {content:"";position:absolute;inset:6px auto 6px 0;width:5px;background:var(--sign);transform:scaleY(0);transition:transform .4s var(--glide)}
+.sheet-tools button[aria-pressed=true] {padding-left:16px}
+.sheet-tools button[aria-pressed=true]::before {transform:none}
+.sheet .sheet-note {margin-top:10px;color:var(--fg-2);font-size:.8125rem;line-height:1.5}
+.sheet-next {display:none;grid-template-columns:1fr 1fr;gap:4px;margin-top:14px}
+.chest[data-mode] .sheet-next {display:grid}
+.sheet-next button {position:relative;min-height:62px;padding:16px 12px 6px;border:0;border-radius:2px;background:linear-gradient(105deg,#1f2123,#0d0e10 40%,#232629);color:var(--chalk);--focus:var(--sign);font-family:var(--head);font-size:1.25rem;letter-spacing:.03em;cursor:pointer;transition:transform .5s var(--glide),box-shadow .5s var(--glide)}
+.sheet-next button::before {content:"";position:absolute;inset:0 0 auto;height:10px;border-radius:2px;background:var(--pull)}
+.sheet-next button:hover {transform:scale(1.03);box-shadow:0 8px 14px #00000059}
+
+.stage {position:relative;background:var(--wall)}
+.stage-wall {position:relative;z-index:2;padding:16px var(--gutter) 20px}
+.stage-wall p {color:var(--chalk)}
+.stage h1 {width:min(68vw,330px)}
+.stage-address a {display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--chalk);text-underline-offset:.28em}
+.stage-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stage-actions .button {padding-inline:8px}
+.sheet-actions .button {min-height:54px}
+.chest-hint {position:absolute;z-index:2;pointer-events:none;left:var(--gutter);top:calc(var(--h) * .075);width:11.5em;font-size:.9375rem;line-height:1.5;color:var(--chalk)}
+.chest:has(details[open]) .chest-hint {visibility:hidden}
+/* on a phone the picture's wall fades into the painted wall above it */
+@media (max-width:899px) {
+  .stage .chest {background:none}
+  .chest-still,.chest canvas {-webkit-mask:linear-gradient(#0000,#000 13%);mask:linear-gradient(#0000,#000 13%)}
+  .stage-lead {display:none}
+}
+
+@media (min-width:900px) {
+  .chest {--h:max(580px,min(100svh - var(--header),62vw));height:var(--h);background:#54585c}
+  .chest summary {left:calc(50% + var(--wl) * var(--h));top:calc(var(--h) * (.5 + var(--wt)));width:calc(var(--ww) * var(--h));height:calc(var(--wh) * var(--h))}
+  .stage-wall {position:absolute;inset:0 auto auto 0;padding:calc(var(--sh) * .035) 0 0 max(var(--gutter),(100vw - 1320px)/2);transition:opacity .35s .3s,visibility 0s .3s;pointer-events:none}
+  .stage {--sh:max(580px,min(100svh - var(--header),62vw))}
+  .stage-wall > * {pointer-events:auto}
+  .stage h1 {width:calc(var(--sh) * .6)}
+  .stage-actions {display:flex;align-items:center;gap:12px;margin-top:10px}
+  .stage-actions .button {padding-inline:26px}
+  .stage-address {position:absolute;left:calc(100% + 22px);bottom:4px;white-space:nowrap}
+  .chest-hint {left:0;right:0;top:auto;bottom:calc(var(--h) * .012);width:auto;font-size:1rem;text-align:center}
+  .stage:has(details[open]) .stage-wall {opacity:0;visibility:hidden;transition:opacity .2s}
+  .sheet {position:absolute;inset:0 0 0 auto;width:clamp(350px,36.5%,620px);margin:0;padding:clamp(18px,2.6vh,34px) clamp(20px,2.4vw,40px) 20px;overflow:auto;overscroll-behavior:auto;border-top:0;border-left:12px solid;border-image:linear-gradient(90deg,#33363a,#f1f1f0 30%,#b9bdc0 55%,#54585d) 12;box-shadow:-18px 0 44px #00000099}
+  .chest details[open] summary {right:14px;top:clamp(12px,2vh,28px)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .chest details[open] .sheet {animation:sheet-in .6s var(--glide) .28s both}
+  .chest details[open] summary {animation:sheet-in .6s var(--glide) .28s both}
+  .chest[data-mode=still] details[open] :is(.sheet,.chest-still),.chest[data-mode=still] details[open] summary {animation:still-in .35s ease-out both}
+  @media (max-width:899px) {@keyframes sheet-in {from {transform:translateY(90px);opacity:0}}}
+  @media (min-width:900px) {@keyframes sheet-in {from {transform:translateX(70px);opacity:0}}}
+}
+@keyframes still-in {from {opacity:0}}

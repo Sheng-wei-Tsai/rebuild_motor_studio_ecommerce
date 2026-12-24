@@ -45,7 +45,7 @@ function Review({ review }: { review: GoogleReview }) {
 export function GoogleReviewsView({ data, variant }: { data: GoogleReviews; variant: Variant }) {
   const live = data.mode === "google";
   return (
-    <section className={`greviews greviews-${variant}`} aria-labelledby="google-reviews-title">
+    <section className={`greviews greviews-${variant} enamel`} aria-labelledby="google-reviews-title">
       <div className="container">
         <div className="greviews-bar">
           <div>
