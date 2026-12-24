@@ -6,7 +6,7 @@ bin picture serves every place on it, and a bin that slides out is a plain move 
   python3 scripts/stockroom/treads.py /tmp/stock
   blender -b -P scripts/stockroom/build.py -- --out /tmp/stock [--only shelf,bin,plug,...] [--samples 96]
 """
-import argparse, math, os, sys
+import argparse, json, math, os, random, sys
 import bpy
 from mathutils import Vector
 
@@ -392,21 +392,95 @@ PARTS = {
 
 # Tyres ----------------------------------------------------------------------------------------------------------------
 
-TYRES = {  # width over height, taken from a common size of each (tread pictures are in README.md)
-    "m6237": (110 / 437, 13), "sc2": (160 / 573, 11), "power-shift": (190 / 640, 10), "ma-r1": (130 / 487, 10), "v02": (200 / 660, 6), "power-slick-2": (190 / 640, 5),
-}
+HERE = os.path.dirname(os.path.abspath(__file__))
+TYRES = json.load(open(os.path.join(HERE, "tyres.json")))  # millimetres of the size on the label, pitches round, label over tread
+TURN = 18  # frames from the side wall to the label
+ALONG = {"ma-r1"}  # the label reads along the tread
 
 
-def tyre(name, out):
-    ratio, pitches = TYRES[name]
-    R, w = 2.5, 2.5 * ratio  # outer radius, half width
+def picture(tree, path, data=False):
+    n = tree.nodes.new("ShaderNodeTexImage")
+    n.image = bpy.data.images.load(path, check_existing=True)
+    if data:
+        n.image.colorspace_settings.name = "Non-Color"
+    return n
+
+
+def section(name):
+    """Outer radius, half width, radius and half angle of the tread arc. Its drop at the shoulder is .62 of the half width."""
+    R, w = 2.5, 2.5 * TYRES[name]["width"] / TYRES[name]["height"]
+    drop = w * .62
+    rad = (w * w + drop * drop) / (2 * drop)
+    return R, w, rad, math.asin(min(1, w / rad))
+
+
+def paper(name, out):
+    """The label: a sheet that cannot follow a surface curved both ways, so it folds along its long edges."""
+    R, w, rad, edge = section(name)
+    across = 2 * edge * rad * TYRES[name]["label"]
+    ratio = json.load(open(f"{out}/labels.json"))[name]
+    long = across / ratio if name in ALONG else across * ratio
+    rnd = random.Random(name)
+    folds = [(side, rnd.uniform(-.47, .47) * long, rnd.uniform(.014, .034), rnd.uniform(.012, .030), rnd.uniform(-.25, .25), rnd.uniform(.15, .55))
+             for side in (-1, 1) for _ in range(round(long * 5))]
+    lines = [(rnd.uniform(-.4, .4), rnd.uniform(-.45, .45) * long, rnd.uniform(-1.2, 1.2), rnd.uniform(.3, .7), rnd.uniform(.004, .009)) for _ in range(9)]
+    lifts = [(rnd.choice((-1, 1)), v, rnd.uniform(.05, .10)) for v in (-1, 1)]
+    nx, ny = 150, round(150 * long / across)
+
+    def height(u, t):  # u -1 to 1 across, t in units along
+        d = .012
+        for side, at, width, tall, slant, start in folds:
+            k = (side * u - start) / (1 - start)
+            if k > 0:
+                d += tall * k * k * (3 - 2 * k) * math.exp(-abs(t - at - slant * k * .3) / width)
+        for x, y, slope, reach, tall in lines:
+            dx = u - x
+            if abs(dx) < reach:
+                d += tall * (1 - abs(dx) / reach) * math.exp(-abs(t - y - slope * dx * across / 2) / .012)
+        for su, sv, tall in lifts:
+            k = su * u + sv * t / (long / 2) - 1.45
+            if k > 0:
+                d += tall * (k / .55) ** 1.6
+        return d
+
+    verts, faces, uvs = [], [], []
+    for j in range(ny + 1):
+        t = (j / ny - .5) * long
+        for i in range(nx + 1):
+            s = (i / nx - .5) * across
+            a, d, q = s / rad, height(2 * i / nx - 1, t), t / R
+            r = R - rad + math.cos(a) * (rad + d)
+            verts.append((math.sin(a) * (rad + d), -math.cos(q) * r, math.sin(q) * r))
+    for j in range(ny):
+        for i in range(nx):
+            ring = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+            faces.append(tuple(b * (nx + 1) + a for a, b in ring))
+            uvs += [(b / ny, 1 - a / nx) if name in ALONG else (a / nx, b / ny) for a, b in ring]
+    m = bpy.data.materials.new("paper")
+    m.use_nodes = True
+    t, b = m.node_tree, m.node_tree.nodes["Principled BSDF"]
+    ink = picture(t, f"{out}/label-{name}.png")
+    t.links.new(ink.outputs[0], b.inputs["Base Color"])
+    t.links.new(ink.outputs[1], b.inputs["Alpha"])
+    b.inputs["Roughness"].default_value = .42
+    b.inputs["Coat Weight"].default_value, b.inputs["Coat Roughness"].default_value = .30, .16
+    o = solid("label", verts, faces, m, smooth=True)
+    layer = o.data.uv_layers.new(name="UVMap")
+    for i, c in enumerate(uvs):
+        layer.data[i].uv = c
+    thick = o.modifiers.new("thick", "SOLIDIFY")
+    thick.thickness, thick.offset = .010, -1
+    return o, across, long
+
+
+def tyre(name, out, yaw=13):
+    R, w, rad, edge = section(name)
+    pitches = TYRES[name]["pitches"]
     rubber = bpy.data.materials.new("rubber")
     rubber.use_nodes = True
     t, b = rubber.node_tree, rubber.node_tree.nodes["Principled BSDF"]
     b.inputs["Roughness"].default_value = .40 if "slick" in name or name == "v02" else .46
-    image, bump, mix = t.nodes.new("ShaderNodeTexImage"), t.nodes.new("ShaderNodeBump"), t.nodes.new("ShaderNodeMix")
-    image.image = bpy.data.images.load(f"{out}/tread-{name}.png")
-    image.image.colorspace_settings.name = "Non-Color"
+    image, bump, mix = picture(t, f"{out}/tread-{name}.png", True), t.nodes.new("ShaderNodeBump"), t.nodes.new("ShaderNodeMix")
     mix.data_type = "RGBA"
     mix.inputs[6].default_value, mix.inputs[7].default_value = (.002, .002, .0025, 1), (.040, .041, .045, 1)
     bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 1, .055
@@ -414,11 +488,16 @@ def tyre(name, out):
     t.links.new(mix.outputs[2], b.inputs["Base Color"])
     t.links.new(image.outputs[0], bump.inputs["Height"])
     t.links.new(bump.outputs[0], b.inputs["Normal"])
-    side = material("side wall", (.026, .027, .029), .55)
-    # the section, from bead to bead: tread is an arc whose drop at the shoulder is a third of the half width
-    drop, n = w * .62, 48
-    rad = (w * w + drop * drop) / (2 * drop)
-    edge = math.asin(min(1, w / rad))
+    side = bpy.data.materials.new("side wall")
+    side.use_nodes = True
+    t, b = side.node_tree, side.node_tree.nodes["Principled BSDF"]
+    b.inputs["Roughness"].default_value = .52
+    letters, bump = picture(t, f"{out}/wall-{name}.png"), t.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = .8, .05
+    t.links.new(letters.outputs[0], b.inputs["Base Color"])
+    t.links.new(letters.outputs[0], bump.inputs["Height"])
+    t.links.new(bump.outputs[0], b.inputs["Normal"])
+    n = 48
     tread = [(math.sin(a) * rad, R - rad + math.cos(a) * rad) for a in [edge * (2 * i / n - 1) for i in range(n + 1)]]
     seg = 256
     verts = [(x, -math.cos(i / seg * TAU) * r, math.sin(i / seg * TAU) * r) for x, r in tread for i in range(seg)]
@@ -434,18 +513,57 @@ def tyre(name, out):
     for i, c in enumerate(uvs):
         layer.data[i].uv = c
     r0 = tread[0][1]
-    wall = [(w, r0), (w * 1.02, r0 - .035), (w * 1.035, r0 - .12), (w * 1.02, r0 - .28), (w * .95, r0 - .48), (w * .82, r0 - .62), (w * .70, r0 - .66), (w * .55, r0 - .64), (w * .5, r0 - .3), (0, R - .25)]
+    wall = [(w, r0), (w * 1.02, r0 - .035), (w * 1.035, r0 - .12), (w * 1.03, r0 - .20), (w * 1.02, r0 - .28), (w * .99, r0 - .39), (w * .95, r0 - .48), (w * .82, r0 - .62), (w * .70, r0 - .66), (w * .55, r0 - .64), (w * .5, r0 - .3), (0, R - .25)]
     parts = [o]
     for s in (-1, 1):
         vs = [(s * x, -math.cos(i / seg * TAU) * r, math.sin(i / seg * TAU) * r) for x, r in wall for i in range(seg)]
         fs = [((k * seg + i, k * seg + (i + 1) % seg, (k + 1) * seg + (i + 1) % seg, (k + 1) * seg + i)[::s]) for k in range(len(wall) - 1) for i in range(seg)]
-        parts.append(solid("wall", vs, fs, side, smooth=True))
-        for r, h in ((r0 - .17, .012), (r0 - .46, .010)):  # raised rings on the side wall
-            x = w * (1.03 if h > .011 else .955)
+        o = solid("wall", vs, fs, side, smooth=True)
+        layer = o.data.uv_layers.new(name="UVMap")
+        for i, face in enumerate(o.data.polygons):  # square on, and the right way round from outside; nothing is written inside the tyre
+            for loop in face.loop_indices:
+                _, y, z = vs[o.data.loops[loop].vertex_index]
+                layer.data[loop].uv = (.5 + s * y / (2 * R), .5 + z / (2 * R)) if i < 7 * seg else (.5, .5)
+        parts.append(o)
+        for r, h in ((r0 - .13, .010), (r0 - .52, .010)):  # raised rings either side of the lettering
+            x = w * (1.036 if r > r0 - .2 else .925)
             bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=h, major_segments=200, location=(s * x, 0, 0), rotation=(0, math.pi / 2, 0))
-            bpy.context.object.data.materials.append(side)
+            bpy.context.object.data.materials.append(material("ring", (.026, .027, .029), .55))
             parts.append(bpy.context.object)
-    under("tyre", parts, (0, 0, 13), (0, 0, R))
+    label, across, long = paper(name, out)
+    under("tyre", parts + [label], (0, 0, yaw), (0, 0, R))
+    return across, long
+
+
+def turn(name, out, t, samples, scale, path, whole=False):
+    """The tyre on its own: t 0 shows the side wall and all of the tyre, t 1 the label close to. 640 by 740."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    stage(samples)
+    across, long = tyre(name, out, 58 + (8 - 58) * t)
+    high = long if name not in ALONG else across
+    wide = across if name not in ALONG else long
+    near = (max(long * 1.08 * 640 / 740, across / .56) if whole else across / .56) if name not in ALONG else wide / .88
+    far = 5.9 * 640 / 740
+    view = far * (near / far) ** t * 740 / 640
+    drop = max(0, high * .97 / 2 + view * .06 - view / 2) if t and not whole else 0  # keep the head of a long label in the picture
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    link(cam)
+    lens = math.radians(24)
+    cam.data.sensor_fit, cam.data.angle = "VERTICAL", lens
+    q = math.radians(8 + (0 - 8) * t)
+    front = Vector((math.sin(math.radians(58 - 50 * t)), -math.cos(math.radians(58 - 50 * t)), 0)) * 2.5
+    aim = Vector((0, 0, 2.42)).lerp(front + Vector((0, 0, 2.5 + drop * t)), t ** 1.4)
+    back = Vector((0, -math.cos(q), math.sin(q)))
+    cam.location = aim + back * (view / 2 / math.tan(lens / 2))
+    look = (-back).to_track_quat("-Z", "Y")
+    if name in ALONG:
+        from mathutils import Quaternion
+        look = look @ Quaternion((0, 0, 1), math.radians(90) * t ** 1.4)
+    cam.rotation_euler = look.to_euler()
+    s = bpy.context.scene
+    s.camera = cam
+    s.render.resolution_x, s.render.resolution_y = round(640 * scale), round(740 * scale)
+    render(path)
 
 
 def main():
@@ -487,6 +605,16 @@ def main():
             tyre(name, a.out)
             camera(-1.3, 1.3, -.2, 5.2, 190, math.radians(5))
             render(f"{a.out}/tyre-{name}.png")
+        if want(f"{name}-label"):
+            turn(name, a.out, 1, a.samples, 2, f"{a.out}/label-face-{name}.png")
+        if want(f"{name}-side"):
+            turn(name, a.out, 0, a.samples, 2, f"{a.out}/label-side-{name}.png")
+        if f"{name}-whole" in a.only.split(","):  # the full label, for checking against the photographs
+            turn(name, a.out, 1, a.samples, 2, f"{a.out}/whole-{name}.png", True)
+        if want(f"{name}-turn"):
+            for i in range(TURN):
+                k = i / (TURN - 1)
+                turn(name, a.out, k * k * (3 - 2 * k), max(24, a.samples // 3), 1, f"{a.out}/turn-{name}-{i:02d}.png")
 
 
 if __name__ == "__main__":

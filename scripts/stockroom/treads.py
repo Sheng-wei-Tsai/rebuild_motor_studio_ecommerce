@@ -38,8 +38,18 @@ G = {
     # BRIDGESTONE RACING BATTLAX V02: bare, with small holes that show the wear
     "v02": (1.6, [([(x, y), (x + .001, y)], 11, 11, 0, 1) for x, y in ((.16, .3), (.58, .3), (.84, .8))]),
     # MICHELIN Power Slick 2: bare, with the faint lines of the mould
+    # CHENG SHIN C922, after sellers' photos: long hooks up to the shoulder, short barbs between, and a bent line in the middle
+    "c922": (1.05, [([(.22, .98), (.30, .72), (.56, .47), (1.02, .34)], 24, 34, 1, 1), ([(.36, .60), (.60, .30), (.72, .20), (.66, .14)], 17, 17, 0, .9),
+                    ([(.80, .02), (.70, .10), (.72, .18)], 7, 7, 0, .5)]),
+    # KENDA K6010: slanted blades that swell towards the shoulder, dashes between, one waving line off centre
+    "k6010": (1.0, [([(.20, 1.02), (.34, .74), (.62, .52), (1.02, .42)], 13, 36, 1, 1), ([(.24, .52), (.42, .24)], 13, 13, 0, .9), ([(.98, .06), (.70, .14)], 26, 20, 0, 1)]),
+    # MAXXIS MA-R1N, front: a zigzag down the middle and slim arcs that run out before the shoulder
+    "ma-r1n": (1.0, [([(.24, .92), (.44, .60), (.90, .42)], 11, 22, 1, 1), ([(.34, .38), (.50, .16), (.62, .10)], 10, 18, 1, 1)]),
     "power-slick-2": (1.5, [([(0, .5), (.5, .47), (1.0, .40)], 2, 2, 1, .35), ([(.80, .2), (.802, .23)], 9, 9, 0, 1)]),
 }
+
+# lines that are not mirrored: across -1 to 1, along one pitch and back to where they began
+MIDDLE = {"c922": ([(0, 0), (.0, .42), (.10, .56), (.0, .70), (0, 1)], 11), "k6010": ([(-.10, 0), (.10, .5), (-.10, 1)], 13), "ma-r1n": ([(-.09, 0), (.09, .5), (-.09, 1)], 12)}
 
 
 def draw(name):
@@ -60,6 +70,11 @@ def draw(name):
                     d.line([p, q], fill=255, width=max(1, round(r * 2)))
                     d.ellipse([p[0] - r, p[1] - r, p[0] + r, p[1] + r], fill=255)
             big.paste(round(255 * (1 - depth)), mask=layer)
+    if name in MIDDLE:
+        points, width = MIDDLE[name]
+        d = ImageDraw.Draw(big)
+        for (a, b), (c, e) in zip(points, points[1:]):
+            d.line([(.5 + a / 2) * W * S, b * h * S, (.5 + c / 2) * W * S, e * h * S], fill=0, width=width * S)
     # blur across the seam as well, so the pitches join
     tall = Image.new("L", (W * S, h * S * 3))
     for k in range(3):

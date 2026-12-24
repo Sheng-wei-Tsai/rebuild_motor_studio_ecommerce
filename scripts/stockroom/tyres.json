@@ -1,0 +1,11 @@
+{
+  "m6237": { "width": 110, "height": 437, "pitches": 13, "label": 0.74 },
+  "sc2": { "width": 160, "height": 573, "pitches": 11, "label": 0.6 },
+  "power-shift": { "width": 160, "height": 573, "pitches": 10, "label": 0.62 },
+  "ma-r1": { "width": 140, "height": 526, "pitches": 10, "label": 0.8 },
+  "v02": { "width": 200, "height": 655, "pitches": 6, "label": 0.55 },
+  "power-slick-2": { "width": 200, "height": 652, "pitches": 5, "label": 0.58 },
+  "c922": { "width": 90, "height": 416, "pitches": 14, "label": 0.78 },
+  "k6010": { "width": 90, "height": 416, "pitches": 14, "label": 0.76 },
+  "ma-r1n": { "width": 110, "height": 459, "pitches": 11, "label": 0.74 }
+}
