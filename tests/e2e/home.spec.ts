@@ -133,8 +133,8 @@ test("the handle of the wrench can be pulled with a mouse", async ({ page }, tes
   await page.goto("/");
   const wrench = page.locator(".bench-wrench");
   const handle = wrench.getByRole("slider", { name: "拉扳手" });
-  await handle.scrollIntoViewIfNeeded();
   await handle.fill("0");
+  await wrench.locator(".wrench-grip").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
   await page.waitForTimeout(700);
   const box = (await wrench.locator(".wrench-grip").boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
