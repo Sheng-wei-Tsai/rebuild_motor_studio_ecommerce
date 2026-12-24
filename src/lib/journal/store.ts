@@ -8,10 +8,13 @@
 //     (seeded with three real workshop posts so /journal works out of the box)
 
 import { createHash, randomUUID } from "node:crypto";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { dropPhoto, memoryPhoto, photoDigest, putPhoto, resetMemoryBlobs } from "@/lib/journal/blobs";
 import { buildDeterministicCopy, generateJournalCopy } from "@/lib/journal/copywriter";
+import { cleanManual, cleanParts, mergeParts, readNoteFields } from "@/lib/journal/note-fields";
+import { inOwnerOrder, preparePhoto, type Arrival } from "@/lib/journal/photo";
 import { casePhoto } from "@/lib/photos";
-import { stripExifMetadata } from "@/lib/journal/exif";
+import { database, resetMemoryTables } from "@/lib/store/table";
 import {
   JournalError,
   MAX_PHOTOS_PER_DRAFT,
@@ -23,7 +26,6 @@ import {
   type JournalStatus,
 } from "@/lib/journal/types";
 
-export const JOURNAL_BUCKET = "journal-photos";
 export const CONSENT_VERSION = "2026-12-line-v1";
 
 export type LineBinding = {
@@ -40,22 +42,23 @@ export type LineBinding = {
 
 type DraftPatch = Partial<Omit<JournalDraft, "id" | "photos" | "createdAt">>;
 
-type PhotoBlob = { data: Buffer; mimeType: string; draftId: string };
-
 interface Backend {
   readonly mode: "supabase" | "memory";
-  recordEvent(id: string, type: string, userId: string | null): Promise<boolean>;
   upsertBinding(userId: string, displayName: string | null, now: string): Promise<void>;
   unfollow(userId: string, now: string): Promise<void>;
   getBinding(userId: string): Promise<LineBinding | null>;
   getDraft(id: string): Promise<JournalDraft | null>;
   tryInsertDraft(draft: JournalDraft): Promise<boolean>;
   saveDraft(id: string, patch: DraftPatch): Promise<JournalDraft>;
+  /** Saves only while the draft is still in one of `from`; null when someone else got there first. */
+  transition(id: string, from: JournalStatus[], patch: DraftPatch): Promise<JournalDraft | null>;
   listDrafts(statuses: JournalStatus[]): Promise<JournalDraft[]>;
   findBySlug(slug: string): Promise<JournalDraft | null>;
-  insertPhoto(photo: JournalPhoto, data: Buffer): Promise<JournalPhoto>;
-  deletePhoto(photo: JournalPhoto): Promise<void>;
-  readPhoto(id: string): Promise<PhotoBlob | null>;
+  /** False when this draft already has the photo (same source or same pixels). */
+  insertPhoto(photo: JournalPhoto): Promise<boolean>;
+  updatePhotos(ids: string[], sortOrder: number): Promise<void>;
+  deletePhoto(id: string): Promise<void>;
+  photoDraft(photoId: string): Promise<JournalDraft | null>;
 }
 
 const ACTIVE: JournalStatus[] = ["collecting", "preview_ready"];
@@ -65,10 +68,8 @@ const ACTIVE: JournalStatus[] = ["collecting", "preview_ready"];
 // ---------------------------------------------------------------------------
 
 type MemoryState = {
-  events: Map<string, { type: string; userId: string | null; at: string }>;
   bindings: Map<string, LineBinding>;
   drafts: Map<string, JournalDraft>;
-  blobs: Map<string, PhotoBlob>;
 };
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -121,6 +122,9 @@ function seedDrafts(): Map<string, JournalDraft> {
       ...copy,
       igStatus: "not_configured",
       igMediaId: null,
+      igPermalink: null,
+      genuineParts: [],
+      manualRef: null,
       plateChecked: true,
       publishedAt: at,
       createdAt: at,
@@ -145,10 +149,8 @@ const g = globalThis as typeof globalThis & { __hfdJournalMemory?: MemoryState }
 
 function memoryState(): MemoryState {
   g.__hfdJournalMemory ??= {
-    events: new Map(),
     bindings: new Map(),
     drafts: seedDrafts(),
-    blobs: new Map(),
   };
   return g.__hfdJournalMemory;
 }
@@ -157,13 +159,6 @@ class MemoryBackend implements Backend {
   readonly mode = "memory" as const;
   private get s() {
     return memoryState();
-  }
-  async recordEvent(id: string, type: string, userId: string | null) {
-    if (this.s.events.has(id)) return false;
-    this.s.events.set(id, { type, userId, at: new Date().toISOString() });
-    // Bound memory: keep the most recent 5,000 event ids.
-    if (this.s.events.size > 5000) this.s.events.delete(this.s.events.keys().next().value!);
-    return true;
   }
   async upsertBinding(userId: string, displayName: string | null, now: string) {
     const prev = this.s.bindings.get(userId);
@@ -212,6 +207,10 @@ class MemoryBackend implements Backend {
     Object.assign(d, clone(patch), { updatedAt: new Date().toISOString() });
     return clone(d);
   }
+  async transition(id: string, from: JournalStatus[], patch: DraftPatch) {
+    const d = this.s.drafts.get(id);
+    return d && from.includes(d.status) ? this.saveDraft(id, patch) : null;
+  }
   async listDrafts(statuses: JournalStatus[]) {
     return [...this.s.drafts.values()].filter((d) => statuses.includes(d.status)).map(clone);
   }
@@ -219,22 +218,29 @@ class MemoryBackend implements Backend {
     const d = [...this.s.drafts.values()].find((x) => x.slug === slug);
     return d ? clone(d) : null;
   }
-  async insertPhoto(photo: JournalPhoto, data: Buffer) {
+  async insertPhoto(photo: JournalPhoto) {
     const d = this.s.drafts.get(photo.draftId);
     if (!d) throw new JournalError("not_found", "找不到草稿。");
-    const stored = { ...photo, publicUrl: `/api/journal/photos/${photo.id}` };
-    this.s.blobs.set(photo.id, { data, mimeType: photo.mimeType, draftId: photo.draftId });
-    d.photos.push(clone(stored));
+    const repeat = d.photos.some(
+      (p) => (photo.sourceKey && p.sourceKey === photo.sourceKey) || (photo.sha256 && p.sha256 === photo.sha256),
+    );
+    if (repeat) return false;
+    d.photos = inOwnerOrder([...d.photos, clone(photo)]);
     d.updatedAt = new Date().toISOString();
-    return clone(stored);
+    return true;
   }
-  async deletePhoto(photo: JournalPhoto) {
-    const d = this.s.drafts.get(photo.draftId);
-    if (d) d.photos = d.photos.filter((p) => p.id !== photo.id);
-    this.s.blobs.delete(photo.id);
+  async updatePhotos(ids: string[], sortOrder: number) {
+    for (const d of this.s.drafts.values()) {
+      for (const p of d.photos) if (ids.includes(p.id)) p.sortOrder = sortOrder;
+      d.photos = inOwnerOrder(d.photos);
+    }
   }
-  async readPhoto(id: string) {
-    return this.s.blobs.get(id) ?? null;
+  async deletePhoto(id: string) {
+    for (const d of this.s.drafts.values()) d.photos = d.photos.filter((p) => p.id !== id);
+  }
+  async photoDraft(photoId: string) {
+    const d = [...this.s.drafts.values()].find((x) => x.photos.some((p) => p.id === photoId));
+    return d ? clone(d) : null;
   }
 }
 
@@ -259,6 +265,9 @@ type DraftRow = {
   ig_hashtags: string[];
   ig_status: IgStatus;
   ig_media_id: string | null;
+  ig_permalink: string | null;
+  genuine_parts: JournalDraft["genuineParts"] | null;
+  manual_ref: JournalDraft["manualRef"];
   plate_checked: boolean;
   published_at: string | null;
   created_at: string;
@@ -277,6 +286,11 @@ type PhotoRow = {
   sort_order: number;
   exif_stripped: boolean;
   created_at: string;
+  source_key: string | null;
+  sent_at: number | null;
+  set_id: string | null;
+  set_index: number | null;
+  sha256: string | null;
 };
 
 function rowToPhoto(r: PhotoRow): JournalPhoto {
@@ -291,6 +305,11 @@ function rowToPhoto(r: PhotoRow): JournalPhoto {
     sortOrder: r.sort_order,
     exifStripped: r.exif_stripped,
     createdAt: r.created_at,
+    sourceKey: r.source_key,
+    sentAt: r.sent_at === null ? null : Number(r.sent_at),
+    setId: r.set_id,
+    setIndex: r.set_index,
+    sha256: r.sha256,
   };
 }
 
@@ -312,11 +331,14 @@ function rowToDraft(r: DraftRow): JournalDraft {
     igHashtags: r.ig_hashtags ?? [],
     igStatus: r.ig_status,
     igMediaId: r.ig_media_id,
+    igPermalink: r.ig_permalink ?? null,
+    genuineParts: r.genuine_parts ?? [],
+    manualRef: r.manual_ref ?? null,
     plateChecked: r.plate_checked,
     publishedAt: r.published_at,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
-    photos: sortPhotos((r.journal_photos ?? []).map(rowToPhoto)),
+    photos: inOwnerOrder((r.journal_photos ?? []).map(rowToPhoto)),
   };
 }
 
@@ -336,6 +358,9 @@ const PATCH_COLUMNS: Record<string, string> = {
   igHashtags: "ig_hashtags",
   igStatus: "ig_status",
   igMediaId: "ig_media_id",
+  igPermalink: "ig_permalink",
+  genuineParts: "genuine_parts",
+  manualRef: "manual_ref",
   plateChecked: "plate_checked",
   publishedAt: "published_at",
   updatedAt: "updated_at",
@@ -358,14 +383,6 @@ class SupabaseBackend implements Backend {
     throw new Error(`journal store: ${error?.message ?? "unknown error"}`);
   }
 
-  async recordEvent(id: string, type: string, userId: string | null) {
-    const { error } = await this.db
-      .from("line_webhook_events")
-      .insert({ webhook_event_id: id, event_type: type, source_user_id: userId });
-    if (!error) return true;
-    if (error.code === "23505") return false;
-    this.fail(error);
-  }
   async upsertBinding(userId: string, displayName: string | null, now: string) {
     const existing = await this.getBinding(userId);
     const row = {
@@ -433,6 +450,12 @@ class SupabaseBackend implements Backend {
     if (!draft) throw new JournalError("not_found", "找不到草稿。");
     return draft;
   }
+  async transition(id: string, from: JournalStatus[], patch: DraftPatch) {
+    const { data, error } = await this.db.from("journal_drafts").update(patchToRow(patch)).eq("id", id).in("status", from).select(SELECT_DRAFT);
+    if (error?.code === "23505") throw new JournalError("invalid_input", "網址代稱已被使用。");
+    if (error) this.fail(error);
+    return data?.length ? rowToDraft(data[0] as DraftRow) : null;
+  }
   async listDrafts(statuses: JournalStatus[]) {
     const { data, error } = await this.db
       .from("journal_drafts")
@@ -458,40 +481,39 @@ class SupabaseBackend implements Backend {
     if (!Array.isArray(data) || data.length > 1) this.fail(null);
     return data.length ? rowToDraft(data[0] as DraftRow) : null;
   }
-  async insertPhoto(photo: JournalPhoto, data: Buffer) {
-    const bucket = this.db.storage.from(JOURNAL_BUCKET);
-    const upload = await bucket.upload(photo.storagePath, data, {
-      contentType: photo.mimeType,
-      upsert: false,
-      cacheControl: "31536000",
-    });
-    if (upload.error) this.fail(upload.error);
-    const publicUrl = bucket.getPublicUrl(photo.storagePath).data.publicUrl;
-    const stored = { ...photo, publicUrl };
+  async insertPhoto(photo: JournalPhoto) {
     const { error } = await this.db.from("journal_photos").insert({
-      id: stored.id,
-      draft_id: stored.draftId,
-      storage_path: stored.storagePath,
-      public_url: stored.publicUrl,
-      mime_type: stored.mimeType,
-      width: stored.width,
-      height: stored.height,
-      sort_order: stored.sortOrder,
-      exif_stripped: stored.exifStripped,
+      id: photo.id,
+      draft_id: photo.draftId,
+      storage_path: photo.storagePath,
+      public_url: photo.publicUrl,
+      mime_type: photo.mimeType,
+      width: photo.width,
+      height: photo.height,
+      sort_order: photo.sortOrder,
+      exif_stripped: photo.exifStripped,
+      source_key: photo.sourceKey ?? null,
+      sent_at: photo.sentAt ?? null,
+      set_id: photo.setId ?? null,
+      set_index: photo.setIndex ?? null,
+      sha256: photo.sha256 ?? null,
     });
-    if (error) {
-      await bucket.remove([photo.storagePath]);
-      this.fail(error);
-    }
-    return stored;
-  }
-  async deletePhoto(photo: JournalPhoto) {
-    const { error } = await this.db.from("journal_photos").delete().eq("id", photo.id);
+    if (error?.code === "23505") return false;
     if (error) this.fail(error);
-    await this.db.storage.from(JOURNAL_BUCKET).remove([photo.storagePath]);
+    return true;
   }
-  async readPhoto() {
-    return null; // Served directly from the public Storage bucket.
+  async updatePhotos(ids: string[], sortOrder: number) {
+    const { error } = await this.db.from("journal_photos").update({ sort_order: sortOrder }).in("id", ids);
+    if (error) this.fail(error);
+  }
+  async deletePhoto(id: string) {
+    const { error } = await this.db.from("journal_photos").delete().eq("id", id);
+    if (error) this.fail(error);
+  }
+  async photoDraft(photoId: string) {
+    const { data, error } = await this.db.from("journal_photos").select("draft_id").eq("id", photoId).maybeSingle();
+    if (error) this.fail(error);
+    return data ? this.getDraft(data.draft_id) : null;
   }
 }
 
@@ -499,21 +521,11 @@ class SupabaseBackend implements Backend {
 // Backend selection
 // ---------------------------------------------------------------------------
 
-let supabaseBackend: SupabaseBackend | null = null;
-let supabaseKey = "";
 const memoryBackend = new MemoryBackend();
 
 function backend(): Backend {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return memoryBackend;
-  if (!supabaseBackend || supabaseKey !== `${url}|${key}`) {
-    supabaseBackend = new SupabaseBackend(
-      createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }),
-    );
-    supabaseKey = `${url}|${key}`;
-  }
-  return supabaseBackend;
+  const db = database();
+  return db ? new SupabaseBackend(db) : memoryBackend;
 }
 
 export function getStorageMode(): "supabase" | "memory" {
@@ -523,20 +535,13 @@ export function getStorageMode(): "supabase" | "memory" {
 /** Test-only: reset the process-local store to its seeded state. */
 export function resetMemoryJournalStore() {
   g.__hfdJournalMemory = undefined;
+  resetMemoryBlobs();
+  resetMemoryTables();
 }
 
 // ---------------------------------------------------------------------------
 // LINE bookkeeping
 // ---------------------------------------------------------------------------
-
-/** Returns true the first time an event id is seen, false for replays. */
-export async function recordWebhookEventOnce(event: {
-  webhookEventId: string;
-  type: string;
-  sourceUserId?: string | null;
-}): Promise<boolean> {
-  return backend().recordEvent(event.webhookEventId, event.type, event.sourceUserId ?? null);
-}
 
 export async function upsertLineBinding(input: { lineUserId: string; displayName?: string | null }) {
   await backend().upsertBinding(input.lineUserId, input.displayName ?? null, new Date().toISOString());
@@ -553,10 +558,6 @@ export async function getLineBinding(lineUserId: string) {
 // ---------------------------------------------------------------------------
 // Drafts
 // ---------------------------------------------------------------------------
-
-function sortPhotos(photos: JournalPhoto[]) {
-  return [...photos].sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt));
-}
 
 function draftIdFor(ownerRef: string, batchDate: string, n: number) {
   const h = createHash("sha256").update(ownerRef).digest("hex").slice(0, 10);
@@ -583,6 +584,8 @@ export async function getOrCreateTodayDraft(input: {
   ownerRef: string;
   batchDate?: string;
   now?: Date;
+  /** One draft for this owner and day, whatever became of it: a late retry must not start a second one. */
+  once?: boolean;
 }): Promise<JournalDraft> {
   const batchDate = input.batchDate ?? taipeiDate(input.now);
   const b = backend();
@@ -590,7 +593,7 @@ export async function getOrCreateTodayDraft(input: {
     const id = draftIdFor(`${input.source}|${input.ownerRef}`, batchDate, n);
     const existing = await b.getDraft(id);
     if (existing) {
-      if (ACTIVE.includes(existing.status)) return existing;
+      if (input.once || ACTIVE.includes(existing.status)) return existing;
       continue;
     }
     const at = new Date().toISOString();
@@ -611,6 +614,9 @@ export async function getOrCreateTodayDraft(input: {
       igHashtags: [],
       igStatus: "not_configured",
       igMediaId: null,
+      igPermalink: null,
+      genuineParts: [],
+      manualRef: null,
       plateChecked: false,
       publishedAt: null,
       createdAt: at,
@@ -619,7 +625,7 @@ export async function getOrCreateTodayDraft(input: {
     };
     if (await b.tryInsertDraft(fresh)) return fresh;
     const raced = await b.getDraft(id);
-    if (raced && ACTIVE.includes(raced.status)) return raced;
+    if (raced && (input.once || ACTIVE.includes(raced.status))) return raced;
   }
   throw new JournalError("invalid_state", "今天的草稿數量已達上限。");
 }
@@ -631,46 +637,100 @@ export async function getActiveDraftForOwner(ownerRef: string): Promise<JournalD
   return drafts[0] ?? null;
 }
 
-/** Strips EXIF/GPS, validates, stores and attaches one photo. */
+const CLOSED = "這份草稿已發布或取消，無法再加照片。";
+
+/**
+ * Strips EXIF/GPS, validates, stores and attaches one photo. `added` is false
+ * when the draft already has it (a retried delivery, or the same picture twice).
+ */
 export async function addPhotoToDraft(
   draftId: string,
   input: { data: Buffer; mimeType: string },
-): Promise<{ draft: JournalDraft; photo: JournalPhoto }> {
+  arrival: Arrival = {},
+): Promise<{ draft: JournalDraft; photo: JournalPhoto; added: boolean }> {
   const draft = await requireDraft(draftId);
-  if (!ACTIVE.includes(draft.status))
-    throw new JournalError("invalid_state", "這份草稿已發布或取消，無法再加照片。");
+  const known = arrival.sourceKey && draft.photos.find((p) => p.sourceKey === arrival.sourceKey);
+  if (known) return { draft, photo: known, added: false };
+  if (!ACTIVE.includes(draft.status)) throw new JournalError("invalid_state", CLOSED);
   if (draft.photos.length >= MAX_PHOTOS_PER_DRAFT)
     throw new JournalError("too_many_photos", `每篇最多 ${MAX_PHOTOS_PER_DRAFT} 張照片。`);
-  const clean = stripExifMetadata(input.data, input.mimeType);
+  const clean = await preparePhoto(input);
   const id = `jp_${randomUUID().replaceAll("-", "")}`;
   const ext = clean.mimeType === "image/png" ? "png" : clean.mimeType === "image/webp" ? "webp" : "jpg";
+  const storagePath = `${draftId}/${id}.${ext}`;
   const photo: JournalPhoto = {
     id,
     draftId,
-    storagePath: `${draftId}/${id}.${ext}`,
-    publicUrl: "",
+    storagePath,
+    publicUrl: await putPhoto(id, storagePath, clean.buffer, clean.mimeType),
     mimeType: clean.mimeType,
     width: clean.width,
     height: clean.height,
-    sortOrder: draft.photos.length,
+    sortOrder: arrival.sentAt || arrival.setId ? 0 : draft.photos.length,
     exifStripped: true,
     createdAt: new Date().toISOString(),
+    sourceKey: arrival.sourceKey ?? null,
+    sentAt: arrival.sentAt ?? null,
+    setId: arrival.setId ?? null,
+    setIndex: arrival.setIndex ?? null,
+    sha256: clean.sha256,
   };
+  return attachPhoto(photo);
+}
+
+/** Puts an already stored photo on a draft. Also used to move one from a vehicle listing. */
+export async function attachPhoto(photo: JournalPhoto) {
   const b = backend();
-  const stored = await b.insertPhoto(photo, clean.buffer);
-  // New photos make an existing preview stale.
-  const next =
-    draft.status === "preview_ready"
-      ? await b.saveDraft(draftId, { status: "collecting" })
-      : await requireDraft(draftId);
-  return { draft: next, photo: stored };
+  const added = await b.insertPhoto(photo).catch(async (error) => {
+    await dropPhoto(photo.id, photo.storagePath);
+    throw error;
+  });
+  if (!added) await dropPhoto(photo.id, photo.storagePath);
+  let draft = await requireDraft(photo.draftId);
+  // Published while this photo was on its way: nobody has checked it, so it must not appear.
+  if (added && !ACTIVE.includes(draft.status)) {
+    await b.deletePhoto(photo.id);
+    await dropPhoto(photo.id, photo.storagePath);
+    throw new JournalError("invalid_state", CLOSED);
+  }
+  // A new photo makes the preview, and any earlier plate check, out of date.
+  if (added && (draft.status === "preview_ready" || draft.plateChecked))
+    draft = (await b.transition(draft.id, ACTIVE, { status: "collecting", plateChecked: false })) ?? draft;
+  return { draft, photo, added };
+}
+
+/** Takes photos off a draft without deleting the files. */
+export async function detachPhotos(draftId: string, photoIds: string[]): Promise<JournalPhoto[]> {
+  const draft = await requireDraft(draftId);
+  if (!ACTIVE.includes(draft.status)) return [];
+  const moving = draft.photos.filter((p) => photoIds.includes(p.id));
+  for (const p of moving) await backend().deletePhoto(p.id);
+  return moving;
 }
 
 export async function removePhotoFromDraft(draftId: string, photoId: string) {
   const draft = await requireDraft(draftId);
   const photo = draft.photos.find((p) => p.id === photoId);
   if (!photo) throw new JournalError("not_found", "找不到照片。");
-  await backend().deletePhoto(photo);
+  if (draft.status === "published" && draft.photos.length === 1)
+    throw new JournalError("invalid_state", "已發布的文章至少要留一張照片。");
+  await backend().deletePhoto(photo.id);
+  await dropPhoto(photo.id, photo.storagePath);
+  return requireDraft(draftId);
+}
+
+/** The owner took the photo back in LINE. Only drafts: what is public is handled in the console. */
+export async function dropPhotoBySource(ownerRef: string, sourceKey: string): Promise<void> {
+  for (const d of (await backend().listDrafts(ACTIVE)).filter((d) => d.ownerRef === ownerRef))
+    for (const p of d.photos.filter((p) => p.sourceKey === sourceKey)) await removePhotoFromDraft(d.id, p.id);
+}
+
+/** Makes one photo the first one. */
+export async function setCoverPhoto(draftId: string, photoId: string) {
+  const draft = await requireDraft(draftId);
+  if (!draft.photos.some((p) => p.id === photoId)) throw new JournalError("not_found", "找不到照片。");
+  const first = Math.min(...draft.photos.map((p) => p.sortOrder));
+  if (draft.photos[0].id !== photoId) await backend().updatePhotos([photoId], first - 1);
   return requireDraft(draftId);
 }
 
@@ -685,14 +745,14 @@ async function uniqueSlug(base: string, selfId: string): Promise<string> {
 
 async function applyCopy(draft: JournalDraft, variant?: number): Promise<JournalDraft> {
   const copy = await generateJournalCopy({
-    rawNotes: draft.rawNotes,
+    rawNotes: readNoteFields(draft.rawNotes).text,
     photoCount: draft.photos.length,
     batchDate: draft.batchDate,
     bikeModel: draft.bikeModel || undefined,
     variant,
   });
   const slug = draft.slug ?? (await uniqueSlug(copy.slug, draft.id));
-  return backend().saveDraft(draft.id, {
+  const saved = await backend().transition(draft.id, ACTIVE, {
     title: copy.title,
     summary: copy.summary,
     bodyMarkdown: copy.bodyMarkdown,
@@ -703,6 +763,8 @@ async function applyCopy(draft: JournalDraft, variant?: number): Promise<Journal
     slug,
     status: "preview_ready",
   });
+  // Someone published or cancelled it while the copy was being written.
+  return saved ?? requireDraft(draft.id);
 }
 
 /** Appends an owner note (optional) and (re)generates SEO + IG copy. */
@@ -716,10 +778,34 @@ export async function appendNoteAndGeneratePreview(
     throw new JournalError("invalid_state", "這份草稿已發布或取消。");
   const text = (note ?? "").trim().slice(0, 2000);
   const patch: DraftPatch = {};
-  if (text) patch.rawNotes = draft.rawNotes ? `${draft.rawNotes}\n${text}` : text;
+  // The same sentence twice in a row is a retry, not a second note.
+  if (text && !`\n${draft.rawNotes}`.endsWith(`\n${text}`)) {
+    patch.rawNotes = draft.rawNotes ? `${draft.rawNotes}\n${text}` : text;
+    const fields = readNoteFields(text);
+    if (fields.genuineParts.length) patch.genuineParts = mergeParts(draft.genuineParts, fields.genuineParts);
+    if (fields.manualRef) patch.manualRef = fields.manualRef;
+  }
   if (options.bikeModel?.trim()) patch.bikeModel = options.bikeModel.trim().slice(0, 40);
   if (Object.keys(patch).length) draft = await backend().saveDraft(draftId, patch);
   return applyCopy(draft);
+}
+
+/** The phone page sends its whole form each time: this replaces the note instead of adding to it. */
+export async function rewriteDraft(
+  draftId: string,
+  input: { note: string; bikeModel?: string; genuineParts?: unknown; manualRef?: unknown },
+): Promise<JournalDraft> {
+  const draft = await requireDraft(draftId);
+  if (!ACTIVE.includes(draft.status)) throw new JournalError("invalid_state", "這份草稿已發布或取消。");
+  const note = input.note.trim().slice(0, 2000);
+  const said = readNoteFields(note);
+  const patch: DraftPatch = {
+    rawNotes: note,
+    bikeModel: (input.bikeModel ?? "").trim().slice(0, 40),
+    genuineParts: mergeParts(cleanParts(input.genuineParts) ?? draft.genuineParts, said.genuineParts),
+    manualRef: said.manualRef ?? (input.manualRef === undefined ? draft.manualRef : (cleanManual(input.manualRef) ?? null)),
+  };
+  return applyCopy((await backend().transition(draftId, ACTIVE, patch)) ?? draft);
 }
 
 /** "✏️ 重新整理文案": cycles to the next title variant. */
@@ -730,7 +816,7 @@ export async function regenerateDraftCopy(draftId: string): Promise<JournalDraft
   let current = -1;
   for (let v = 0; v < 3; v++) {
     const t = buildDeterministicCopy({
-      rawNotes: draft.rawNotes,
+      rawNotes: readNoteFields(draft.rawNotes).text,
       photoCount: draft.photos.length,
       batchDate: draft.batchDate,
       bikeModel: draft.bikeModel || undefined,
@@ -741,27 +827,59 @@ export async function regenerateDraftCopy(draftId: string): Promise<JournalDraft
   return applyCopy(draft, current + 1);
 }
 
+/**
+ * Makes a draft public. `seen` is the photo fingerprint from the card the owner
+ * tapped; if the photos changed since, nothing goes out and a new look is needed.
+ */
 export async function publishDraft(
   draftId: string,
-  options: { confirmPrivacy?: boolean; scheduleInstagram?: boolean } = {},
+  options: { confirmPrivacy?: boolean; scheduleInstagram?: boolean; seen?: string } = {},
 ): Promise<JournalDraft> {
+  const b = backend();
   let draft = await requireDraft(draftId);
-  if (draft.status === "published") {
-    if (options.scheduleInstagram && draft.igStatus === "not_configured")
-      return backend().saveDraft(draftId, { igStatus: "pending" });
-    return draft;
-  }
+  if (draft.status === "published") return options.scheduleInstagram ? scheduleInstagram(draft) : draft;
   if (draft.status === "cancelled") throw new JournalError("invalid_state", "草稿已取消。");
   if (draft.photos.length === 0) throw new JournalError("no_photos", "至少需要一張照片才能發布。");
   if (!draft.plateChecked && !options.confirmPrivacy)
     throw new JournalError("privacy_unconfirmed", "請先確認照片未露出車牌與人臉。");
+  const seen = options.seen ?? photoDigest(draft.photos);
+  const changed = () => new JournalError("stale_preview", "照片在預覽後有變動，請再看一次新的預覽。");
+  if (photoDigest(draft.photos) !== seen) throw changed();
   if (!draft.title || !draft.slug) draft = await applyCopy(draft);
-  return backend().saveDraft(draftId, {
+  const live = await b.transition(draftId, ACTIVE, {
     status: "published",
     plateChecked: true,
     publishedAt: new Date().toISOString(),
     ...(options.scheduleInstagram ? { igStatus: "pending" as const } : {}),
   });
+  if (!live) return requireDraft(draftId); // the other phone published it a moment ago
+  // attachPhoto() looks after it writes, and so does this: one of the two always notices.
+  const now = await requireDraft(draftId);
+  if (photoDigest(now.photos) !== seen) {
+    await b.transition(draftId, ["published"], { status: "collecting", plateChecked: false, publishedAt: null, igStatus: draft.igStatus });
+    throw changed();
+  }
+  return now;
+}
+
+async function scheduleInstagram(draft: JournalDraft): Promise<JournalDraft> {
+  if (draft.igStatus === "published" || draft.igStatus === "pending") return draft;
+  return backend().saveDraft(draft.id, { igStatus: "pending" });
+}
+
+/** Written by the Instagram queue only. */
+export async function recordInstagram(
+  draftId: string,
+  patch: Partial<Pick<JournalDraft, "igStatus" | "igMediaId" | "igPermalink">>,
+) {
+  await backend().saveDraft(draftId, patch);
+}
+
+/** A draft from the Shortcut or shared folder that someone picks up in LINE: their next note goes to it. */
+export async function adoptDraft(draftId: string, ownerRef: string): Promise<JournalDraft> {
+  const draft = await backend().transition(draftId, ACTIVE, { ownerRef });
+  if (!draft) throw new JournalError("invalid_state", "這份草稿已發布或取消。");
+  return draft;
 }
 
 export async function cancelDraft(draftId: string): Promise<JournalDraft> {
@@ -769,7 +887,7 @@ export async function cancelDraft(draftId: string): Promise<JournalDraft> {
   if (draft.status === "cancelled") return draft;
   if (draft.status === "published")
     throw new JournalError("invalid_state", "已發布的文章無法取消，請在後台處理。");
-  return backend().saveDraft(draftId, { status: "cancelled" });
+  return (await backend().transition(draftId, ACTIVE, { status: "cancelled" })) ?? requireDraft(draftId);
 }
 
 export async function listPublishedPosts(): Promise<JournalDraft[]> {
@@ -797,6 +915,8 @@ export type AdminDraftPatch = {
   igHashtags?: string[];
   bikeModel?: string;
   plateChecked?: boolean;
+  genuineParts?: unknown;
+  manualRef?: unknown;
 };
 
 export async function updateDraftForAdmin(draftId: string, input: AdminDraftPatch): Promise<JournalDraft> {
@@ -815,6 +935,8 @@ export async function updateDraftForAdmin(draftId: string, input: AdminDraftPatc
       .map((t) => (t.startsWith("#") ? t : `#${t}`).replace(/\s+/g, "").slice(0, 40))
       .filter((t) => t.length > 1)
       .slice(0, 30);
+  if (input.genuineParts !== undefined) patch.genuineParts = cleanParts(input.genuineParts);
+  if (input.manualRef !== undefined) patch.manualRef = cleanManual(input.manualRef);
   if (typeof input.plateChecked === "boolean") patch.plateChecked = input.plateChecked;
   for (const k of Object.keys(patch) as (keyof DraftPatch)[]) if (patch[k] === undefined) delete patch[k];
   if (draft.status === "published" && patch.plateChecked === false)
@@ -824,13 +946,14 @@ export async function updateDraftForAdmin(draftId: string, input: AdminDraftPatc
   return Object.keys(patch).length ? backend().saveDraft(draftId, patch) : draft;
 }
 
+/** The draft a photo is on, published or not. */
+export async function getDraftByPhoto(photoId: string) {
+  return backend().photoDraft(photoId);
+}
+
 /** Memory-mode photo bytes. Unpublished photos require `allowUnpublished`. */
 export async function readStoredPhoto(photoId: string, options: { allowUnpublished?: boolean } = {}) {
-  const blob = await backend().readPhoto(photoId);
-  if (!blob) return null;
-  if (!options.allowUnpublished) {
-    const draft = await backend().getDraft(blob.draftId);
-    if (!draft || draft.status !== "published") return null;
-  }
-  return blob;
+  const blob = memoryPhoto(photoId);
+  if (!blob || options.allowUnpublished) return blob;
+  return (await getDraftByPhoto(photoId))?.status === "published" ? blob : null;
 }

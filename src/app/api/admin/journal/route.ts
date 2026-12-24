@@ -5,12 +5,19 @@ import {
   cancelDraft,
   getStorageMode,
   listDraftsForAdmin,
-  publishDraft,
+  getDraft,
   regenerateDraftCopy,
   removePhotoFromDraft,
+  setCoverPhoto,
   updateDraftForAdmin,
 } from "@/lib/journal/store";
 import { JournalError } from "@/lib/journal/types";
+import { photoDigest } from "@/lib/journal/blobs";
+import { instagramReady } from "@/lib/instagram/account";
+import { getJob } from "@/lib/instagram/queue";
+import { postToInstagram, publishJournal } from "@/lib/post/publish";
+
+export const maxDuration = 60;
 
 const headers = { "cache-control": "private, no-store" };
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
@@ -37,7 +44,13 @@ function failure(error: unknown) {
 export async function GET(request: Request) {
   const auth = checkAdmin(request);
   if (!auth.ok) return denied(auth.status, auth.mode);
-  return json({ mode: auth.mode, storage: getStorageMode(), drafts: await listDraftsForAdmin() });
+  const drafts = await listDraftsForAdmin();
+  const jobs = await Promise.all(drafts.filter((d) => d.igStatus === "failed" || d.igStatus === "pending").map((d) => getJob("journal", d.id).catch(() => null)));
+  return json({
+    mode: auth.mode, storage: getStorageMode(), instagram: instagramReady(),
+    drafts: drafts.map((d) => ({ ...d, seen: photoDigest(d.photos) })),
+    igErrors: Object.fromEntries(jobs.flatMap((j) => (j?.last_error ? [[j.ref_id, j.last_error]] : []))),
+  });
 }
 
 export async function POST(request: Request) {
@@ -60,7 +73,13 @@ export async function POST(request: Request) {
   try {
     switch (body.action) {
       case "publish":
-        return json({ draft: await publishDraft(id, { scheduleInstagram: body.scheduleInstagram === true }) });
+        return json({ draft: await publishJournal(id, { instagram: body.scheduleInstagram === true, seen: typeof body.seen === "string" ? body.seen : undefined }) });
+      case "instagram": {
+        await publishJournal(id, { instagram: true });
+        return json({ message: await postToInstagram("journal", id, { budgetMs: 40_000 }), draft: await getDraft(id) });
+      }
+      case "cover":
+        return json({ draft: await setCoverPhoto(id, String(body.photoId ?? "")) });
       case "cancel":
         return json({ draft: await cancelDraft(id) });
       case "regenerate":
@@ -111,6 +130,8 @@ export async function PATCH(request: Request) {
         igHashtags: body.igHashtags as string[] | undefined,
         bikeModel: body.bikeModel as string | undefined,
         plateChecked: body.plateChecked as boolean | undefined,
+        genuineParts: body.genuineParts,
+        manualRef: body.manualRef,
       }),
     });
   } catch (error) {
