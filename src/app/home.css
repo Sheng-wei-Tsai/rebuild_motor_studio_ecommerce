@@ -81,10 +81,10 @@
   .machines {position:relative}
   .machines h3 {position:relative;z-index:1}
   .machines-all {display:block;width:100%;max-width:1900px;height:auto;margin:-3vw auto 0;mask:linear-gradient(90deg,#0000,#000 9%,#000 91%,#0000),linear-gradient(#0000,#000 12%,#000 84%,#0000);mask-composite:intersect}
-  .machines ul {grid-template-columns:26fr 42fr 28fr;gap:clamp(24px,3vw,56px);width:min(100% - 2 * var(--gutter),1500px);margin:-2.5vw auto 0;position:relative}
+  /* each name under its machine */
+  .machines ul {position:relative;grid-template-columns:25% 40%;gap:0 5%;width:100%;max-width:1900px;margin:-1vw auto 0;padding-left:14.5%}
   .machines li {padding:0}
   .machines li img {display:none}
-  .machines li:nth-child(2) {padding-left:8%;max-width:32em}
 }
 
 /* The float bowl, wiped clean by hand */

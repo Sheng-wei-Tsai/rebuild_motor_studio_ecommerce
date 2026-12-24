@@ -1,7 +1,7 @@
-"""The three machines of the tools section, at one scale: tyre changer, motorcycle lift, wheel balancer.
+"""The two machines of the tools section, at one scale: tyre changer and motorcycle lift.
 Typical equipment of each kind, drawn after the official manuals and catalogues listed in README.md; no particular model.
 
-    blender -b -P scripts/chest/machines.py -- --out DIR [--shapely DIR] [--samples 192] [--only machines,changer,lift,balancer]
+    blender -b -P scripts/chest/machines.py -- --out DIR [--shapely DIR] [--samples 192] [--only machines,changer,lift]
 """
 import argparse
 import math
@@ -16,7 +16,7 @@ args.add_argument("--out", required=True)
 args.add_argument("--shapely", default="")
 args.add_argument("--samples", type=int, default=192)
 args.add_argument("--scale", type=float, default=1)
-args.add_argument("--only", default="machines,changer,lift,balancer")
+args.add_argument("--only", default="machines,changer,lift")
 args = args.parse_args(sys.argv[sys.argv.index("--") + 1:])
 sys.path[:0] = [p for p in (args.shapely, os.path.dirname(os.path.abspath(__file__))) if p]
 from shapes import *  # noqa: E402,F403
@@ -28,8 +28,6 @@ MATERIALS.update({
     "machine-red": ((0.50, 0.006, 0.018), 0, 0.3, 0.6),
     "machine-black": ((0.020, 0.0205, 0.023), 0, 0.36, 0.25),
     "cast": ((0.42, 0.43, 0.45), 1, 0.42, 0),
-    "display": ((0.02, 0.022, 0.026), 0, 0.08, 1),
-    "key": ((0.22, 0.225, 0.235), 0, 0.5, 0),
     "white": ((0.82, 0.82, 0.80), 0, 0.4, 0),
     "floor": ((0.026, 0.027, 0.030), 0, 0.4, 0),
 })
@@ -136,91 +134,6 @@ def changer():
     return obs + bolts([(-2.15, -2.72, 5.55), (2.15, -2.72, 5.55), (-2.15, -2.72, 3.95), (2.15, -2.72, 3.95)], 0.09)
 
 
-def wheel(r=3.15):
-    """A laced motorcycle wheel with its axle along x, centred."""
-    c = "chrome"
-    tread = [(-0.62, r - 0.5), (-0.72, r - 0.34), (-0.66, r - 0.14), (-0.42, r - 0.03), (0, r), (0.42, r - 0.03), (0.66, r - 0.14), (0.72, r - 0.34), (0.62, r - 0.5)]
-    side = [(-0.44, r - 0.98), (-0.56, r - 0.9)]
-    obs = [
-        lathe([(-0.4, r - 1.0), *side, *tread, (0.56, r - 0.9), (0.44, r - 0.98), (0.4, r - 1.0), (0.3, r - 0.94), (-0.3, r - 0.94), (-0.4, r - 1.0)], "tyre", 160),
-        lathe([(-0.47, r - 0.92), (-0.5, r - 0.98), (-0.44, r - 1.04), (-0.22, r - 1.1), (-0.14, r - 1.2), (0.14, r - 1.2), (0.22, r - 1.1), (0.44, r - 1.04), (0.5, r - 0.98), (0.47, r - 0.92), (0.4, r - 0.9), (0.2, r - 1.02), (-0.2, r - 1.02), (-0.4, r - 0.9), (-0.47, r - 0.92)], c, 160),
-        lathe([(-0.62, 0.3), (-0.6, 0.5), (-0.5, 0.52), (-0.45, 0.34), (0.45, 0.34), (0.5, 0.52), (0.6, 0.5), (0.62, 0.3)], "aluminium", 64),
-    ]
-    n = 36
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        s = -1 if i % 2 else 1
-        b = a + (0.55 if i % 4 < 2 else -0.55)
-        obs.append(tube([(s * 0.55, 0.45 * math.cos(a), 0.45 * math.sin(a)), (s * 0.06, (r - 1.16) * math.cos(b), (r - 1.16) * math.sin(b))], 0.021, c, 8, False))
-    # tread blocks: grooves cut to the left and right in turn
-    for i in range(56):
-        a = 360 * i / 56
-        s = -1 if i % 2 else 1
-        g = turned(block(0.62, 0.05, 0.05, "inside", (0, 0, 0), 0.0), 0, s * 13, 24 * s, at=(s * 0.33, 0, r - 0.055))
-        obs.append(turned(g, a))
-    return obs
-
-
-def balancer():
-    red, black = "machine-red", "machine-black"
-    foot = Polygon([(-3.0, 0.0), (0.4, 0.0), (0.4, 7.2), (-0.8, 7.2), (-3.0, 1.7)])
-    obs = [
-        upright(foot, 3.6, red, -1.8, 0.06), block(2.0, 3.0, 7.0, red, (1.2, 0.15, 0.2), 0.05), block(5.4, 4.6, 0.55, red, (2.4, -0.2, 0.1), 0.08),
-        # black body with the wordmark
-        upright(Polygon([(-3.3, 7.9), (0.35, 7.9), (0.35, 6.2), (-0.8, 6.0), (-1.55, 4.7)]), 3.3, black, -1.65, 0.06),
-        block(2.3, 2.6, 1.3, black, (1.55, 0.1, 6.2), 0.16, 3),
-        block(1.3, 0.7, 0.2, black, (2.6, -2.75, 0.32), 0.08),
-        *[block(0.06, 0.55, 0.03, "rubber", (2.15 + i * 0.15, -2.78, 0.51), 0) for i in range(7)],
-    ]
-    mark = stand(logo(1.4, "white", 0, 0.02))
-    mark.data.transform(Matrix.Translation((-2.02, -1.67, 7.3)))
-    obs.append(mark)
-    obs += bolts([(0.05, -1.82, 6.7), (0.05, -1.82, 6.1), (0.05, -1.82, 5.5)], 0.08)
-    # weight tray: drawn flat, then tipped towards the mechanic
-    outline = Polygon([(-3.6, -0.9), (-2.4, -1.9), (1.7, -1.9), (2.35, -1.2), (2.35, 1.75), (1.9, 2.1), (-3.7, 2.1), (-4.25, 1.5)])
-    holes = [box(-3.55 + i * 1.16, 0.62, -2.52 + i * 1.16, 1.72) for i in range(3)] + [box(-3.2 + i * 1.12, -0.62, -2.2 + i * 1.12, 0.45) for i in range(3)]
-    dish = Polygon([(-2.0, -1.62), (1.35, -1.62), (1.35, -0.86), (-2.6, -0.86)])
-    cup = circle(-3.0 + 3.35, 1.18, 0.4, 24)
-    top = outline.difference(unary_union([h.buffer(-0.07).buffer(0.07) for h in [*holes, dish, cup]]))
-    tray = [plate(top, 0.85, black, 0, 0.07, 3), plate(outline.buffer(-0.08), 0.12, black, -0.05, 0.03)]
-    tray += [block(0.1, 0.62, 0.05, "rubber", (-1.9 + i * 0.27, -1.24, 0.08), 0) for i in range(12)]
-    # console
-    con = [block(1.95, 1.75, 0.5, black, (0, 0, 0), 0.1, 3), block(1.6, 0.68, 0.03, "display", (0, 0.4, 0.49), 0.02)]
-    con += [block(0.27, 0.15, 0.05, "key" if (i, j) != (4, 1) else red, (-0.62 + i * 0.31, -0.2 - j * 0.25, 0.49), 0.03) for i in range(5) for j in range(2)]
-    seg = [text_line("0.00", 0.34, (-0.38, 0.4, 0.525)), text_line("0.00", 0.34, (0.4, 0.4, 0.525))]
-    tray += [turned(o, 24, at=(1.28, 0.85, 0.72)) for o in con + seg]
-    obs += [turned(o, 24, at=(-0.1, 0.0, 8.15)) for o in tray]
-    # shaft, wheel, quick nut
-    obs += [
-        lathe([(2.6, 0.62), (2.7, 0.7), (3.3, 0.7), (3.4, 0.55), (3.5, 0.36)], black, 48, at=(0, 0.1, 6.85)),
-        lathe([(3.4, 0.36), (4.1, 0.36), (4.15, 0.16), (6.9, 0.16), (6.95, 0.12)], "chrome", 40, at=(0, 0.1, 6.85)),
-        lathe([(5.0, 0.55), (5.1, 0.62), (5.45, 0.5), (5.7, 0.3)], black, 40, at=(0, 0.1, 6.85)),
-        *[turned(o, 90 * i + 20, at=(0, 0.1, 6.85)) for i in range(2) for o in [bar((5.55, 0, -0.8), (5.55, 0, 0.8), 0.24, 0.2, black, 0.07)]],
-        # the arm that measures the distance
-        lathe([(1.9, 0.09), (3.3, 0.09)], "chrome", 20, at=(0, -1.05, 8.0)), lathe([(3.3, 0.16), (3.4, 0.2), (3.6, 0.2), (3.7, 0.1)], "rubber", 24, at=(0, -1.05, 8.0)),
-    ]
-    return obs + [turned(o, 7, at=(4.55, 0.1, 6.85)) for o in wheel()]
-
-
-def text_line(value, size, at):
-    cu = bpy.data.curves.new("digits", "FONT")
-    cu.body, cu.size, cu.align_x, cu.align_y, cu.extrude = value, size, "CENTER", "CENTER", 0.002
-    ob = bpy.data.objects.new("digits", cu)
-    bpy.context.collection.objects.link(ob)
-    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    bpy.data.objects.remove(ob)
-    ob = bpy.data.objects.new("digits", me)
-    bpy.context.collection.objects.link(ob)
-    ob.data.transform(Matrix.Translation(at))
-    m = bpy.data.materials.get("led") or bpy.data.materials.new("led")
-    m.use_nodes = True
-    b = m.node_tree.nodes["Principled BSDF"]
-    b.inputs["Emission Color"].default_value, b.inputs["Emission Strength"].default_value = (1, 0.06, 0.04, 1), 2.6
-    ob.data.materials.clear()
-    ob.data.materials.append(m)
-    return ob
-
-
 def lift(h=7.4):
     """Scissor table: a frame on the floor, crossed legs, a plate of 220 by 80 cm with a wheel clamp and a ramp."""
     black = "machine-black"
@@ -292,18 +205,18 @@ def studio(x, wide):
 
 sc = cycles(args.samples)
 sc.view_settings.exposure = 0
-MAKE = dict(changer=(changer, -18.6, 0, 16), lift=(lift, -0.4, 2.0, -13), balancer=(balancer, 17.6, 0, -34))
+MAKE = dict(changer=(changer, -13.6, 0, 16), lift=(lift, 6.2, 1.5, -13))
 for name in args.only.split(","):
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
     if name == "machines":
         for make, x, y, turn in MAKE.values():
             place(make(), x, y, turn)
-        studio(0, 46)
-        shot(name, 3000, 1300, (0, -84, 15), (0, 0, 8.7), 56)
+        studio(0, 38)
+        shot(name, 3000, 1300, (0, -80, 15), (0, 0, 9.4), 58)
     else:
         make, x, y, turn = MAKE[name]
         place(make(), 0, 0, turn)
         wide = name == "lift"
         studio(0, 34 if wide else 24)
-        shot(name, 1400, 1050 if wide else 1400, (0, -58, 14), (-0.6 if wide else 0.6, 0, 4.4 if wide else 8.6 if name == "changer" else 5.4), 74 if wide else 92 if name == "changer" else 118)
+        shot(name, 1400, 1050 if wide else 1400, (0, -58, 14), (-0.6 if wide else 0.6, 0, 4.4 if wide else 8.6), 74 if wide else 92)

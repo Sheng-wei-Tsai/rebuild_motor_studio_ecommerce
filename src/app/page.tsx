@@ -24,7 +24,6 @@ const others = cases.filter((c) => c !== carburetor && c !== vespa);
 const machines = [
   { id: "changer", name: "電動拆胎機", note: "轉盤夾住鋼圈，拆裝頭把胎唇一圈翻出來，不必用撬棒硬扳，鋼圈不容易刮傷。", width: 1200, height: 1200 },
   { id: "lift", name: "機車升降台", note: "整台車升到順手的高度，底盤和輪子看得到也碰得到。", width: 1400, height: 1050 },
-  { id: "balancer", name: "車輪平衡機", note: "轉動輪子，量出哪一側偏重，再貼上配重，跑快時車頭才不抖。", width: 1200, height: 1200 },
 ];
 
 function HomeTitle() {
@@ -97,7 +96,7 @@ export default function HomePage() {
         </div>
         <WrenchBench />
         <div className="machines">
-          <h3><span className="phrase">換輪胎、做平衡、</span><span className="phrase">把車升起來，</span><span className="phrase">各有專用的機器</span></h3>
+          <h3><span className="phrase">換輪胎、把車升起來，</span><span className="phrase">各有專用的機器</span></h3>
           <Image className="machines-all" src="/tools/machines.webp" alt="" width={2800} height={1213} sizes="100vw" />
           <ul>
             {machines.map((m) => (
