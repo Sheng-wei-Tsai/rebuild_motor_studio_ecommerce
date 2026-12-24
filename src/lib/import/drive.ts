@@ -20,12 +20,12 @@ const FOLDERS: Record<string, ImportKind> = { 維修日誌: "journal", 日誌: "
 
 type Config = { folderId: string; email: string; key: string };
 
-export function driveConfig(): Config | null {
-  const raw = process.env.GOOGLE_DRIVE_FOLDER_ID?.trim() ?? "";
+export function driveConfig(env: Record<string, string | undefined> = process.env): Config | null {
+  const raw = env.GOOGLE_DRIVE_FOLDER_ID?.trim() ?? "";
   // Pasting the whole address of the folder works too.
   const folderId = /\/folders\/([\w-]+)/.exec(raw)?.[1] ?? raw;
-  const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim() ?? "";
-  const key = (process.env.GOOGLE_SERVICE_ACCOUNT_KEY ?? "").replaceAll("\\n", "\n").trim();
+  const email = env.GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim() ?? "";
+  const key = (env.GOOGLE_SERVICE_ACCOUNT_KEY ?? "").replaceAll("\\n", "\n").trim();
   return /^[\w-]{10,}$/.test(folderId) && email.endsWith(".gserviceaccount.com") && key.includes("PRIVATE KEY") ? { folderId, email, key } : null;
 }
 

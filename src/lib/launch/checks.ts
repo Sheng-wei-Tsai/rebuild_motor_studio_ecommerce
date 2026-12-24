@@ -1,17 +1,21 @@
 import { shopInfo } from "@/lib/data";
+import { driveConfig } from "@/lib/import/drive";
 
 const settings = [
   "NEXT_PUBLIC_SITE_URL", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY",
   "LINE_CHANNEL_SECRET", "LINE_CHANNEL_ACCESS_TOKEN", "LINE_OFFICIAL_ACCOUNT_ID",
-  "LINE_OWNER_USER_IDS", "JOURNAL_SHORTCUT_TOKEN", "JOURNAL_ADMIN_TOKEN",
+  "LINE_OWNER_USER_IDS", "LINE_STAFF_GROUP_IDS", "JOURNAL_SHORTCUT_TOKEN", "JOURNAL_ADMIN_TOKEN",
   "GEMINI_API_KEY", "SHOP_SOCIAL_URLS", "GOOGLE_PLACES_ID", "GOOGLE_PLACES_API_KEY",
   "GOOGLE_REVIEW_URL", "GOOGLE_MAPS_URL", "NOTIFICATION_EMAIL_TO", "NOTIFICATION_EMAIL_FROM",
+  "INSTAGRAM_PUBLISH_ENABLED", "INSTAGRAM_ACCESS_TOKEN", "GOOGLE_DRIVE_FOLDER_ID", "GOOGLE_SERVICE_ACCOUNT_EMAIL",
+  "GOOGLE_SERVICE_ACCOUNT_KEY", "CRON_SECRET",
 ] as const;
 
 const tables = {
   "001": ["material_parts", "material_fitments", "material_movements"],
   "002": ["line_webhook_events", "line_bindings", "journal_drafts", "journal_photos"],
   "003": ["marketing_channel_events"],
+  "006": ["line_sessions", "vehicles", "vehicle_photos", "instagram_posts", "instagram_account", "post_devices", "post_links", "album_items"],
 };
 
 const supabaseDocs = "https://supabase.com/docs/guides/database/postgres/row-level-security";
@@ -75,6 +79,26 @@ export async function launchChecks(env: Env = process.env, transport: typeof fet
     }
   });
 
+  // The token itself is renewed into instagram_account, so its end date is there, not in the settings.
+  const instagram = async (): Promise<Check> => {
+    const name = "Instagram · #P7-4";
+    const docs = "https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/content-publishing/";
+    const site = /^https:\/\/(?!localhost|127\.|example\.)/.test(env.NEXT_PUBLIC_SITE_URL?.trim() ?? "");
+    if (!configured.INSTAGRAM_ACCESS_TOKEN || env.INSTAGRAM_PUBLISH_ENABLED !== "true" || !site || !url || !key)
+      return row(name, "未設定", "備妥 IG 專業帳號、含 instagram_business_content_publish 的長效權杖、公開 https 網址與 Supabase 006，再把 INSTAGRAM_PUBLISH_ENABLED 設為 true。只發自己的帳號不需送審，也不需粉專。", docs);
+    try {
+      const res = await read(`${url}/rest/v1/instagram_account?select=expires_at&limit=1`, { apikey: key, Authorization: `Bearer ${key}` });
+      const [saved] = res.ok ? await res.json() : [];
+      if (!res.ok) return row(name, "連線失敗", "讀不到帳號資料表，請先確認 Supabase 006。", docs);
+      if (!saved) return row(name, "就緒", "設定齊全，發第一篇時會確認帳號。", docs);
+      return Date.parse(saved.expires_at) > Date.now()
+        ? row(name, "就緒", "權杖有效，會自動更新。發文結果看 /admin/journal 與 /admin/vehicles。", docs)
+        : row(name, "連線失敗", "權杖已過期，請重新產生並更新 INSTAGRAM_ACCESS_TOKEN。", docs);
+    } catch {
+      return row(name, "連線失敗", "確認 Supabase 連線。", docs);
+    }
+  };
+
   const line = [
     { name: "LINE Bot 與公開 ID", endpoint: "info" },
     { name: "LINE Webhook", endpoint: "channel/webhook/endpoint" },
@@ -111,8 +135,12 @@ export async function launchChecks(env: Env = process.env, transport: typeof fet
     checks.push(row("Google Places · fallback", "連線失敗", "檢查配額、地點與 API 權限。", placesDocs));
   else
     checks.push(row("Google Places", "就緒", mode === "google" ? "最近顯示 Google 評分，請留意配額。" : "設定齊全，本執行個體尚無近期顯示紀錄。請核對前台。", placesDocs));
-  checks.push(row("Instagram · #P7-4", "未設定",
-    "連結 IG 專業帳號與 Facebook 粉專、申請 Meta App 的 instagram_content_publish 審核，備妥 IG user ID、長效權杖、CRON_SECRET、Supabase 002 與公開 journal-photos。自動發布待開發。",
-    "https://developers.facebook.com/docs/instagram-platform/content-publishing/"));
+  checks.push(row("共用資料夾 · 選用", driveConfig(env) ? "就緒" : "未設定",
+    driveConfig(env) ? "在手機發文頁按「檢查有沒有新照片」確認讀得到。" : "不用也能發文。要用時備妥資料夾 ID、服務帳號信箱與金鑰。",
+    "https://developers.google.com/workspace/drive/api/guides/about-sdk"));
+  checks.push(row("每日排程", configured.CRON_SECRET ? "就緒" : "未設定",
+    configured.CRON_SECRET ? "確認 /api/cron/sync 與 /api/cron/booking-retention 已在 Vercel 執行成功。" : "設定 CRON_SECRET。沒有排程，Instagram 重試與權杖更新只會在有人發文時執行。",
+    "https://vercel.com/docs/cron-jobs/manage-cron-jobs"));
+  checks.push(await instagram());
   return { configured, checks };
 }
