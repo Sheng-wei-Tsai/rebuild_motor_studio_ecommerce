@@ -111,7 +111,7 @@
 .factory-choose fieldset :checked + span {border-color:var(--sign)}
 .factory-choose fieldset :focus-visible + span {outline:3px solid var(--focus);outline-offset:-3px}
 .factory-model {display:grid;gap:4px}
-.factory-model select {width:100%;min-width:0;min-height:52px;padding:0 12px;border:1px solid var(--ink);border-radius:0;background:#fff;color:var(--ink);font:600 1.0625rem var(--body)}
+.factory-model select {width:100%;min-width:0;min-height:52px;padding:0 12px;border:1px solid var(--ink);border-radius:0;background:#fff;color:var(--ink);font:600 1.0625rem var(--body);text-overflow:ellipsis}
 .factory-answer dl {display:flex;flex-wrap:wrap;gap:8px 44px;margin:0}
 .factory-answer dt {font:700 .9375rem var(--body);letter-spacing:0}
 .factory-answer dd {margin:0;font-size:clamp(2.1rem,1.4rem + 2.2vw,3.4rem);line-height:1.15}
@@ -153,8 +153,8 @@
   .tyre-dial {padding-inline:24px}
   .factory {grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.86fr);margin-inline:0;padding:clamp(30px,3.4vw,52px)}
   .factory-head {grid-column:1/3}
-  .factory-choose {align-content:start}
-  .factory-answer {min-height:278px}
+  .factory-choose {grid-column:1;align-content:start}
+  .factory-answer {grid-column:2;min-height:278px}
   .factory-label {grid-column:3;grid-row:1/3;align-self:start}
   .factory .stock-list {grid-column:1/-1}
   .tyre-lines section {grid-template-columns:minmax(150px,.5fr) 1fr 1fr;column-gap:32px}
