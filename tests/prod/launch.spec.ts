@@ -32,7 +32,8 @@ for (const path of ["/journal", "/journal/known-post"]) {
 test("launch report is private and fails closed", async ({ request, page }, info) => {
   const headers = { Authorization: `Bearer ${process.env.PW_LAUNCH_ADMIN}` };
   for (const path of ["/admin/launch", "/api/admin/launch"]) {
-    for (const [port, status] of [[3117, 401], [3118, 503]]) {
+    const base = Number(process.env.PW_PROD_PORT ?? 3117);
+    for (const [port, status] of [[base, 401], [base + 1, 503]]) {
       const denied = await request.get(`http://127.0.0.1:${port}${path}`);
       expect(denied.status()).toBe(status);
       expect(await denied.text()).not.toMatch(/material_parts|SUPABASE|journal-photos/);
