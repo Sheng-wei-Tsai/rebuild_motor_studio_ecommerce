@@ -83,8 +83,8 @@ export function Spray({ before, after, width, height }: Props) {
     };
 
     const size = () => {
+      if (!button.clientWidth) return; // not on the page yet: a width of 0 would turn the aim into NaN
       unit = button.clientWidth;
-      if (!unit) return;
       const dpr = Math.min(devicePixelRatio, 2);
       sprayer?.resize(unit * dpr);
       ratio = Math.min(dpr, 1.5);
@@ -168,7 +168,7 @@ export function Spray({ before, after, width, height }: Props) {
 
     const hit = { x: 0.5, y: 0.5 };
     const run = (now: number) => {
-      const dt = Math.min(0.04, (now - last) / 1000 || 0.016);
+      const dt = Math.min(0.04, Math.max(0, now - last) / 1000 || 0.016); // the first frame may be stamped before last
       last = now;
       const tall = button.clientHeight / unit;
       for (const k of keys) {
