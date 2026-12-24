@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { contentDecisions, shopInfo } from "../../src/lib/data";
 
 test("home page exposes primary navigation and CTAs", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { level: 1, name: "天母機車維修保養 與排氣定檢站" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "天母機車維修保養＆排氣定檢站" })).toBeVisible();
   const main = page.getByRole("main");
   await expect(main.getByRole("link", { name: "預約進廠" })).toHaveAttribute("href", "/booking");
   await expect(main.getByRole("link", { name: "打電話" })).toHaveAttribute("href", shopInfo.telHref);
@@ -65,4 +65,82 @@ test("help widget answers a quick reply and links only to live pages", async ({ 
   ]);
   await dialog.getByRole("button", { name: /營業時間/ }).click();
   await expect(dialog.getByText(/週一/)).toBeVisible();
+});
+
+/** Where the enlarged row stands: the scale of the picture, and the middle can in the window. */
+const zoom = (page: Page) => page.evaluate(() => {
+  const cam = document.querySelector(".walk-pin > .walk-cam")!;
+  const shot = document.querySelector(".walk-shot")!;
+  return { scale: new DOMMatrixReadOnly(getComputedStyle(cam).transform).a, sharp: Number(getComputedStyle(shot).opacity) };
+});
+const scrollToEndOfWalk = (page: Page) => page.evaluate(() => {
+  const walk = document.querySelector(".walk-from")!.getBoundingClientRect();
+  scrollTo({ top: scrollY + walk.bottom - innerHeight - 40, behavior: "instant" });
+});
+
+test("scrolling walks up to the cans on the bench, and the keyboard brings the bench back", async ({ page }) => {
+  await page.goto("/");
+  expect((await zoom(page)).scale).toBeCloseTo(1, 2);
+  await scrollToEndOfWalk(page);
+  await expect.poll(async () => (await zoom(page)).scale).toBeGreaterThan(2.4);
+  expect((await zoom(page)).sharp).toBeCloseTo(1, 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  // someone tabbing back through the page has to see what is focused
+  await page.locator('details[data-drawer="errands"] summary').focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator('details[data-drawer="two-stroke-overhaul"] summary')).toBeInViewport();
+  await expect.poll(async () => (await zoom(page)).scale).toBeCloseTo(1, 2);
+});
+
+test.describe("reduced motion", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+  test("the bench stays as it is while the page scrolls past", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => scrollTo({ top: 400, behavior: "instant" }));
+    await expect(page.locator(".walk-shot")).toBeHidden();
+    expect((await zoom(page)).scale).toBe(1);
+  });
+});
+
+test("the wrench clicks at the set torque, and a socket that is too big rounds the bolt", async ({ page }) => {
+  await page.goto("/");
+  const wrench = page.locator(".bench-wrench");
+  await wrench.scrollIntoViewIfNeeded();
+  const handle = wrench.getByRole("slider", { name: "拉扳手" });
+  await handle.focus();
+  await handle.fill("30");
+  await expect(wrench).toContainText("還沒鎖緊");
+  await handle.fill("59");
+  await handle.press("ArrowRight");
+  await expect(handle).toHaveAttribute("aria-valuetext", "扭力到了，停手");
+  await handle.fill("95");
+  await expect(wrench).toContainText("鎖過頭了");
+
+  await wrench.getByRole("radio", { name: "大了一號" }).check({ force: true });
+  await handle.fill("20");
+  await expect(wrench).toContainText("空轉");
+  await handle.fill("50");
+  await expect(wrench).toContainText("只有六個角受力");
+  await handle.fill("80");
+  await handle.fill("50");
+  await expect(wrench).toContainText("角磨圓了"); // the damage stays
+  await wrench.getByRole("radio", { name: "剛好" }).check({ force: true });
+  await expect(wrench).toContainText("還沒鎖緊");
+});
+
+test("the handle of the wrench can be pulled with a mouse", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "mobile", "mouse only");
+  await page.goto("/");
+  const wrench = page.locator(".bench-wrench");
+  const handle = wrench.getByRole("slider", { name: "拉扳手" });
+  await handle.scrollIntoViewIfNeeded();
+  await handle.fill("0");
+  await page.waitForTimeout(700);
+  const box = (await wrench.locator(".wrench-grip").boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 240, { steps: 10 });
+  await page.mouse.up();
+  expect(Number(await handle.inputValue())).toBeGreaterThan(40);
 });
