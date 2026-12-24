@@ -7,6 +7,7 @@ import { FitInstrument, TorqueInstrument } from "@/components/home/Instruments";
 import { Lettering } from "@/components/Lettering";
 import { TrackedLink } from "@/components/marketing/TrackedLink";
 import { ShopPhoto } from "@/components/Photos";
+import { Stockroom } from "@/components/stockroom/Stockroom";
 import { cases } from "@/lib/cases-data";
 import { shopInfo } from "@/lib/data";
 import { directionsUrl } from "@/lib/hours";
@@ -67,6 +68,7 @@ export default function HomePage() {
       </section>
 
       <CarburetorBay />
+      <Stockroom />
 
       <section className="lacquer jobs" aria-labelledby="jobs">
         <div className="container">
