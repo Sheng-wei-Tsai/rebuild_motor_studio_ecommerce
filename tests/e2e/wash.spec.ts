@@ -150,7 +150,7 @@ test("the factory tyre of a bike comes from its manual, and names a maker only w
   await factory.locator(".factory-model select").selectOption({ label: "CYGNUS XR（GQR155）" });
   await expect(factory.locator(".factory-answer")).toContainText("110/70-12 47L");
   await expect(factory.getByAltText(/MA-R1N/)).toBeVisible();
-  await factory.getByText("光陽", { exact: true }).first().click();
+  await factory.getByRole("radio", { name: "光陽" }).check();
   await expect(factory.locator(".factory-answer")).toContainText("沒有寫輪胎廠牌，請洽門市");
   await expect(factory.locator(".factory-label")).toHaveCount(0);
   await expect(factory.locator(".factory-answer a")).toHaveAttribute("href", /^https:\/\/www\.kymco\.com\.tw\/.+#page=\d+$/);
@@ -158,11 +158,13 @@ test("the factory tyre of a bike comes from its manual, and names a maker only w
 
 test("journal filters narrow the list and can be undone", async ({ page }) => {
   await page.goto("/journal");
+  // The filters appear from the fourth post on. The shop starts with fewer; the posting tests before this one add some.
+  test.skip((await page.locator(".journal-filters").count()) === 0, "too few posts for the filters");
   const all = await page.locator(".journal-card").count();
   const pick = page.locator(".journal-filters .journal-row").first().getByRole("link").nth(1);
   const [name, count] = await pick.evaluate((a) => [a.firstChild!.textContent!, Number(a.querySelector("small")!.textContent)] as const);
   await pick.click();
-  await expect(page).toHaveURL(/[?&]bike=/);
+  await expect(page).toHaveURL(/[?&](bike|tag)=/); // the first row is the makes, or the jobs if there is only one make
   await expect(page.locator(".journal-found")).toHaveText(`${name}：${count} 篇`);
   await expect(page.locator(".journal-card")).toHaveCount(count);
   await page.locator(".journal-filters .journal-row").first().getByRole("link").first().click();
