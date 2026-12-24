@@ -1,27 +1,18 @@
-// LINE OA webhook: signature check -> per-event dedupe -> dispatch.
-// Owner (LINE_OWNER_USER_IDS) photos/notes become journal drafts; every other
-// follower is a rider and only ever gets guidance links.
+// LINE OA webhook: signature check -> claim each event -> answer LINE -> work.
+// Owners (LINE_OWNER_USER_IDS) post photos and notes (lib/line/owner.ts); every
+// other follower is a rider and only ever gets guidance links.
+//
+// LINE wants its 200 within two seconds, delivers photos of one batch as
+// separate events in any order, and may deliver an event twice. Hence: events
+// are claimed in the database first, the work runs after the response, and an
+// event is only marked done when it is.
 
 import { getBookingStore } from "@/lib/booking/store";
-import { ImagePrivacyError } from "@/lib/journal/exif";
-import {
-  appendNoteAndGeneratePreview,
-  addPhotoToDraft,
-  cancelDraft,
-  getActiveDraftForOwner,
-  getDraft,
-  getOrCreateTodayDraft,
-  markLineUnfollowed,
-  publishDraft,
-  recordWebhookEventOnce,
-  regenerateDraftCopy,
-  upsertLineBinding,
-} from "@/lib/journal/store";
-import { JournalError, type JournalDraft } from "@/lib/journal/types";
+import type { Fetch } from "@/lib/instagram/client";
+import { markLineUnfollowed, upsertLineBinding } from "@/lib/journal/store";
+import { JournalError } from "@/lib/journal/types";
 import { bookingActionReply, LINE_BOOKING_ACTIONS } from "@/lib/line/booking-messages";
 import {
-  buildDraftPreviewFlex,
-  fetchLineMessageContent,
   isOwnerLineUser,
   replyLineMessage,
   riderQuickReply,
@@ -31,11 +22,14 @@ import {
   type LineMessage,
   type LineTransport,
 } from "@/lib/line/client";
+import { claimEvent, claimStuckPhotos, finishEvent, type PhotoRef } from "@/lib/line/events";
+import { answerPhoto, dropUnsent, handleOwnerTap, handleOwnerText, storePhoto, type OwnerContext, type PhotoOutcome } from "@/lib/line/owner";
 
-type LineSource = { type: string; userId?: string };
+type LineSource = { type: string; userId?: string; groupId?: string; roomId?: string };
 type LineEvent = {
   type: string;
   webhookEventId?: string;
+  timestamp?: number;
   replyToken?: string;
   source?: LineSource;
   message?: {
@@ -44,10 +38,17 @@ type LineEvent = {
     text?: string;
     imageSet?: { id: string; index: number; total: number };
   };
+  unsend?: { messageId: string };
   postback?: { data: string };
 };
 
-export type WebhookDeps = { transport?: LineTransport };
+export type WebhookDeps = {
+  transport?: LineTransport;
+  /** Runs the work after the response has gone out. Without it, the response waits. */
+  defer?: (work: () => Promise<void>) => void;
+  fetch?: Fetch;
+  pause?: (ms: number) => Promise<void>;
+};
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -56,6 +57,20 @@ const json = (body: unknown, status = 200) =>
   });
 
 export const ownerRefFor = (userId: string) => `line:${userId}`;
+
+/** Photos downloaded and cleaned at the same time. Each can take tens of megabytes while it is worked on. */
+const AT_ONCE = 3;
+
+const staffGroups = () => (process.env.LINE_STAFF_GROUP_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+const inGroup = (e: LineEvent) => e.source?.type === "group" || e.source?.type === "room";
+const isStaffGroup = (e: LineEvent) => staffGroups().includes(e.source?.groupId ?? "");
+const isOwner = (e: LineEvent) => isOwnerLineUser(e.source?.userId);
+
+function photoOf(e: LineEvent): PhotoRef | null {
+  if (e.type !== "message" || e.message?.type !== "image" || !isOwner(e) || (inGroup(e) && !isStaffGroup(e))) return null;
+  const set = e.message.imageSet;
+  return { messageId: e.message.id, sentAt: e.timestamp ?? Date.now(), ...(set ? { setId: set.id, setIndex: set.index, setTotal: set.total } : {}) };
+}
 
 export async function handleLineWebhook(request: Request, deps: WebhookDeps = {}): Promise<Response> {
   const secret = process.env.LINE_CHANNEL_SECRET;
@@ -72,42 +87,138 @@ export async function handleLineWebhook(request: Request, deps: WebhookDeps = {}
     return json({ error: "invalid body" }, 400);
   }
 
-  let processed = 0;
+  const mine: LineEvent[] = [];
+  const lost: LineEvent[] = [];
   let duplicates = 0;
+  let busy = 0;
   for (const event of events) {
-    const id = event.webhookEventId;
-    if (id) {
-      const fresh = await recordWebhookEventOnce({
-        webhookEventId: id,
-        type: event.type,
-        sourceUserId: event.source?.userId ?? null,
-      });
-      if (!fresh) {
-        duplicates++;
-        continue;
-      }
+    if (!event.webhookEventId) {
+      mine.push(event);
+      continue;
     }
     try {
-      await handleEvent(event, deps);
-      processed++;
-    } catch (error) {
-      // Never log request bodies or user ids (docs/service-privacy.md).
-      console.error("line webhook event failed:", event.type, error instanceof Error ? error.name : "error");
+      const claim = await claimEvent(event.webhookEventId, event.type, event.source?.userId ?? null, photoOf(event));
+      if (claim === "mine") mine.push(event);
+      else if (claim === "busy") busy++;
+      else duplicates++;
+    } catch {
+      // No database. A rider still gets an answer; the shop's photos cannot be kept.
+      if (isOwner(event)) lost.push(event);
+      else mine.push(event);
     }
   }
-  // LINE retries on non-2xx; a verified delivery is always acknowledged.
-  return json({ ok: true, processed, duplicates });
+
+  const work = () => handleAll(mine, lost, deps);
+  if (deps.defer) deps.defer(work);
+  else await work();
+  // Not 2xx: LINE delivers these again later, if redelivery is switched on.
+  if (lost.length || busy) return json({ ok: false, processed: mine.length, duplicates, busy, lost: lost.length }, 503);
+  return json({ ok: true, processed: mine.length, duplicates });
+}
+
+async function handleAll(events: LineEvent[], lost: LineEvent[], deps: WebhookDeps) {
+  if (lost.length) {
+    console.error("line webhook: store unavailable");
+    await replyTo(lost[0], deps)([text("系統暫時收不到，剛才傳的沒有存下來。請過幾分鐘再傳一次。")]);
+  }
+  // Photos next to each other go together; everything else keeps its order.
+  for (let i = 0; i < events.length; ) {
+    let end = i;
+    while (end < events.length && photoOf(events[end])) end++;
+    if (end === i) await guard(events[i], () => handleEvent(events[i], deps));
+    else await inTurn(events.slice(i, end), AT_ONCE, (e) => handlePhoto(e, deps));
+    i = Math.max(end, i + 1);
+  }
+  await rescue(events, deps);
+}
+
+async function inTurn<T>(items: T[], width: number, run: (item: T) => Promise<void>) {
+  const queue = [...items];
+  await Promise.all(Array.from({ length: Math.min(width, queue.length) }, async () => {
+    for (let item = queue.shift(); item !== undefined; item = queue.shift()) await run(item);
+  }));
+}
+
+/** Never log request bodies or user ids (docs/service-privacy.md). */
+const complain = (event: LineEvent, error: unknown) =>
+  console.error("line webhook event failed:", event.type, error instanceof Error ? error.name : "error");
+
+async function guard(event: LineEvent, run: () => Promise<void>) {
+  let ok = true;
+  try {
+    await run();
+  } catch (error) {
+    ok = error instanceof JournalError;
+    if (!ok) complain(event, error);
+  }
+  if (event.webhookEventId) await finishEvent(event.webhookEventId, ok).catch((error) => complain(event, error));
+}
+
+const replyTo = (event: LineEvent, deps: WebhookDeps) => async (messages: LineMessage[]) => {
+  if (event.replyToken) await replyLineMessage(event.replyToken, messages, { transport: deps.transport });
+};
+
+function ownerContext(event: LineEvent, deps: WebhookDeps): OwnerContext {
+  const userId = event.source!.userId!;
+  return {
+    userId,
+    ownerRef: ownerRefFor(userId),
+    at: event.timestamp ?? Date.now(),
+    eventKey: event.webhookEventId ?? event.message?.id ?? String(event.timestamp),
+    group: inGroup(event),
+    transport: deps.transport,
+    fetch: deps.fetch,
+    pause: deps.pause,
+    reply: replyTo(event, deps),
+  };
+}
+
+async function handlePhoto(event: LineEvent, deps: WebhookDeps) {
+  const photo = photoOf(event)!;
+  const ctx = ownerContext(event, deps);
+  const outcome: PhotoOutcome = await storePhoto(photo, ctx);
+  try {
+    // Marked before answering: the answer waits for the whole batch to be marked.
+    if (event.webhookEventId) await finishEvent(event.webhookEventId, outcome.ok);
+    await answerPhoto(photo, outcome, ctx);
+  } catch (error) {
+    complain(event, error);
+  }
+}
+
+/** Photos whose server stopped half way are fetched again whenever the same person writes. */
+async function rescue(events: LineEvent[], deps: WebhookDeps) {
+  const owner = events.find((e) => isOwner(e))?.source?.userId;
+  if (owner) await rescuePhotos(deps, owner).catch(() => console.error("line photo rescue failed"));
+}
+export async function rescuePhotos(deps: WebhookDeps, userId?: string): Promise<number> {
+  const stuck = await claimStuckPhotos(userId);
+  await inTurn(stuck, AT_ONCE, async (s) => {
+    const outcome = await storePhoto(s.photo, { ownerRef: ownerRefFor(s.userId), transport: deps.transport, pause: deps.pause });
+    await finishEvent(s.id, outcome.ok);
+  });
+  return stuck.length;
 }
 
 async function handleEvent(event: LineEvent, deps: WebhookDeps) {
   const userId = event.source?.userId;
-  const reply = async (messages: LineMessage[]) => {
-    if (event.replyToken) await replyLineMessage(event.replyToken, messages, { transport: deps.transport });
-  };
+  const reply = replyTo(event, deps);
   const base = siteUrl();
+  const owner = isOwner(event);
+  const body = (event.message?.text ?? "").trim();
+
+  // In a group the account speaks only when staff speak to it. An owner can ask
+  // for the group's id, to add it to the list; everything else stays silent.
+  if (inGroup(event)) {
+    if (!owner) return;
+    if (event.type === "message" && body === "群組ID") {
+      await reply([text(event.source?.groupId ? `這個群組的 ID：\n${event.source.groupId}\n${isStaffGroup(event) ? "已在名單內，可以直接在這裡傳照片。" : "請把它填進 LINE_STAFF_GROUP_IDS，才會收這個群組的照片。"}` : "這種聊天室不支援，請改用 LINE 群組。")]);
+      return;
+    }
+    if (!isStaffGroup(event)) return;
+  }
 
   if (event.type === "follow" && userId) {
-    await upsertLineBinding({ lineUserId: userId });
     await reply([
       {
         ...text(
@@ -116,19 +227,20 @@ async function handleEvent(event: LineEvent, deps: WebhookDeps) {
         quickReply: riderQuickReply(base),
       },
     ]);
+    await upsertLineBinding({ lineUserId: userId });
     return;
   }
   if (event.type === "unfollow" && userId) {
     await markLineUnfollowed(userId);
     return;
   }
-
-  const owner = isOwnerLineUser(userId);
+  if (event.type === "unsend" && event.unsend && owner && userId) {
+    await dropUnsent(event.unsend.messageId, ownerRefFor(userId));
+    return;
+  }
 
   if (event.type === "message" && event.message) {
-    const msg = event.message;
-    const body = (msg.text ?? "").trim();
-    if (msg.type === "text" && /^(我的ID|我的id|myid)$/i.test(body)) {
+    if (event.message.type === "text" && /^(我的ID|我的id|myid)$/i.test(body)) {
       await reply([text(userId ? `你的 LINE userId：\n${userId}` : "無法取得 userId（請在一對一聊天中傳送）。")]);
       return;
     }
@@ -141,16 +253,12 @@ async function handleEvent(event: LineEvent, deps: WebhookDeps) {
       ]);
       return;
     }
-    const ownerRef = ownerRefFor(userId);
-    if (msg.type === "image") {
-      await handleOwnerImage(event, ownerRef, deps, reply);
+    if (event.message.type === "text") {
+      await withAnswer(ownerContext(event, deps), (ctx) => handleOwnerText(body, ctx));
       return;
     }
-    if (msg.type === "text") {
-      await handleOwnerText(body, ownerRef, reply, base);
-      return;
-    }
-    await reply([text("目前只支援照片與文字。可傳施工照片、輸入一句說明，或回覆「預覽」。")]);
+    if (inGroup(event)) return;
+    await reply([text("目前只支援照片與文字。LINE 相簿讀不到，請從手機相簿選照片直接傳，或傳「發文」打開手機發文頁。")]);
     return;
   }
 
@@ -159,122 +267,23 @@ async function handleEvent(event: LineEvent, deps: WebhookDeps) {
       await reply([text("此操作僅限店家帳號。")]);
       return;
     }
-    await handleOwnerPostback(event.postback.data, reply, base);
+    const params = new URLSearchParams(event.postback.data);
+    if (Object.hasOwn(LINE_BOOKING_ACTIONS, params.get("action") ?? "")) {
+      await reply([text(await handleBookingPostback(params, base))]);
+      return;
+    }
+    await withAnswer(ownerContext(event, deps), (ctx) => handleOwnerTap(params, ctx));
   }
 }
 
-async function handleOwnerImage(
-  event: LineEvent,
-  ownerRef: string,
-  deps: WebhookDeps,
-  reply: (m: LineMessage[]) => Promise<void>,
-) {
-  const msg = event.message!;
-  const set = msg.imageSet;
-  const isLastOfSet = !set || set.index >= set.total;
+/** The shop always hears back, also when something broke. */
+async function withAnswer(ctx: OwnerContext, run: (ctx: OwnerContext) => Promise<unknown>) {
   try {
-    const content = await fetchLineMessageContent(msg.id, { transport: deps.transport });
-    const draft = await getOrCreateTodayDraft({ source: "line", ownerRef });
-    const { draft: next } = await addPhotoToDraft(draft.id, content);
-    if (isLastOfSet)
-      await reply([
-        text(
-          `已收第 ${next.photos.length} 張（已清除 GPS 定位）。可繼續傳照、輸入一句施工說明，或回覆「預覽」產生文章卡片。`,
-        ),
-      ]);
+    await run(ctx);
   } catch (error) {
-    const reason =
-      error instanceof ImagePrivacyError || error instanceof JournalError ? error.message : "照片下載失敗，請再傳一次。";
-    await reply([text(`這張照片沒有收進草稿：${reason}`)]);
-  }
-}
-
-function previewMessages(draft: JournalDraft, base: string, lead?: string): LineMessage[] {
-  const out: LineMessage[] = [];
-  if (lead) out.push(text(lead));
-  out.push(buildDraftPreviewFlex(draft, base));
-  return out;
-}
-
-async function handleOwnerText(
-  body: string,
-  ownerRef: string,
-  reply: (m: LineMessage[]) => Promise<void>,
-  base: string,
-) {
-  const active = await getActiveDraftForOwner(ownerRef);
-  if (/^(說明|help|指令)$/i.test(body)) {
-    await reply([
-      text(
-        "店家指令：\n・傳照片：加入今天的草稿（自動清除 GPS）\n・輸入一句施工說明：產生文章與 IG 文案\n・預覽／整理：重新產生預覽卡片\n・發布：發布最新預覽到官網\n・取消：取消目前草稿\n・我的ID：顯示你的 LINE userId",
-      ),
-    ]);
-    return;
-  }
-  if (/^(預覽|整理)$/.test(body)) {
-    if (!active) {
-      await reply([text("目前沒有收集中的草稿，先傳施工照片吧。")]);
-      return;
-    }
-    const draft = await appendNoteAndGeneratePreview(active.id);
-    await reply(previewMessages(draft, base));
-    return;
-  }
-  if (body === "發布") {
-    if (!active || active.status !== "preview_ready") {
-      await reply([text("沒有可發布的預覽。請先回覆「預覽」確認文章卡片。")]);
-      return;
-    }
-    await replyPublished(await safe(() => publishDraft(active.id, { confirmPrivacy: true })), reply, base, false);
-    return;
-  }
-  if (body === "取消") {
-    if (!active) {
-      await reply([text("目前沒有進行中的草稿。")]);
-      return;
-    }
-    await cancelDraft(active.id);
-    await reply([text(`已取消 ${active.batchDate} 的草稿（${active.photos.length} 張照片不會公開）。`)]);
-    return;
-  }
-  const draft = active ?? (await getOrCreateTodayDraft({ source: "line", ownerRef }));
-  const next = await appendNoteAndGeneratePreview(draft.id, body);
-  await reply(
-    previewMessages(
-      next,
-      base,
-      next.photos.length === 0 ? "已記下施工說明。接著傳施工照片，完成後回覆「預覽」。" : undefined,
-    ),
-  );
-}
-
-async function safe(fn: () => Promise<JournalDraft>): Promise<JournalDraft | string> {
-  try {
-    return await fn();
-  } catch (error) {
-    if (error instanceof JournalError) return error.message;
+    await ctx.reply([text(error instanceof JournalError ? error.message : "這次沒有完成，請再傳一次。如果一直不行，請到後台處理。")]).catch(() => null);
     throw error;
   }
-}
-
-async function replyPublished(
-  result: JournalDraft | string,
-  reply: (m: LineMessage[]) => Promise<void>,
-  base: string,
-  ig: boolean,
-) {
-  if (typeof result === "string") {
-    await reply([text(`無法發布：${result}`)]);
-    return;
-  }
-  const url = `${base}/journal/${result.slug}`;
-  await reply([
-    text(
-      ig
-        ? `✅ 官網已上線：\n${url}\n\n📣 IG 已排入待發布。Stage C 連結 Instagram 權杖後會自動發布；在那之前可到後台一鍵複製 IG 文案。`
-        : `✅ 已發布到官網：\n${url}`,
-    ),
-  ]);
 }
 
 /** Never throws: this delivery will not be retried, so the shop must hear about a failure. */
@@ -290,51 +299,4 @@ async function handleBookingPostback(params: URLSearchParams, base: string): Pro
     console.error("booking postback failed");
   }
   return `這次操作沒有完成，請稍後再按一次，或到後台處理：\n${base}/admin/bookings`;
-}
-
-async function handleOwnerPostback(data: string, reply: (m: LineMessage[]) => Promise<void>, base: string) {
-  const params = new URLSearchParams(data);
-  const action = params.get("action") ?? "";
-  if (Object.hasOwn(LINE_BOOKING_ACTIONS, action)) {
-    await reply([text(await handleBookingPostback(params, base))]);
-    return;
-  }
-  const draftId = params.get("draftId") ?? "";
-  const draft = draftId ? await getDraft(draftId) : null;
-  if (!draft) {
-    await reply([text("找不到這份草稿，可能已被刪除。")]);
-    return;
-  }
-  switch (action) {
-    case "publish_web":
-      await replyPublished(await safe(() => publishDraft(draft.id, { confirmPrivacy: true })), reply, base, false);
-      return;
-    case "publish_all":
-      await replyPublished(
-        await safe(() => publishDraft(draft.id, { confirmPrivacy: true, scheduleInstagram: true })),
-        reply,
-        base,
-        true,
-      );
-      return;
-    case "regenerate": {
-      const result = await safe(() => regenerateDraftCopy(draft.id));
-      await reply(typeof result === "string" ? [text(result)] : previewMessages(result, base, "已重新整理文案："));
-      return;
-    }
-    case "preview": {
-      const result = await safe(() => appendNoteAndGeneratePreview(draft.id));
-      await reply(typeof result === "string" ? [text(result)] : previewMessages(result, base));
-      return;
-    }
-    case "cancel": {
-      const result = await safe(() => cancelDraft(draft.id));
-      await reply([
-        text(typeof result === "string" ? result : `已取消草稿（${result.photos.length} 張照片不會公開）。`),
-      ]);
-      return;
-    }
-    default:
-      await reply([text("未知的操作。")]);
-  }
 }

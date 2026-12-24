@@ -1,4 +1,4 @@
-export type JournalSource = "line" | "shortcut" | "admin";
+export type JournalSource = "line" | "shortcut" | "admin" | "phone" | "album";
 export type JournalStatus = "collecting" | "preview_ready" | "published" | "cancelled";
 export type IgStatus = "not_configured" | "pending" | "published" | "skipped" | "failed";
 
@@ -13,7 +13,18 @@ export type JournalPhoto = {
   sortOrder: number;
   exifStripped: boolean;
   createdAt: string;
+  /** Arrival details, for order and for dropping repeats (lib/journal/photo.ts). */
+  sourceKey?: string | null;
+  sentAt?: number | null;
+  setId?: string | null;
+  setIndex?: number | null;
+  sha256?: string | null;
 };
+
+/** A genuine part the shop wrote down for this job. Never inferred from the text. */
+export type GenuinePart = { name: string; partNo?: string };
+/** The factory manual the shop says it followed. */
+export type ManualRef = { title: string; url?: string };
 
 export type JournalDraft = {
   id: string;
@@ -32,6 +43,9 @@ export type JournalDraft = {
   igHashtags: string[];
   igStatus: IgStatus;
   igMediaId: string | null;
+  igPermalink: string | null;
+  genuineParts: GenuinePart[];
+  manualRef: ManualRef | null;
   plateChecked: boolean;
   publishedAt: string | null;
   createdAt: string;
@@ -62,7 +76,8 @@ export class JournalError extends Error {
       | "privacy_unconfirmed"
       | "no_photos"
       | "too_many_photos"
-      | "invalid_input",
+      | "invalid_input"
+      | "stale_preview",
     message: string,
   ) {
     super(message);
@@ -88,6 +103,14 @@ export function isIsoDate(value: unknown): value is string {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
 
+const SOURCE_LABELS: Record<JournalSource, string> = {
+  line: "LINE 傳圖",
+  shortcut: "iPhone 相簿捷徑",
+  admin: "後台上傳",
+  phone: "手機發文頁",
+  album: "共用資料夾",
+};
+
 export function sourceLabel(source: JournalSource): string {
-  return source === "line" ? "LINE 傳圖" : source === "shortcut" ? "iPhone 相簿捷徑" : "後台上傳";
+  return SOURCE_LABELS[source];
 }
