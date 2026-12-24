@@ -86,6 +86,7 @@ export function wireChest(stage: HTMLElement, canvas: HTMLCanvasElement) {
       void scene?.prepare(id);
       suppress = false;
       if (e.pointerType === "touch" || e.button || d.open) return;
+      front.setPointerCapture(e.pointerId); // now: a quick pull has left this thin front before its first move arrives
       from = e.clientY;
       pulled = 0;
     }, { signal });
@@ -93,7 +94,6 @@ export function wireChest(stage: HTMLElement, canvas: HTMLCanvasElement) {
       if (from === null) return;
       const by = e.clientY - from;
       if (!suppress && Math.abs(by) < 6) return;
-      if (!suppress) front.setPointerCapture(e.pointerId);
       suppress = true;
       pulled = Math.max(0, by) / (height() * 0.32);
       scene?.pull(id, pulled);
