@@ -6,10 +6,7 @@ and bends them to the same two shapes, with the sign's red band between two line
 It writes public/lettering/<id>.svg in white, <id>-ink.svg in black, and their sizes
 to src/lib/lettering.json.
 
-    uv run --with fonttools --with shapely python scripts/brand/lettering.py path/to/WDXLLubrifontTC-Regular.ttf
-
-In a keel line "&" stands in a red tab that hangs from the band, cut to the same keel. It is drawn here, with the
-stroke of the characters: the font's own is too light beside them.
+    uv run --with fonttools python scripts/brand/lettering.py path/to/WDXLLubrifontTC-Regular.ttf
 
 Add a title to TITLES, run it again, and use <Lettering id="..."/>.
 """
@@ -18,12 +15,9 @@ import os
 import sys
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.ttLib import TTFont
-from shapely.geometry import LineString
 
 # id: list of (text, shape). roof: rises to the middle. keel: hangs to the middle. flat: straight.
 TITLES = {
-    "home": [("天母機車維修保養", "roof"), ("&排氣定檢站", "keel")],
-    "home-tall": [("天母機車", "roof"), ("維修保養", "flat"), ("&排氣定檢站", "keel")],
     "services": [("服務項目", "roof")],
     "cases": [("施工案例", "roof")],
     "journal": [("今天，在天母", "roof"), ("修了什麼", "keel")],
@@ -51,25 +45,8 @@ glyphs, cmap = font.getGlyphSet(), font.getBestCmap()
 SCALE = EM / font["head"].unitsPerEm
 
 
-AMP, TAB_GAP = 900, 96  # width of the tab with the ampersand, and the space after it
-
-
 def width_of(text):
-    return sum(AMP + TAB_GAP if c == "&" else glyphs[cmap[ord(c)]].width * SCALE for c in text)
-
-
-def ampersand():
-    """One heavy stroke with squarish bowls, like the characters. In units of the em, foot at -BASE."""
-    centre = [(742, 74), (610, 226), (300, 556), (262, 640), (286, 738), (384, 776), (482, 740), (512, 652), (468, 566), (262, 396), (186, 300), (178, 180), (252, 84), (400, 66), (536, 122), (640, 240), (700, 392)]
-    pts = []
-    for i in range(len(centre) - 1):  # a smooth line through all of them
-        a, b, c, d = (centre[max(0, min(len(centre) - 1, i + k))] for k in (-1, 0, 1, 2))
-        for t in (j / 12 for j in range(12)):
-            pts.append(tuple(0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t**3) for n in (0, 1)))
-    shape = LineString([*pts, centre[-1]]).buffer(66, 12, cap_style=2, join_style=1)
-    shape = shape.buffer(-20, 8).buffer(40, 8).buffer(-20, 8).simplify(1.2)
-    k = 0.94
-    return [[(((x - 440) * k + AMP / 2, (y - 420) * k + 452 - BASE), ((u - 440) * k + AMP / 2, (v - 420) * k + 452 - BASE)) for (x, y), (u, v) in zip(r.coords, r.coords[1:])] for r in (shape.exterior, *shape.interiors)]
+    return sum(glyphs[cmap[ord(c)]].width * SCALE for c in text)
 
 
 def lerp(a, b, t):
@@ -142,12 +119,9 @@ def line(text, shape, width):
         # y runs down in SVG. A keel hangs from its flat top instead.
         return (p[0], top - y) if shape != "keel" else (p[0], CAP * k * h - y)
 
-    out, x, tab = [], 0, None
+    out, x = [], 0
     for c in text:
-        if c == "&":
-            right = AMP * k
-            tab = [(x, 0), (x + right, 0), bend((x + right, 0)), bend((x, 0))]
-        for contour in ampersand() if c == "&" else segments(c):
+        for contour in segments(c):
             pts = [tuple((p[0] * k + x, (p[1] + BASE) * k) for p in s) for s in contour]
             parts = [q for s in pts for q in split(s, total / 2)]
             d = "M%d %d" % tuple(round(v) for v in bend(parts[0][0]))
@@ -158,12 +132,12 @@ def line(text, shape, width):
                 d += op + "".join(("" if i == 0 or v < 0 else " ") + str(v) for i, v in enumerate(rel))
             out.append(d + "Z")
         x += width_of(c) * k
-    return "".join(out), total, top, tab
+    return "".join(out), total, top
 
 
-def svg(w, h, lines, bands, tabs, colour, pad):
+def svg(w, h, lines, bands, colour, pad):
     body = "".join(f'<path transform="translate(0 {y})" d="{d}"/>' for y, d in lines)
-    bars = "".join(f'<path fill="{RED}" d="M0 {y}h{w}v{BAND}H0z"/>' for y in bands) + "".join(f'<path fill="{RED}" d="{d}"/>' for d in tabs)
+    bars = "".join(f'<path fill="{RED}" d="M0 {y}h{w}v{BAND}H0z"/>' for y in bands)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-pad} {-pad} {w + 2 * pad} {h + 2 * pad}">{bars}'
             f'<g fill="{colour}" stroke="{colour}" stroke-width="{STROKE}" stroke-linejoin="round">{body}</g></svg>')
 
@@ -174,12 +148,9 @@ os.makedirs("public/lettering", exist_ok=True)
 for name, lines in TITLES.items():
     # Every line is set to the same width, as on the sign.
     width = max(width_of(t) for t, _ in lines)
-    y, paths, bands, tabs = 0, [], [], []
+    y, paths, bands = 0, [], []
     for i, (text, shape) in enumerate(lines):
-        d, w, h, tab = line(text, shape, width)
-        if tab:  # from the band above it down to the keel, and a little past the feet of the letters
-            up, foot = round(-MARGIN - 1), 14
-            tabs.append("M" + "L".join(f"{round(px)} {round(y + py + (foot if n > 1 else up))}" for n, (px, py) in enumerate(tab)) + "z")
+        d, w, h = line(text, shape, width)
         paths.append((round(y), d))
         y += h
         if i < len(lines) - 1:
@@ -189,8 +160,8 @@ for name, lines in TITLES.items():
             else:
                 y += MARGIN * 2.1
     w, h = round(width), round(y)
-    pad = 40 if name.startswith("home") else 12  # room for the strokes that rise above the roof line
+    pad = 12  # room for the strokes that rise above the roof line
     for suffix, colour in (("", WHITE), ("-ink", INK)):
-        open(f"public/lettering/{name}{suffix}.svg", "w").write(svg(w, h, paths, bands, tabs, colour, pad))
+        open(f"public/lettering/{name}{suffix}.svg", "w").write(svg(w, h, paths, bands, colour, pad))
     result[name] = {"w": w + 2 * pad, "h": h + 2 * pad}
 json.dump(result, open("src/lib/lettering.json", "w"), ensure_ascii=False, indent=1)
