@@ -1,5 +1,6 @@
 /* One bike under the lights, on the shop's floor; drag to walk round it */
-.showroom {overflow:hidden;background:linear-gradient(#0000 0 calc(100% - 150px),#0003 calc(100% - 150px),#0000 calc(100% - 128px)),radial-gradient(46% 70% at 70% 34%,#c9c4b7b3,#fff0 78%),url(/assets/wall.webp) 0 0/150px,linear-gradient(var(--wall) 0 calc(100% - 150px),#4b4c4d calc(100% - 150px))}
+.showroom {overflow:hidden;background:linear-gradient(#0000 0 calc(100% - 150px),#0003 calc(100% - 150px),#0000 calc(100% - 128px)),radial-gradient(var(--glow,80% 34% at 56% 76%),#c9c4b7b3,#fff0 78%),url(/assets/wall.webp) 0 0/150px,linear-gradient(var(--wall) 0 calc(100% - 150px),#4b4c4d calc(100% - 150px))}
+@media (min-width:900px) {.showroom {--glow:46% 70% at 70% 34%}}
 .showroom .container {display:grid;gap:8px clamp(30px,4vw,70px);align-items:center;padding-block:clamp(34px,4.5vw,68px) 20px}
 .showroom h1 {max-width:min(440px,72vw)}
 .showroom p {margin-top:22px;max-width:28em}

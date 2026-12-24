@@ -1,5 +1,4 @@
 /* The logbook: a ruled page with the shop's red margin line, one line per job. */
-.journal-head {background:radial-gradient(56% 90% at 26% 6%,#b0ada496,#fff0 76%),url(/assets/wall.webp) 0 0/150px,var(--wall)}
 .journal-head .container {display:grid;gap:24px clamp(36px,6vw,90px);align-items:end;padding-block:clamp(36px,5vw,76px) clamp(34px,4.5vw,64px)}
 .journal-head p {max-width:34em}
 .journal-head p + p {margin-top:10px}
@@ -35,6 +34,7 @@
 
 /* One job: the photos lit against the cabinet, the notes clipped beside them. */
 .journal-post {--focus:#fff;padding-block:14px clamp(56px,7vw,110px);background:radial-gradient(70% 60% at 30% 24%,#2a2d30,#0d0e10 78%)}
+.journal-post .day-stamp i {color:#ee3d5c}
 .journal-post .container {display:grid;gap:34px clamp(36px,5vw,76px)}
 .journal-post header {display:grid;gap:12px}
 .journal-post h1 {font-size:clamp(2rem,1.4rem + 2.6vw,3.75rem);max-width:16em}

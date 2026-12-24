@@ -27,7 +27,7 @@ export default async function GuideIndex({ searchParams }: { searchParams: Promi
   const active = GUIDE_CATEGORIES.find((c) => c === category);
   return (
     <>
-      <section className="wall guide-top">
+      <section className="wall lit guide-top">
         <div className="container">
           <LetteredHeading id="guide" text="天母騎士的保養指南" />
           <div>

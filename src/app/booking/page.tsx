@@ -38,7 +38,7 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
   const phone = <TrackedLink event="booking_click" href={shopInfo.telHref}>{shopInfo.phone}</TrackedLink>;
 
   return (
-    <div className="wall booking">
+    <div className="wall lit booking">
       <div className="container">
       <header className="booking-head">
         <LetteredHeading id="booking" text="預約進廠" />

@@ -10,6 +10,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { buildDeterministicCopy, generateJournalCopy } from "@/lib/journal/copywriter";
+import { casePhoto } from "@/lib/photos";
 import { stripExifMetadata } from "@/lib/journal/exif";
 import {
   JournalError,
@@ -99,6 +100,8 @@ const SEED_POSTS: { id: string; date: string; notes: string; folder: string; fil
   },
 ];
 
+const dimensions = ({ width, height }: { width: number; height: number }) => ({ width, height });
+
 function seedDrafts(): Map<string, JournalDraft> {
   const drafts = new Map<string, JournalDraft>();
   for (const seed of SEED_POSTS) {
@@ -128,8 +131,7 @@ function seedDrafts(): Map<string, JournalDraft> {
         storagePath: `public/cases/${seed.folder}/${file}`,
         publicUrl: `/cases/${seed.folder}/${file}`,
         mimeType: "image/jpeg",
-        width: null,
-        height: null,
+        ...dimensions(casePhoto(`/cases/${seed.folder}/${file}`, "")),
         sortOrder: i,
         exifStripped: true,
         createdAt: at,

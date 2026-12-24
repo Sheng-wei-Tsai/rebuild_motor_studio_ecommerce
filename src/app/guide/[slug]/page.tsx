@@ -136,7 +136,7 @@ export default async function GuidePage({ params }: Props) {
       ))}
       <TrackView event="guide_view" />
       <article>
-        <header className="wall guide-head">
+        <header className="wall lit guide-head">
           <div className="container">
           <nav className="guide-crumbs" aria-label="頁面路徑">
             <Link href="/">首頁</Link>

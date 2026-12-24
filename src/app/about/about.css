@@ -1,4 +1,4 @@
-.about-top {overflow:hidden;background:radial-gradient(50% 60% at 24% 10%,#a7a69f80,#fff0 75%),url(/assets/wall.webp) 0 0/150px,var(--wall)}
+.about-top {overflow:hidden}
 .about-top .container {display:grid;gap:26px;padding-top:clamp(36px,5vw,80px)}
 .about-story {font-size:1.25rem;max-width:26em}
 .about-top img:not(.lettering) {display:block;width:100vw;max-width:none;height:auto;margin-inline:calc(-1 * var(--gutter))}

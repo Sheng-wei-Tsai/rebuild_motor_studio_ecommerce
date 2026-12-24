@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function AboutPage() {
   return (
     <>
-      <section className="wall about-top">
+      <section className="wall lit about-top">
         <div className="container">
           <LetteredHeading id="about" text="關於好發達" />
           <p className="about-story">{shopInfo.founderHistory}</p>

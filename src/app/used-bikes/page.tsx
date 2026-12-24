@@ -18,7 +18,7 @@ const vespaWork = cases.filter((c) => c.category === "vespa-gts300");
 export default function UsedBikesPage() {
   return (
     <>
-      <section className="wall bay">
+      <section className="wall lit bay">
         <div className="container">
           <LetteredHeading id="used" text="二手車" />
           <div>
@@ -41,14 +41,17 @@ export default function UsedBikesPage() {
             <path d="M0 0h1440v300H0z" fill="#4b4c4d" />
             <path d="M0 0h1440v26H0z" fill="#00000038" />
             <g fill="#e9e6dc" opacity=".88">
-              <path d="M452 46h18L352 300h-32zM970 46h18l132 254h-32zM452 46h536l5 9H448zM711 46h18v254h-24z" />
+              <path d="M452 46h18L352 300h-32zM970 46h18l132 254h-32zM452 46h536l5 9H448z" />
               <path d="M205 46h16L28 300H-8zM1219 46h16l213 254h-36z" opacity=".5" />
+              {/* road lettering, flattened the way it looks from a rider's height */}
+              <text transform="translate(720 166) scale(1.32 .62)" textAnchor="middle">留給</text>
+              <text transform="translate(720 276) scale(1.62 .8)" textAnchor="middle">下一台</text>
             </g>
           </svg>
         )}
       </section>
       {usedBikes.length > 0 && (
-        <section className="enamel block" aria-label="二手車列表">
+        <section className="enamel bikes-sale" aria-label="二手車列表">
           <div className="container bike-list">{usedBikes.map((bike) => <BikeCard key={bike.id} bike={bike} />)}</div>
         </section>
       )}

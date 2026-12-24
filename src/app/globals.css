@@ -45,8 +45,10 @@ img,svg {max-width:100%}
 :where(.site-main:not(:has(.hub,.desk))) :where(a) {text-underline-offset:.24em;text-decoration-thickness:1px}
 :where(.site-main:not(:has(.hub,.desk))) :where(a:hover) {text-decoration-thickness:2px}
 
-/* The four surfaces. Each sets its own text, rule and focus colours. */
+/* The four surfaces. Each sets its own text, rule and focus colours.
+   .lit puts the workshop lamp over the title; it stays off the paragraphs, which need the darker wall. */
 .wall {--fg:var(--chalk);--fg-2:#e9ebec;--line-c:#ffffff40;--focus:#fff;background:url(/assets/wall.webp) 0 0/150px,var(--wall);color:var(--fg)}
+.wall.lit {background:radial-gradient(min(860px,72vw) clamp(230px,25vw,400px) at var(--lamp,24%) 0,#b4b0a5a6,#fff0 78%),url(/assets/wall.webp) 0 0/150px,var(--wall)}
 .lacquer {--fg:var(--chalk);--fg-2:#bfc2c5;--line-c:#ffffff26;--focus:#fff;background:var(--lacquer);color:var(--fg)}
 .enamel {--fg:var(--ink);--fg-2:#4a4d52;--line-c:#17181a2b;--focus:var(--ink);background:var(--enamel);color:var(--fg)}
 .steel {--fg:var(--ink);--fg-2:#33363a;--line-c:#17181a40;--focus:var(--ink);background:url(/assets/steel.webp),linear-gradient(100deg,#9ba0a4,#d3d5d7 22%,#aeb2b6 47%,#dcdedf 68%,#a3a8ac);color:var(--fg)}
@@ -82,8 +84,8 @@ img,svg {max-width:100%}
 .photo figcaption {margin-top:10px;color:var(--fg-2);font-size:.9375rem;line-height:1.6}
 
 /* Filter links: the current one stands on a red bar, as in the menu. */
-.pick-links {display:flex;flex-wrap:wrap;gap:0 24px}
-.pick-links a {display:inline-flex;align-items:center;min-height:48px;font-family:var(--head);font-size:1.375rem;letter-spacing:.03em;text-decoration:none;border-bottom:4px solid transparent;color:var(--fg-2)}
+.pick-links {display:flex;flex-wrap:wrap;gap:0 16px}
+.pick-links a {display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:48px;font-family:var(--head);font-size:1.375rem;letter-spacing:.03em;text-decoration:none;border-bottom:4px solid transparent;color:var(--fg-2)}
 .pick-links a:hover {border-bottom-color:var(--line-c)}
 .pick-links a[aria-current] {color:var(--fg);border-bottom-color:var(--sign)}
 
@@ -200,11 +202,11 @@ img,svg {max-width:100%}
 .ask-launcher {--focus:#fff;display:flex;align-items:center;justify-content:center;gap:.4em;width:100%;min-height:64px;padding:0 var(--gutter);border:0;background:var(--lacquer);color:var(--chalk);font-family:var(--head);font-size:1.375rem;letter-spacing:.04em;cursor:pointer}
 .ask-launcher span {text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
 @media (min-width:900px) {
-  .ask-launcher {position:fixed;right:0;bottom:26px;z-index:15;width:auto;min-height:50px;padding:0 18px 0 24px;border-radius:3px 0 0 3px;background:linear-gradient(90deg,#585c61,#f1f1f0 35%,#b9bdc0 60%,#54585d) 0 0/9px 100% no-repeat,linear-gradient(#232528,#0d0e10);box-shadow:0 6px 16px #00000080;transition:padding .4s var(--glide)}
-  .ask-launcher:hover {padding-right:28px}
+  .ask-launcher {position:fixed;right:0;bottom:26px;z-index:15;width:46px;min-height:0;padding:18px 0 18px 9px;writing-mode:vertical-rl;border-radius:3px 0 0 3px;background:linear-gradient(90deg,#585c61,#f1f1f0 35%,#b9bdc0 60%,#54585d) 0 0/9px 100% no-repeat,linear-gradient(#232528,#0d0e10);box-shadow:0 6px 16px #00000080}
+  .ask-launcher:hover {text-decoration:underline;text-underline-offset:.2em}
   .ask-launcher span {display:none}
 }
-@media (min-width:900px) {.ask-launcher {transition:padding .4s var(--glide),transform .5s var(--glide)}body:has(.chest details[open]) .ask-launcher {transform:translateX(110%)}}
+@media (min-width:900px) {.ask-launcher {transition:transform .5s var(--glide)}body:has(.chest details[open]) .ask-launcher {transform:translateX(110%)}}
 .ask-panel {position:fixed;right:0;bottom:0;z-index:30;width:100%;max-height:min(640px,calc(100dvh - 76px));overflow:auto;overscroll-behavior:contain;border-top:9px solid;border-image:var(--pull) 9;box-shadow:0 10px 44px #000000a6;font-size:1rem;line-height:1.7}
 @media (min-width:900px) {.ask-panel {right:20px;bottom:20px;width:400px}}
 @media (prefers-reduced-motion:no-preference) {.ask-panel {animation:sheet-up .55s var(--glide)}}
