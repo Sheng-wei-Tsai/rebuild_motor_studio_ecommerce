@@ -75,6 +75,7 @@
       display:grid;
       grid-template:calc(var(--walk-h) + var(--lift) + 30vh)/minmax(0,1fr);
       view-timeline:--wash block;
+      view-timeline-inset:0px; /* or html's scroll-padding starts it 96px early, and the bench jumps */
       > * {grid-area:1/1}
       > .walk-first {z-index:2;pointer-events:none}
       > .wash-scene {position:sticky;z-index:1;top:var(--bar);height:var(--walk-h);min-height:0;padding-block:16px}

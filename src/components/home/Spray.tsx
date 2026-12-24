@@ -10,8 +10,8 @@ type Controls = { all(): void; reset(): void };
 
 // public/wurth/held.webp, as fractions of the picture: the end of the straw, the foot, the width of the can; and how far it leans
 const CAN = { width: 520, height: 1204, tipX: 0.187, tipY: 0.0965, footX: 0.614, footY: 0.963, body: 0.57, lean: 2 };
-// public/chest/row-can.webp, the same can on the hero's bench: its foot and its width
-const BENCH = { footX: 0.625, footY: 0.968, body: 0.5385 };
+// public/chest/row-can-*.webp, the same can on the hero's bench: its foot and its width
+const BENCH = { wide: { footX: 0.617, footY: 0.973, body: 0.551 }, tall: { footX: 0.6225, footY: 0.966, body: 0.5325 } };
 const LEAN = -30; // degrees: the can tips towards the part while it sprays
 const REST = -4;
 const DEG = Math.PI / 180;
@@ -68,6 +68,7 @@ export function Spray({ before, after, width, height }: Props) {
       const bench = box.closest(".wash")?.querySelector<HTMLElement>(".bench-can");
       if (!bench?.offsetWidth) return;
       const [frame, stage] = [box.closest(".wash-scene")!, button].map((e) => e.getBoundingClientRect());
+      const foot = BENCH[matchMedia("(min-width: 900px)").matches ? "wide" : "tall"];
       const w = unit * canShare();
       const h = (w * CAN.height) / CAN.width;
       // from the end of the straw to the foot of the can, turned as it rests
@@ -75,9 +76,9 @@ export function Spray({ before, after, width, height }: Props) {
       const [c, s] = [Math.cos(REST * DEG), Math.sin(REST * DEG)];
       const x = stage.left - frame.left + rest.x * unit + fx * c - fy * s;
       const y = stage.top - frame.top + rest.y * unit + fx * s + fy * c;
-      bench.style.setProperty("--to-x", `${x - bench.offsetLeft - bench.offsetWidth * BENCH.footX}px`);
-      bench.style.setProperty("--to-y", `${y - bench.offsetTop - bench.offsetHeight * BENCH.footY}px`);
-      bench.style.setProperty("--to-k", String((w * CAN.body) / (bench.offsetWidth * BENCH.body)));
+      bench.style.setProperty("--to-x", `${x - bench.offsetLeft - bench.offsetWidth * foot.footX}px`);
+      bench.style.setProperty("--to-y", `${y - bench.offsetTop - bench.offsetHeight * foot.footY}px`);
+      bench.style.setProperty("--to-k", String((w * CAN.body) / (bench.offsetWidth * foot.body)));
       bench.style.setProperty("--to-r", `${CAN.lean + REST}deg`);
       bench.dataset.lands = "";
     };
