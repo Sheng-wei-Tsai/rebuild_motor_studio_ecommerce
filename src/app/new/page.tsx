@@ -4,7 +4,7 @@ import { brands, newBikes } from "@/lib/data";
 
 export const metadata: Metadata = {
   title: "新車展示",
-  description: "好發達車業展示 SYM、KYMCO、YAMAHA、HONDA、SUZUKI、VESPA 全品牌最新車款。點擊探索車款或直接聯絡店家詢問。",
+  description: "三陽 SYM、光陽 KYMCO、山葉 YAMAHA 車款一覽。規格請看原廠頁面，售價與供車請洽好發達車業。",
 };
 
 const TYPE_OPTIONS = [
@@ -31,7 +31,6 @@ export default async function NewBikesPage({ searchParams }: PageProps) {
     return brandOk && typeOk;
   });
 
-  const hotCount = newBikes.filter((b) => b.isHot).length;
 
   return (
     <>
@@ -42,11 +41,11 @@ export default async function NewBikesPage({ searchParams }: PageProps) {
             新車展示
           </h1>
           <p className="lead">
-            全品牌 {newBikes.length} 款最新機車與速克達一次看完。<br />
-            點「探索車款」前往原廠規格頁面，或直接聯絡好發達詢問試乘、預約保養。
+            三陽、光陽、山葉共 {newBikes.length} 款機車與速克達。<br />
+            點「探索車款」前往原廠規格頁面，或直接聯絡好發達詢問。
           </p>
           <p className="card" style={{ padding: "0.75rem 1rem", marginTop: "0.5rem", fontSize: "0.85rem", color: "var(--gray-oil)" }}>
-            💡 以下售價為原廠公告牌價參考，實際優惠請洽各品牌經銷商。圖片部分目前使用示意圖，上線後替換為原廠官方圖片。
+            圖片僅供參考。車色、配備、售價與供車狀況，以原廠公告及門市說明為準。
           </p>
         </div>
       </section>
@@ -59,9 +58,6 @@ export default async function NewBikesPage({ searchParams }: PageProps) {
           </span>
           <span style={{ fontFamily: "var(--f-mono)", fontSize: "0.8rem" }}>
             <strong style={{ fontSize: "1.6rem", fontFamily: "var(--f-display)" }}>{activeBrandNames.size}</strong> 大品牌
-          </span>
-          <span style={{ fontFamily: "var(--f-mono)", fontSize: "0.8rem" }}>
-            <strong style={{ fontSize: "1.6rem", fontFamily: "var(--f-display)" }}>{hotCount}</strong> 款熱銷推薦
           </span>
         </div>
       </section>
@@ -140,7 +136,7 @@ export default async function NewBikesPage({ searchParams }: PageProps) {
             有問題？直接問店家
           </h2>
           <p style={{ color: "var(--gray-oil)", marginBottom: "1.5rem" }}>
-            新車保養、舊車換新、哪款合適？免費諮詢，LINE 也可以問。
+            新車保養、舊車換新、哪款合適？歡迎來電或到店詢問。
           </p>
           <div style={{ display: "flex", gap: "1rem", justifyContent: "center", flexWrap: "wrap" }}>
             <a href="/contact" className="button button-red">聯絡店家</a>

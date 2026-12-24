@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { MaterialAdminClient } from "@/components/MaterialAdminClient";
+import { requireDemo } from "@/lib/demo-gate";
 
-export default function MaterialAdminPage() {
+export default async function MaterialAdminPage() {
+  await requireDemo();
   return (
     <div className="container hub stock">
       <div className="stamp">PARTS　/　店主模擬版</div>

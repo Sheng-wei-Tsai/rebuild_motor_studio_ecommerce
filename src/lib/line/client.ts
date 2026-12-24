@@ -313,8 +313,8 @@ export function riderQuickReply(base: string = siteUrl()) {
   return {
     items: [
       link("預約進廠", "/booking"),
+      link("車況快篩", "/check"),
       link("維修日誌", "/journal"),
-      link("工位候時", "/workshop"),
       link("門市聯絡", "/contact"),
     ],
   };

@@ -1,5 +1,7 @@
 import { Orders } from "@/components/Orders";
-export const metadata = { title: "技師工作單（模擬）", robots: { index: false } };
-export default function Page() {
+import { requireDemo } from "@/lib/demo-gate";
+export const metadata = { title: "技師工作單", robots: { index: false } };
+export default async function Page() {
+  await requireDemo();
   return <Orders role="tech" />;
 }

@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { requireDemo } from "@/lib/demo-gate";
 import { inventory } from "@/lib/demo-operations";
 import { Labels } from "./Labels";
-export default function Page() {
+export default async function Page() {
+  await requireDemo();
   const labels = inventory().materials.map(({ id, sku, nameCn, location }) => ({
     id,
     sku,

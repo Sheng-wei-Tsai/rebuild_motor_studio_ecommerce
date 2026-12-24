@@ -47,6 +47,10 @@ test("勁戰 guide shows the official parts table, JSON-LD and a booking CTA", a
   const types = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((t) => JSON.parse(t)["@type"]);
   expect(types).toEqual(expect.arrayContaining(["FAQPage", "Service", "BreadcrumbList"]));
 
+  // No confirmed LINE ID in tests: the phone replaces the add-friend button.
+  await expect(page.locator(".guide-hero-actions").getByRole("link", { name: /致電/ })).toHaveAttribute("href", /^tel:/);
+  await expect(page.locator('a[href*="line.me"]')).toHaveCount(0);
+
   await page.getByRole("link", { name: "預約這項服務" }).click();
   await expect(page).toHaveURL(/\/booking\?service=maintenance$/);
   await expect(page.getByLabel("服務項目")).toHaveValue("maintenance");

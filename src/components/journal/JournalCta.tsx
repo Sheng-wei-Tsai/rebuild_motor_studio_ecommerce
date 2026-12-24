@@ -1,12 +1,14 @@
 import { TrackedLink } from "@/components/marketing/TrackedLink";
 import { shopInfo } from "@/lib/data";
 
-export function lineAddFriendUrl() {
+/** Null until the owner confirms the LINE ID, so callers fall back to the phone. */
+export function lineAddFriendUrl(): string | null {
   const id = (process.env.LINE_OFFICIAL_ACCOUNT_ID || shopInfo.lineOfficialId).trim();
-  return `https://line.me/R/ti/p/${encodeURIComponent(id)}`;
+  return /^@[\w.-]+$/.test(id) ? `https://line.me/R/ti/p/${encodeURIComponent(id)}` : null;
 }
 
 export function JournalCta({ service }: { service?: string }) {
+  const lineUrl = lineAddFriendUrl();
   return (
     <section className="journal-cta" aria-labelledby="journal-cta-title">
       <div className="container journal-cta-inner">
@@ -23,9 +25,11 @@ export function JournalCta({ service }: { service?: string }) {
           <TrackedLink className="action" event="booking_click" href={service ? `/booking?service=${service}` : "/booking"}>
             預約進廠 →
           </TrackedLink>
-          <TrackedLink className="journal-line-btn" event="line_click" href={lineAddFriendUrl()} target="_blank" rel="noopener noreferrer">
-            加入 LINE 詢問
-          </TrackedLink>
+          {lineUrl && (
+            <TrackedLink className="journal-line-btn" event="line_click" href={lineUrl} target="_blank" rel="noopener noreferrer">
+              加入 LINE 詢問
+            </TrackedLink>
+          )}
           <TrackedLink className="journal-tel" event="booking_click" href={shopInfo.telHref}>
             {shopInfo.phone}
           </TrackedLink>
