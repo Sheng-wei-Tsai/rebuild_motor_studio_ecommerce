@@ -1,40 +1,91 @@
-/* Precision: two instruments on black, each with one slider across the whole picture. */
-.precision {padding-block:clamp(64px,8vw,128px);background:radial-gradient(70% 60% at 68% 30%,#2a2d30,#0d0e10 72%),var(--lacquer)}
-.precision .container {display:grid;gap:56px clamp(28px,4vw,72px)}
-.precision h2 {width:min(300px,70%)}
-.precision-text p {margin-top:26px;max-width:30em;font-size:1.125rem;color:var(--fg-2)}
-.precision-photo {margin-top:32px;max-width:420px}
-.instrument {display:flex;flex-direction:column;min-width:0;margin:0}
-.instrument-stage {position:relative;touch-action:pan-y;user-select:none}
-.instrument-stage:has(input:focus-visible) {outline:3px solid #fff;outline-offset:10px}
-.instrument-stage img {display:block;height:auto;-webkit-user-drag:none}
-.instrument-stage svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.instrument-stage input {position:absolute;inset:0;z-index:3;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
-.instrument figcaption {min-height:6.2em;margin-top:18px;color:var(--fg-2)}
-.instrument figcaption strong {display:block;color:var(--chalk);font-family:var(--head);font-size:1.875rem;font-weight:400;line-height:1.35;letter-spacing:.03em}
-/* the steel rail and red rider under each picture show that it slides */
-.instrument-track {position:relative;display:flex;justify-content:space-between;margin-top:auto;padding-top:20px;color:var(--fg-2);font-size:.9375rem;pointer-events:none}
-.instrument-track::before {content:"";position:absolute;inset:0 0 auto;height:8px;border-radius:2px;background:var(--pull)}
-.instrument-track::after {content:"";position:absolute;top:-7px;left:calc(var(--v) * (100% - 18px));width:18px;height:22px;border-radius:3px;background:linear-gradient(90deg,#8f0f27,#e0344f 30%,#c8173a 60%,#7d0a20);box-shadow:0 3px 6px #000c}
-.fit {width:min(100%,430px);aspect-ratio:1;margin-inline:auto;margin-bottom:34px}
-.fit > img:first-child {width:100%;filter:drop-shadow(0 26px 34px #000)}
-.fit .fit-bolt {position:absolute;left:50%;top:50%;width:76.2%;filter:drop-shadow(0 3px 5px #000c)}
-.fit line {stroke:#ff3558;stroke-linecap:round}
-.torque {width:min(100%,520px);aspect-ratio:8/9;margin-inline:auto;margin-bottom:34px;overflow:hidden}
-.torque line {stroke:#c9ccce;stroke-width:3}
-.torque .pivot {fill:none;stroke:#ffffff30;stroke-width:3}
-.torque .zone {fill:none;stroke:#5a5e63;stroke-width:14;transition:stroke .2s}
-.torque .zone-right {stroke:#eceae4}
-.torque .zone-over {stroke:#7a1228}
-.torque[data-state=right] .zone-right {stroke:#fff;filter:drop-shadow(0 0 10px #fff8)}
-.torque[data-state=over] .zone-over {stroke:#ff2f54}
-.torque .wrench {position:absolute;left:50%;bottom:2.5%;width:11.8%;transform-origin:50% 93.3%;transform:translateX(-50%) rotate(var(--a));filter:drop-shadow(10px 16px 12px #000b)}
+/* Precision: one torque wrench as wide as the page, a loupe over its socket, then the machines. */
+.precision {--fg:var(--chalk);--fg-2:#c3c6c9;--line-c:#ffffff2e;--focus:#fff;overflow:clip;padding-top:clamp(64px,8vw,128px);background:radial-gradient(90% 700px at 62% 640px,#23272b,#0000 78%),linear-gradient(#0f1012,#0b0c0e);color:var(--fg)}
+.precision-head {display:grid;gap:30px clamp(28px,4vw,72px)}
+.precision h2 {width:min(300px,74%);margin:0}
+.precision-head div > img {width:161px;height:auto}
+.precision-head p {margin-top:20px;max-width:30em;font-size:1.125rem;color:var(--fg-2)}
+.precision-head figure {max-width:420px;margin:0}
+
+.wrench-stage {--loupe:min(56vw,226px);--len:500px;--from:-90deg;position:relative;height:596px;margin-top:36px;overflow:clip;user-select:none;-webkit-user-select:none}
+.wrench-stage > * {position:absolute;left:50%;top:calc(100% - var(--loupe) * .5 - 14px)}
+.wrench-stage img {display:block;-webkit-user-drag:none}
+.wrench-scale {width:calc(var(--len) * 1.79);height:calc(var(--len) * 1.79);max-width:none;translate:-50% -50%;rotate:var(--from);pointer-events:none}
+.wrench-scale path {fill:none;stroke:#4b4f54;stroke-width:9;transition:stroke .2s}
+.wrench-scale line {stroke:#8d9196;stroke-width:2}
+.wrench-scale .zone-right {stroke:#d9d6ce}
+.wrench-scale .zone-over {stroke:#7a1228}
+[data-state=right] .zone-right {stroke:#fff;filter:drop-shadow(0 0 12px #fffc)}
+[data-state=over] .zone-over {stroke:#ff2f54}
+:is([data-state=free],[data-state=corners],[data-state=slipped]) .wrench-scale {opacity:.3}
+/* the tool's own weight: it follows the hand a moment later and settles */
+.wrench-turn {width:0;height:0;rotate:calc(var(--from) + var(--a));transition:rotate .42s var(--glide)}
+.wrench-body {width:0;height:0}
+.wrench-body img {position:absolute;left:calc(var(--len) * -.1146);top:calc(var(--len) * -.11875);width:var(--len);height:auto;max-width:none}
+.wrench-light {opacity:0}
+.wrench-grip {position:absolute;left:calc(var(--len) * .5);top:calc(var(--len) * -.09);width:calc(var(--len) * .36);height:calc(var(--len) * .18);cursor:grab;touch-action:pan-y}
+.wrench-grip:active {cursor:grabbing}
+.loupe {width:var(--loupe);height:var(--loupe);translate:-50% -50%;border-radius:50%;background:radial-gradient(circle at 40% 30%,#34393e,#121416 72%);box-shadow:0 0 0 2px #0a0b0c,0 0 0 9px #b9bdc1,0 0 0 11px #54585d,0 0 0 13px #0a0b0c,0 26px 50px 10px #000c;pointer-events:none}
+.loupe::after {content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(140deg,#ffffff2e,#fff0 34%);box-shadow:inset 0 0 26px #000c}
+.loupe > * {position:absolute;left:50%;top:50%;width:94%;height:auto;translate:-50% -50%;transition:rotate .42s var(--glide)}
+.loupe-socket,.loupe-force {rotate:calc(var(--from) + var(--a))}
+.loupe .loupe-bolt {width:71.6%;rotate:calc(var(--from) + var(--b));scale:var(--k);filter:drop-shadow(0 3px 5px #000c)}
+.loupe-force line {stroke:#fff;stroke-width:2.6;stroke-linecap:round;transition:opacity .2s}
+[data-state=corners] .loupe-force line {stroke:#ff2f54;stroke-width:7}
+:is([data-state=free],[data-state=slipped]) .loupe-force line {opacity:0}
+[data-state=over] .loupe-force line {stroke:#ff2f54}
+
+.wrench-controls {display:grid;gap:22px clamp(28px,4vw,72px);width:min(100% - 2 * var(--gutter),1320px);margin:26px auto 0}
+.wrench-controls fieldset {display:grid;grid-template-columns:1fr 1fr;margin:0;padding:0;border:0}
+.wrench-controls legend,.wrench-pull > span {padding:0;margin-bottom:8px;color:var(--fg-2);font-size:.9375rem}
+.wrench-controls input[type=radio] {position:absolute;opacity:0}
+.wrench-controls fieldset span {display:grid;place-items:center;min-height:52px;padding-inline:20px;border:1px solid #5b5f64;background:#191b1e;color:var(--fg);font-weight:700;cursor:pointer;white-space:nowrap}
+.wrench-controls fieldset label:first-of-type span {border-right:0;border-radius:4px 0 0 4px}
+.wrench-controls fieldset label:last-of-type span {border-radius:0 4px 4px 0}
+.wrench-controls fieldset :checked + span {background:var(--pull);color:var(--ink);border-color:#c6c9cc}
+.wrench-controls fieldset :focus-visible + span {outline:3px solid #fff;outline-offset:3px}
+.wrench-pull {display:block}
+.wrench-pull > span {display:block}
+.wrench-pull input {-webkit-appearance:none;appearance:none;display:block;width:100%;height:52px;margin:0;background:linear-gradient(#e8e9ea,#8d9196) 0 50%/calc(var(--v) * 100%) 8px no-repeat,linear-gradient(#2c2f33,#3c4045) 0 50%/100% 8px no-repeat;cursor:ew-resize;touch-action:pan-y}
+.wrench-pull input::-webkit-slider-thumb {-webkit-appearance:none;width:22px;height:38px;border-radius:3px;background:linear-gradient(90deg,#777c81,#f4f5f5 32%,#c0c4c7 62%,#6b7075);box-shadow:0 4px 9px #000d}
+.wrench-pull input::-moz-range-thumb {width:22px;height:38px;border:0;border-radius:3px;background:linear-gradient(90deg,#777c81,#f4f5f5 32%,#c0c4c7 62%,#6b7075);box-shadow:0 4px 9px #000d}
+.wrench-says {order:-1;min-height:5.8em;margin:0;color:var(--fg-2)}
+.wrench-says strong {display:block;margin-bottom:4px;color:var(--chalk);font-family:var(--head);font-size:1.875rem;font-weight:400;line-height:1.3;letter-spacing:.03em}
+
+.machines {margin-top:clamp(56px,7vw,110px);padding-bottom:clamp(48px,6vw,90px)}
+.machines h3 {width:min(100% - 2 * var(--gutter),1320px);margin:0 auto;font-size:clamp(1.75rem,1.2rem + 2vw,3rem);line-height:1.3}
+.machines-all {display:none}
+.machines ul {display:grid;gap:34px;margin:0;padding:0;list-style:none}
+.machines li {padding-inline:var(--gutter);color:var(--fg-2)}
+.machines li img {display:block;width:calc(100% + 2 * var(--gutter));height:auto;margin:0 calc(-1 * var(--gutter)) -10px;max-width:none;mask:linear-gradient(90deg,#0000,#000 14%,#000 86%,#0000),linear-gradient(#0000,#000 16%,#000 80%,#0000);mask-composite:intersect}
+.machines li strong {display:block;color:var(--chalk);font-size:1.25rem}
+.machines .fine {width:min(100% - 2 * var(--gutter),1320px);margin:34px auto 0;color:var(--fg-2);font-size:.875rem}
+
 @media (prefers-reduced-motion:no-preference) {
-  .torque .clicked {animation:give .3s ease-out}
-  @keyframes give {25% {transform:translateX(-50%) rotate(calc(var(--a) + 3.2deg))} 60% {transform:translateX(-50%) rotate(calc(var(--a) - .6deg))}}
+  .wrench-body.gave {animation:gave .34s cubic-bezier(.2,.8,.3,1)}
+  @supports (animation-timeline:view()) {
+    /* the light travels over the chrome as the page moves, the way it does when you turn a tool in your hand */
+    .wrench-stage {view-timeline:--light block}
+    .wrench-light {animation:light linear both;animation-timeline:--light;animation-range:cover 58% cover 92%}
+  }
 }
-@media (min-width:700px) {.precision .container {grid-template-columns:1fr 1fr}.precision-text {grid-column:1/-1}}
-@media (min-width:900px) {.precision-text {display:grid;grid-template-columns:auto 1fr 1fr;gap:clamp(28px,4vw,72px);align-items:center}.precision-text p {margin:0}.precision h2 {width:clamp(250px,24vw,360px)}.precision-photo {margin:0}}
+@keyframes gave {0% {rotate:0deg}22% {rotate:2.4deg}100% {rotate:0deg}}
+@keyframes light {to {opacity:1}}
+@media (min-width:900px) {
+  .precision-head {grid-template-columns:minmax(260px,27%) 1fr minmax(220px,24%);align-items:end}
+  .precision h2 {width:100%}
+  .wrench-stage {--loupe:clamp(300px,26.5vw,410px);--len:min(82vw,1240px);--from:0deg;height:calc(var(--len) * .54);min-height:calc(var(--loupe) + 60px);margin-top:10px}
+  .wrench-stage > * {left:calc(max(var(--gutter),(100vw - 1320px)/2) + var(--loupe) * .5 + 14px);top:50%}
+  .wrench-grip {touch-action:none}
+  .wrench-controls {grid-template-columns:auto 1fr 1.1fr;align-items:start;margin-top:0}
+  .wrench-says {order:0}
+  .machines {position:relative}
+  .machines h3 {position:relative;z-index:1}
+  .machines-all {display:block;width:100%;max-width:1900px;height:auto;margin:-3vw auto 0;mask:linear-gradient(90deg,#0000,#000 9%,#000 91%,#0000),linear-gradient(#0000,#000 12%,#000 84%,#0000);mask-composite:intersect}
+  .machines ul {grid-template-columns:26fr 42fr 28fr;gap:clamp(24px,3vw,56px);width:min(100% - 2 * var(--gutter),1500px);margin:-2.5vw auto 0;position:relative}
+  .machines li {padding:0}
+  .machines li img {display:none}
+  .machines li:nth-child(2) {padding-left:8%;max-width:32em}
+}
 
 /* The float bowl, wiped clean by hand */
 .carburetor {overflow:hidden;padding-block:clamp(56px,7vw,110px)}
