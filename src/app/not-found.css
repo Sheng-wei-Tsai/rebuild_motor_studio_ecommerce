@@ -1,0 +1,11 @@
+/* An open drawer with nothing left in the foam */
+.missing {display:grid;align-items:center;overflow:hidden}
+.missing > img {display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;object-position:20% 62%}
+.missing > div {padding:30px var(--gutter) 56px}
+.missing-title {width:min(420px,78%)}
+.missing p {margin-top:26px;max-width:26em}
+.missing .button-row {margin-top:22px}
+@media (min-width:900px) {
+  .missing {grid-template-columns:56% minmax(0,1fr);min-height:min(740px,calc(100svh - var(--header)))}
+  .missing > img {height:100%;aspect-ratio:auto;-webkit-mask:linear-gradient(270deg,#0000,#000 14%);mask:linear-gradient(270deg,#0000,#000 14%)}
+}

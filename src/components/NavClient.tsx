@@ -14,9 +14,11 @@ const more = [
 export function NavClient() {
   const pathname = usePathname();
   // One flag: the whole menu on phones, the "更多" list on wide screens.
-  const [open, setOpen] = useState(false);
+  // Undefined until first used, so the closing motion only follows a real opening.
+  const [used, setOpen] = useState<boolean>();
+  const open = used === true;
   const nav = useRef<HTMLElement>(null);
-  const close = () => setOpen(false);
+  const close = () => setOpen(o => o === undefined ? o : false);
 
   useEffect(() => {
     if (!open) return;
@@ -40,11 +42,11 @@ export function NavClient() {
       close();
       Array.from(nav.current?.querySelectorAll<HTMLElement>("[aria-expanded]") ?? []).find(b => b.offsetParent)?.focus();
     }}>
-      <div id="menu" className="nav-links nav-sheet" data-open={open}>
+      <div id="menu" className="nav-links nav-sheet" data-open={used}>
         <div className="nav-main">{main.map(link)}</div>
         <div className="nav-group">
           <button className="nav-more-toggle" type="button" aria-controls="more" aria-expanded={open} onClick={() => setOpen(!open)}>更多</button>
-          <div id="more" className="nav-more" data-open={open}>{more.map(link)}</div>
+          <div id="more" className="nav-more" data-open={used}>{more.map(link)}</div>
         </div>
       </div>
       <Link className="nav-book" href="/booking" onClick={close}>預約進廠</Link>

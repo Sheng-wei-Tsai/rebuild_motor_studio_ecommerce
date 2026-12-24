@@ -13,6 +13,8 @@ export type Case = {
   excerpt: string;
   description: string;
   images: string[];
+  /** One line per image, saying only what it shows. */
+  steps?: string[];
   /** Shown large on /cases, in the order the job went. No readable plates. */
   featured: string[];
   relatedServiceId?: string;
@@ -78,6 +80,25 @@ export const cases: Case[] = [
       "/cases/vespa-gts300-major-service/16.jpg",
       "/cases/vespa-gts300-major-service/17.jpg",
       "/cases/vespa-gts300-major-service/18.jpg",
+    ],
+    steps: [
+      "上升降台，先排出冷卻液",
+      "舊的冷卻液流進接盤",
+      "補充 Würth 冷卻液",
+      "用 Snap-on 工具接上軟管抽取",
+      "更換機油濾芯",
+      "空氣濾清器：拆下的與要換上的",
+      "準備換上的傳動皮帶與空氣濾清器",
+      "普利盤與普利珠逐一檢查",
+      "拆開傳動箱，露出前後軸",
+      "傳動箱裡的惰輪",
+      "傳動箱後段",
+      "拆下的零件依序排在升降台上",
+      "檢測煞車油，紅燈亮起",
+      "再測一次，只亮綠燈",
+      "另一個油壺也同樣檢測",
+      "換上 Würth DOT 4 煞車油",
+      "作業完成",
     ],
     featured: ["04", "08", "10"].map((n) => `/cases/vespa-gts300-major-service/${n}.jpg`),
     relatedServiceId: "vespa-specialist",

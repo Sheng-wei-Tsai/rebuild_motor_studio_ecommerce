@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 const PX_PER_FRAME = 28;
 
 /** Drag sideways to turn the bike. Vertical swipes still scroll the page. */
-export function Viewer360({ frames, alt }: { frames: string[]; alt: string }) {
+export function Viewer360({ frames, alt, first }: { frames: string[]; alt: string; first?: boolean }) {
   const n = frames.length;
   const [idx, setIdx] = useState(0);
   const drag = useRef<{ x: number; idx: number } | null>(null);
@@ -29,9 +29,9 @@ export function Viewer360({ frames, alt }: { frames: string[]; alt: string }) {
       }}
       onPointerUp={() => { drag.current = null; }}
       onPointerCancel={() => { drag.current = null; }}
-      onKeyDown={(e) => { if (e.key === "ArrowLeft") turn(-1); if (e.key === "ArrowRight") turn(1); }}>
+      onKeyDown={(e) => { preload(); if (e.key === "ArrowLeft") turn(-1); if (e.key === "ArrowRight") turn(1); }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={frames[idx]} alt={alt} draggable={false} loading="lazy" />
+      <img src={frames[idx]} alt={alt} draggable={false} loading={first ? "eager" : "lazy"} />
       <span aria-hidden="true">拖曳轉動</span>
     </div>
   );

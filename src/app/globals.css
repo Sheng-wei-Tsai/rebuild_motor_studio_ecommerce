@@ -80,6 +80,16 @@ img,svg {max-width:100%}
 .front:hover,.front:focus-visible {z-index:1;background-position:10% 0;transform:scale(1.018);box-shadow:0 18px 30px #00000080}
 .front:active {transform:scale(1.03)}
 
+.photo {margin:0}
+.photo img {display:block;width:100%;height:auto}
+.photo figcaption {margin-top:10px;color:var(--fg-2);font-size:.9375rem;line-height:1.6}
+
+/* Filter links: the current one stands on a red bar, as in the menu. */
+.pick-links {display:flex;flex-wrap:wrap;gap:0 24px}
+.pick-links a {display:inline-flex;align-items:center;min-height:48px;font-family:var(--head);font-size:1.375rem;letter-spacing:.03em;text-decoration:none;border-bottom:4px solid transparent;color:var(--fg-2)}
+.pick-links a:hover {border-bottom-color:var(--line-c)}
+.pick-links a[aria-current] {color:var(--fg);border-bottom-color:var(--sign)}
+
 .block {padding-block:clamp(56px,8vw,120px)}
 .page-head {padding-block:clamp(36px,5.5vw,84px) clamp(30px,4vw,60px)}
 
@@ -116,7 +126,9 @@ img,svg {max-width:100%}
 .nav-toggle,.nav-more-toggle {min-height:44px;min-width:52px;padding:0 8px;border:0;background:none;color:inherit;font-family:var(--head);font-size:1.25rem;letter-spacing:.04em;cursor:pointer}
 .nav-links a {display:flex;align-items:center}
 /* The menu is the drawer behind that front: it slides down and its own pull ends up at the bottom. */
-.nav-sheet {position:absolute;inset:100% 0 auto;z-index:0;visibility:hidden;transform:translateY(-101%);background:var(--pull) 0 100%/100% 14px no-repeat,linear-gradient(#0b0c0d,#17191b);box-shadow:0 20px 34px #0009;transition:transform .5s var(--glide),visibility 0s .5s}
+.nav-sheet {position:absolute;inset:100% 0 auto;z-index:0;visibility:hidden;transform:translateY(-101%);background:var(--pull) 0 100%/100% 14px no-repeat,linear-gradient(#0b0c0d,#17191b);box-shadow:0 20px 34px #0009}
+/* only once it has been used, so a page load or a resized window never replays the closing */
+.nav-sheet[data-open=false] {transition:transform .5s var(--glide),visibility 0s .5s}
 .nav-sheet[data-open=true] {visibility:visible;transform:none;transition:transform .62s var(--glide),visibility 0s}
 .nav-sheet a[aria-current] {color:#fff;box-shadow:inset 4px 0 0 var(--sign)}
 @media (max-width:1059px) {
@@ -153,7 +165,8 @@ img,svg {max-width:100%}
   .nav-main a[aria-current]::after {background:var(--sign);opacity:1}
   .nav-book {min-height:48px;padding:0 20px;font-size:1.4375rem}
   .site-header {overflow-x:clip}
-  .nav-more {position:absolute;inset:100% calc(50% - 50vw) auto;z-index:-3;display:grid;grid-template-columns:repeat(5,1fr);padding:26px max(var(--gutter),(100vw - 1320px)/2) 44px;visibility:hidden;transform:translateY(-101%);background:var(--pull) 0 100%/100% 15px no-repeat,linear-gradient(#08090a,#191b1d);box-shadow:0 24px 40px #0009;transition:transform .5s var(--glide),visibility 0s .5s}
+  .nav-more {position:absolute;inset:100% calc(50% - 50vw) auto;z-index:-3;display:grid;grid-template-columns:repeat(5,1fr);padding:26px max(var(--gutter),(100vw - 1320px)/2) 44px;visibility:hidden;transform:translateY(-101%);background:var(--pull) 0 100%/100% 15px no-repeat,linear-gradient(#08090a,#191b1d);box-shadow:0 24px 40px #0009}
+  .nav-more[data-open=false] {transition:transform .5s var(--glide),visibility 0s .5s}
   .nav-more[data-open=true] {visibility:visible;transform:none;transition:transform .62s var(--glide),visibility 0s}
   .nav-more a {display:grid;align-content:center;gap:4px;min-height:104px;padding:0 20px;border-left:1px solid #ffffff2e;font-family:var(--head);font-size:1.625rem;letter-spacing:.05em}
   .nav-more small {font-family:var(--body);font-size:.9375rem;letter-spacing:0;color:#b9bcbf}

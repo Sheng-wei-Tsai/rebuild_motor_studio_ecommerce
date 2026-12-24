@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LetteredHeading } from "@/components/Lettering";
 import { NewBikeCard } from "@/components/NewBikeCard";
+import { Viewer360 } from "@/components/Viewer360";
 import { brands, newBikes, shopInfo } from "@/lib/data";
 import "./new.css";
 
@@ -20,6 +22,9 @@ const TYPE_OPTIONS = [
   { value: "electric", label: "電動" },
 ];
 
+/** The one bike standing in the showroom at the top of the page. */
+const onStage = newBikes.find((b) => b.id === "sym-krnbt-125")!;
+
 type PageProps = { searchParams: Promise<{ brand?: string; type?: string }> };
 
 export default async function NewBikesPage({ searchParams }: PageProps) {
@@ -30,14 +35,22 @@ export default async function NewBikesPage({ searchParams }: PageProps) {
 
   return (
     <>
-      <section className="container page-head">
-        <h1>新車</h1>
-        <p>三陽、光陽、山葉的車款。圖片僅供參考，車色、配備、售價與供車狀況，以原廠公告及門市說明為準。</p>
-        <div className="button-row">
-          <a className="button button-call" href={shopInfo.telHref}>打電話問價錢</a>
+      <section className="wall showroom">
+        <div className="container">
+          <div className="showroom-text">
+            <LetteredHeading id="new" text="新車" />
+            <p>三陽、光陽、山葉的車款。圖片僅供參考，車色、配備、售價與供車狀況，以原廠公告及門市說明為準。</p>
+            <div className="button-row">
+              <a className="button button-call" href={shopInfo.telHref}>打電話問價錢</a>
+            </div>
+          </div>
+          <figure>
+            <Viewer360 frames={onStage.frames360!} alt={`${onStage.brandCn} ${onStage.model}`} first />
+            <figcaption>{onStage.brandCn} {onStage.model}</figcaption>
+          </figure>
         </div>
       </section>
-      <div className="container new-bikes">
+      <div className="enamel"><div className="container new-bikes">
         <nav className="pick-links" aria-label="依品牌篩選">
           {[{ name: "ALL", nameCn: "全部品牌" }, ...stocked].map((b) => (
             <Link key={b.name} href={href(b.name, type)} scroll={false} aria-current={brand === b.name ? "page" : undefined}>{b.nameCn}</Link>
@@ -58,7 +71,7 @@ export default async function NewBikesPage({ searchParams }: PageProps) {
             </section>
           );
         })}
-      </div>
+      </div></div>
     </>
   );
 }

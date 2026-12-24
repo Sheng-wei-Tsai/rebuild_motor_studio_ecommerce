@@ -39,7 +39,7 @@ export default async function BikeDetailPage({ params }: BikePageProps) {
     ["狀態", "請來電確認是否在店"],
   ];
   return (
-    <div className="container bike-detail">
+    <div className="enamel"><div className="container bike-detail">
       <div><BikeArt brand={bike.brand} /></div>
       <div>
         <Link className="text-link" href="/used-bikes">回二手車</Link>
@@ -53,6 +53,6 @@ export default async function BikeDetailPage({ params }: BikePageProps) {
           <a className="button button-plain" href={shopInfo.telHref}>致電 {shopInfo.phone}</a>
         </div>
       </div>
-    </div>
+    </div></div>
   );
 }
