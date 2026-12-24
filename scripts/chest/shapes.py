@@ -239,8 +239,8 @@ def stroke(points, width, n=10):
     return LineString(points).buffer(width / 2, n)
 
 
-def _logo_shape():
-    """The official wordmark as a shapely shape, one unit wide, centred, with its registered mark."""
+def outline(d, open_width=0):
+    """An SVG path as a shapely shape: what lies inside another ring is a hole. open_width draws the path as a line instead."""
     from fontTools.pens.basePen import BasePen
     from fontTools.svgLib.path import parse_path
 
@@ -263,16 +263,24 @@ def _logo_shape():
                 k = ((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3)
                 self.rings[-1].append(tuple(sum(w * q[j] for w, q in zip(k, (a, b, c, d))) for j in (0, 1)))
 
+    pen = Flat()
+    parse_path(d, pen)
+    if open_width:
+        return unary_union([LineString(r).buffer(open_width / 2, 6, cap_style="square") for r in pen.rings if len(r) > 1])
+    shape = Polygon()
+    for ring in pen.rings:
+        if len(ring) > 2:
+            shape = shape.symmetric_difference(Polygon(ring).buffer(0))
+    return shape
+
+
+def _logo_shape():
+    """The official wordmark as a shapely shape, one unit wide, centred, with its registered mark."""
     svg = open(LOGO_SVG).read()
     shape = Polygon()
     for attrs, d in re.findall(r'<path ((?:fill="none"[^>]*?)?)d="([^"]+)"', svg):
-        pen = Flat()
-        parse_path(d, pen)
-        for ring in pen.rings:
-            poly = Polygon(ring).buffer(0)
-            if attrs:  # the ring round the R is a line
-                poly = poly.exterior.buffer(0.25)
-            shape = shape.symmetric_difference(poly)  # the inside of a, p and o
+        part = outline(d)
+        shape = shape.symmetric_difference(part.exterior.buffer(0.25) if attrs else part)  # the ring round the R is a line
     x0, y0, x1, y1 = shape.bounds
     k = 1 / (x1 - x0)
     return affinity.scale(affinity.translate(shape, -(x0 + x1) / 2, -(y0 + y1) / 2), k, -k, origin=(0, 0))

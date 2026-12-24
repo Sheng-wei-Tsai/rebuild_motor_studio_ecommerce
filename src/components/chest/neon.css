@@ -1,0 +1,109 @@
+/*
+  The wall over the bench: the neon sign, what the shop does, and the calendar, number plate and telephone under it.
+  --sign-w is the width of the sign itself. Its picture is wider (FRAME in scripts/chest/neon.py): 560 units to 442.
+  --o is one unit (10 cm) of the things on the wall.
+*/
+.stage-title {--sign-w:min(88vw,520px);--o:min(15.3vw,76px);display:grid;grid-template-columns:100%;justify-items:center}
+.neon {--u:calc(var(--sign-w) / 442);position:relative;width:calc(var(--u) * 560);height:calc(var(--u) * 300);margin:calc(var(--u) * -38) 0 calc(var(--u) * -44)}
+.neon img {position:absolute;max-width:none;pointer-events:none}
+.neon-sign {inset:0;width:100%;height:100%}
+.neon .neon-halo {left:-80%;top:-80%;width:260%;height:260%}
+.neon-lit,.neon-halo {opacity:0;transition:opacity .09s}
+.neon-halo,.chest-glow {transition:opacity .3s ease-out}
+/* above the light on the wall */
+.stage-title > :not(.neon) {position:relative;z-index:1}
+
+.neon-switch {position:absolute;left:10.4%;top:14%;width:79.2%;height:68%;padding:0;border:0;border-radius:4px;background:none;cursor:pointer;-webkit-tap-highlight-color:#0000}
+.neon-switch img {--k:.62;left:98.4%;top:calc(100% - var(--u) * 8.5 * var(--k) - 2px);width:calc(var(--u) * 28.3 * var(--k));height:calc(var(--u) * 101.8 * var(--k));translate:-50% 0;transform-origin:50% 8%;transition:transform .5s var(--glide)}
+/* the knob is part of the switch */
+.neon-switch::after {content:"";position:absolute;right:-18px;top:100%;width:44px;height:calc(var(--u) * 62)}
+.neon-switch:active img {transform:scaleY(1.12);transition-duration:.08s}
+@media (hover:hover) {.neon-switch:hover img {transform:rotate(5deg)}}
+
+.neon[data-state=on] :is(.neon-lit,.neon-halo),.stage:has(.neon[data-state=on]) .chest-glow {opacity:1}
+@media (scripting:none) {.neon-lit,.neon-halo,.chest-glow {opacity:1!important}.neon-switch {pointer-events:none}}
+
+/* The light on the wall, the bench and the cans, seen by the same eye as the picture under it */
+.chest-glow {position:absolute;z-index:1;inset:0 0 auto;height:var(--h);overflow:hidden;opacity:0;pointer-events:none}
+.chest-glow img {position:absolute;left:50%;height:100%;width:auto;max-width:none;translate:-50% 0}
+.stage:has(details[open]) .chest-glow {opacity:0!important;animation:none!important}
+
+/* Striking: the frame warms up, the name comes on, 達 takes two tries. Never more than two dips in a second.
+   Later one stroke dips twice, every 13 seconds, for as long as the sign is on and in view. */
+@media (prefers-reduced-motion:no-preference) {
+  .neon[data-state=on] .neon-frame {animation:neon-warm .7s .05s ease-in both}
+  .neon[data-state=on] .neon-name {animation:neon-catch .5s .45s linear both}
+  .neon[data-state=on] .neon-da {animation:neon-stutter .62s .7s linear both}
+  .neon[data-state=on] .neon-road {animation-name:neon-late,neon-buzz;animation-duration:1.1s,13s;animation-delay:.9s,6s;animation-timing-function:linear;animation-fill-mode:both,none;animation-iteration-count:1,infinite}
+  .neon[data-away] .neon-road {animation-play-state:paused}
+  .neon[data-state=on] .neon-halo,.stage:has(.neon[data-state=on]) .chest-glow {animation:neon-fill 1.5s .1s linear both}
+}
+@keyframes neon-warm {0% {opacity:0} 40% {opacity:.35} to {opacity:1}}
+@keyframes neon-catch {0% {opacity:0} 12%,40% {opacity:.55} 60%,to {opacity:1}}
+@keyframes neon-stutter {0% {opacity:0} 8%,26% {opacity:.8} 34%,58% {opacity:.12} 68%,to {opacity:1}}
+@keyframes neon-late {0%,30% {opacity:0} 36%,46% {opacity:.6} 52%,80% {opacity:.08} 88%,to {opacity:1}}
+@keyframes neon-buzz {0%,.4% {opacity:1} .7%,1.1% {opacity:.3} 1.4%,2% {opacity:1} 2.3%,2.6% {opacity:.45} 3%,to {opacity:1}}
+@keyframes neon-fill {0% {opacity:0} 30% {opacity:.3} 45% {opacity:.7} to {opacity:1}}
+@media (prefers-reduced-motion:reduce) {.neon *,.chest-glow {transition:none!important}}
+
+.stage h1 {font-family:var(--body);font-size:min(5.75vw,33px);font-weight:700;line-height:1.3;letter-spacing:.03em;text-align:center;white-space:nowrap;text-shadow:0 1px 2px #000a,0 0 12px #0006}
+
+/* the shade under the sign, so that the line stays readable in its light */
+.stage h1::before {content:"";position:absolute;z-index:-1;inset:-45% -9%;background:radial-gradient(closest-side,#1114 40%,#1110)}
+
+.wall-things {display:flex;align-items:center;justify-content:center;gap:calc(var(--o) * .22);margin-top:calc(var(--o) * .24)}
+.hang {position:relative;flex:none;display:block;height:calc(var(--o) * 2.28);color:var(--ink);text-decoration:none;touch-action:manipulation}
+.hang:hover {text-decoration:none}
+.hang img {position:absolute;max-width:none;pointer-events:none}
+.hang-words {position:absolute;display:grid;place-items:center;font-weight:700;line-height:1;white-space:nowrap}
+.hang:focus-visible {outline-offset:4px;border-radius:6px}
+
+.hang-calendar {width:calc(var(--o) * 1.6);margin-top:calc(var(--o) * .08);height:calc(var(--o) * 2.2)}
+.hang-calendar img {left:calc(var(--o) * -.2);top:calc(var(--o) * -.15);width:calc(var(--o) * 2);height:auto}
+.hang-calendar .hang-words {background:#17191a;inset:calc(var(--o) * .1) calc(var(--o) * .06) auto;height:calc(var(--o) * .44);color:var(--chalk);font-size:calc(var(--o) * .34);letter-spacing:.02em}
+.leaves {position:absolute;left:calc(var(--o) * .12);top:calc(var(--o) * .675);width:calc(var(--o) * 1.36);height:calc(var(--o) * 1.42);perspective:calc(var(--o) * 5)}
+.leaf {position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(var(--o) * .07) 0 calc(var(--o) * .08);background:linear-gradient(#0003,#0000 7%),linear-gradient(160deg,#fffefa,#eeebe2);font-size:max(12px,calc(var(--o) * .23));font-weight:700;line-height:1.1;color:var(--ink)}
+.leaf b {font-family:var(--font-figures),sans-serif;font-weight:600}
+.leaf > span > b {margin-right:.15em;font-size:1.2em}
+.leaf-day {font-size:calc(var(--o) * .74);line-height:.76;letter-spacing:-.02em}
+.leaf[data-sunday] {color:var(--sign)}
+.leaf-blank {justify-content:center;font-size:calc(var(--o) * .36);line-height:1.3}
+.leaf-top {transform-origin:50% 0;box-shadow:0 1px 2px #0003;transition:transform .6s var(--glide),box-shadow .6s var(--glide)}
+.hang-calendar:is(:hover,:focus-visible) .leaf-top {transform:rotateX(34deg) rotateZ(-1.2deg);box-shadow:0 calc(var(--o) * .3) calc(var(--o) * .3) #0006}
+.hang-calendar:active .leaf-top {transform:rotateX(58deg) rotateZ(-3deg)}
+
+.hang-phone {width:calc(var(--o) * 1.92)}
+.hang-phone img {left:calc(var(--o) * -.3);top:calc(var(--o) * -.02);width:calc(var(--o) * 2.5);height:auto}
+.hang-phone .hang-words {left:calc(var(--o) * .44);top:calc(var(--o) * 1.75);width:calc(var(--o) * 1.22);height:calc(var(--o) * .41);font-size:calc(var(--o) * .335);letter-spacing:.04em;background:#c5c4c0;border-radius:2px}
+.phone-handset {transform-origin:66% 30%;transition:transform .45s var(--glide)}
+.phone-lead {transform-origin:50% 92%;transition:transform .45s var(--glide)}
+.hang-phone:is(:hover,:focus-visible,:active) .phone-handset {transform:translateY(-3.6%) rotate(3.4deg)}
+.hang-phone:is(:hover,:focus-visible,:active) .phone-lead {transform:scaleY(1.05)}
+.hang-phone:active .phone-handset {transform:translateY(-6%) rotate(8deg)}
+@media (prefers-reduced-motion:no-preference) {
+  .hang-phone:is(:hover,:focus-visible):not(:active) .phone-handset {animation:phone-rings .9s linear}
+  @keyframes phone-rings {
+    0%,to {transform:translateY(-3.6%) rotate(3.4deg)}
+    8%,24%,40% {transform:translateY(-4.4%) rotate(5deg)}
+    16%,32%,48% {transform:translateY(-2.4%) rotate(1.4deg)}
+    60% {transform:translateY(-2.9%) rotate(3.5deg)}
+  }
+}
+@media (prefers-reduced-motion:reduce) {.hang * {transition:none!important}}
+
+/* The enamel number plate, screwed to the wall like the one beside a front door */
+.plate {--fg:#fff;--focus:#fff;position:relative;display:grid;justify-items:center;align-content:center;gap:calc(var(--o) * .04);width:calc(var(--o) * 2.2);min-height:calc(var(--o) * 1.62);padding:calc(var(--o) * .1);border-radius:5px;background:radial-gradient(circle at 10px 50%,#d9dcde 0 2.2px,#0d2338 2.8px 3.4px,#0000 4px),radial-gradient(circle at calc(100% - 10px) 50%,#d9dcde 0 2.2px,#0d2338 2.8px 3.4px,#0000 4px),linear-gradient(168deg,#ffffff2e,#fff0 42%),#17466f;box-shadow:inset 0 0 0 2px #17466f,inset 0 0 0 3.5px #ffffffd9,0 1px 0 #0b2136,0 6px 12px #0009;color:#fff;font-weight:700;line-height:1.15;text-align:center;text-decoration:none;white-space:nowrap}
+.plate:hover {text-decoration:none;box-shadow:inset 0 0 0 2px #17466f,inset 0 0 0 3.5px #fff,0 1px 0 #0b2136,0 10px 16px #000a}
+.plate-district {font-size:max(12px,calc(var(--o) * .21));font-weight:600;letter-spacing:.06em}
+.plate-road {font-size:calc(var(--o) * .31);letter-spacing:.02em}
+.plate-number {display:flex;align-items:baseline;gap:3px;font-family:var(--font-figures);font-size:calc(var(--o) * .68);line-height:1}
+.plate-number small {font-family:var(--body);font-size:.42em}
+
+@media (min-width:900px) {
+  .stage-title {--sign-w:calc(var(--stage-h) * .57);--o:calc(var(--stage-h) * .0765);height:calc(var(--stage-h) * .54);align-content:start}
+  .neon {margin:calc(var(--stage-h) * -.0333) 0 calc(var(--stage-h) * -.047)}
+  .neon .neon-halo {display:none}
+  .neon-switch img {--k:.85}
+  .stage h1 {font-size:calc(var(--stage-h) * .0335);letter-spacing:.06em}
+  .wall-things {margin-top:calc(var(--stage-h) * .016)}
+}

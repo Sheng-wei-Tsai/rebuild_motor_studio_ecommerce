@@ -4,6 +4,8 @@
 .chest canvas,.chest-still {position:absolute;inset:0 0 auto;width:100%;height:var(--h)}
 .chest canvas {z-index:1;display:block;opacity:0;transition:opacity .5s}
 .chest[data-mode=live] canvas {opacity:1}
+/* and then the picture under it goes, so that nothing of it can show through a soft edge */
+.chest[data-mode=live] > .chest-still {visibility:hidden;transition:visibility 0s .5s}
 .chest[data-mode=still] canvas {pointer-events:none}
 .chest-still img {display:block;width:100%;height:100%;object-fit:cover}
 /* pictures of open drawers are only for when there is no live scene */
@@ -50,26 +52,15 @@
 .sheet-next button::before {content:"";position:absolute;inset:0 0 auto;height:10px;border-radius:2px;background:var(--pull)}
 .sheet-next button:hover {transform:scale(1.03);box-shadow:0 8px 14px #00000059}
 
-.stage {position:relative}
-.stage-wall {position:relative;z-index:2;padding:16px var(--gutter) 14px}
-.stage h1 {width:min(66vw,320px)}
-.stage-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.stage-actions .button {padding-inline:8px}
-
-/* The enamel number plate, screwed to the wall beside the door */
-.plate {--fg:#fff;--focus:#fff;position:relative;grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:52px;padding:4px 26px;border-radius:5px;background:radial-gradient(circle at 11px 50%,#d9dcde 0 2.6px,#0d2338 3.2px 3.8px,#0000 4.4px),radial-gradient(circle at calc(100% - 11px) 50%,#d9dcde 0 2.6px,#0d2338 3.2px 3.8px,#0000 4.4px),linear-gradient(168deg,#ffffff2e,#fff0 42%),#17466f;box-shadow:inset 0 0 0 2px #17466f,inset 0 0 0 3.5px #ffffffd9,0 1px 0 #0b2136,0 5px 9px #0007;color:#fff;font-weight:700;line-height:1.2;text-decoration:none;white-space:nowrap}
-.plate-road {font-size:1.125rem;letter-spacing:.04em}
-.plate-road small {display:block;font-size:.8125rem;font-weight:600;letter-spacing:.06em}
-.plate-number {display:flex;align-items:baseline;gap:3px;font-family:var(--font-figures);font-size:2.25rem;line-height:1}
-.plate-number small {font-family:var(--body);font-size:1rem}
-.plate:hover {text-decoration:none;box-shadow:inset 0 0 0 2px #17466f,inset 0 0 0 3.5px #fff,0 1px 0 #0b2136,0 8px 14px #0008}
+.stage {position:relative;overflow-x:clip}
+.stage-wall {position:relative;z-index:2;padding:0 0 2px;pointer-events:none}
+.stage-title > * {pointer-events:auto}
 .sheet-actions .button {min-height:54px}
 .chest-hint {position:absolute;z-index:2;pointer-events:none;left:0;right:0;top:calc(var(--h) * .963);margin:0;font-size:.875rem;font-weight:600;line-height:1.5;text-align:center;color:#fff;text-shadow:0 0 5px #000a,0 1px 1px #0008}
 .chest:has(details[open]) .chest-hint {visibility:hidden}
 /* on a phone the picture's wall fades into the painted wall above it */
 @media (max-width:899px) {
-  .stage .chest {background:none}
-  .chest-still,.chest canvas {-webkit-mask:linear-gradient(#0000,#000 11%);mask:linear-gradient(#0000,#000 11%)}
+  .stage .chest {background:none;-webkit-mask:linear-gradient(#0000,#000 calc(var(--h) * .11));mask:linear-gradient(#0000,#000 calc(var(--h) * .11))}
 }
 
 @media (min-width:900px) {
@@ -78,17 +69,8 @@
   /* the wall and the bench share one place, so the walk can move them as one picture */
   .stage {display:grid;align-content:start;overflow:clip}
   .stage-wall,.stage > .walk-pin {grid-area:1/1;min-width:0;align-self:start}
-  .stage-wall {width:100%;padding:0;pointer-events:none}
-  /* the first can's straw begins .165 of the height left of the middle: the title ends before it at every window size */
-  .stage-title {--free:calc(50vw - var(--stage-h) * .19);--tw:min(var(--stage-h) * .6,var(--free) - var(--gutter));width:var(--tw);margin-left:max(var(--gutter),min((100vw - 1320px)/2,var(--free) - var(--tw)));padding-top:calc(var(--stage-h) * .035);transition:opacity .35s .3s,visibility 0s .3s}
-  .stage-title > * {pointer-events:auto}
-  .stage h1 {width:100%}
-  .stage-actions {display:flex;align-items:stretch;gap:10px;margin-top:10px}
-  .stage-actions .button {flex:0 0 auto;padding-inline:clamp(12px,1.35vw,22px)}
-  .plate {flex:1 1 auto;gap:8px;min-height:0;padding:3px 22px}
-  .plate-road {font-size:1.0625rem}
-  .plate-road small {font-size:.75rem}
-  @media (max-width:1180px) {.stage-actions {gap:6px}.stage-actions .button {padding-inline:9px}.plate {gap:4px;padding-inline:19px}.plate-road {font-size:.9375rem;letter-spacing:0}.plate-number {font-size:1.75rem}}
+  .stage-wall {width:100%;padding:0}
+  .stage-title {transition:opacity .35s .3s,visibility 0s .3s}
   .chest-hint {left:0;right:0;top:auto;bottom:calc(var(--h) * .012);width:auto;font-size:1rem;text-align:center}
   .stage:has(details[open]) .stage-title {opacity:0;visibility:hidden;transition:opacity .2s}
   .sheet {position:absolute;inset:0 0 0 auto;width:clamp(350px,36.5%,620px);margin:0;padding:clamp(18px,2.6vh,34px) clamp(20px,2.4vw,40px) 20px;overflow:auto;overscroll-behavior:auto;border-top:0;border-left:12px solid;border-image:linear-gradient(90deg,#33363a,#f1f1f0 30%,#b9bdc0 55%,#54585d) 12;box-shadow:-18px 0 44px #00000099}

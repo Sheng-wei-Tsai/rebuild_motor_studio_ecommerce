@@ -1,17 +1,16 @@
-import Image, { getImageProps } from "next/image";
+import Image from "next/image";
 import Link from "next/link";
 import { ChestStage } from "@/components/chest/ChestStage";
+import { NeonSign } from "@/components/chest/NeonSign";
+import { WallThings } from "@/components/chest/WallThings";
 import { GoogleReviewsSection } from "@/components/GoogleReviewsSection";
 import { CarburetorBay } from "@/components/home/CarburetorBay";
 import { WrenchBench } from "@/components/home/Instruments";
 import { Lettering } from "@/components/Lettering";
-import { TrackedLink } from "@/components/marketing/TrackedLink";
 import { ShopPhoto } from "@/components/Photos";
 import { Stockroom } from "@/components/stockroom/Stockroom";
 import { cases } from "@/lib/cases-data";
 import { shopInfo } from "@/lib/data";
-import { directionsUrl } from "@/lib/hours";
-import lettering from "@/lib/lettering.json";
 import { casePhoto, shopPhotos } from "@/lib/photos";
 import "./home.css";
 
@@ -27,44 +26,15 @@ const machines = [
   { id: "lift", name: "機車升降台", note: "整台車升到順手的高度，底盤和輪子看得到也碰得到。", width: 1400, height: 1050 },
 ];
 
-function HomeTitle() {
-  const { home, "home-tall": tall } = lettering;
-  const { props } = getImageProps({ src: "/lettering/home-tall.svg", alt: "", width: tall.w, height: tall.h, loading: "eager", fetchPriority: "high" });
-  return (
-    <h1>
-      <span className="vh">天母機車維修保養＆排氣定檢站</span>
-      <picture>
-        <source media="(min-width: 900px)" srcSet="/lettering/home.svg" width={home.w} height={home.h} />
-        {/* eslint-disable-next-line jsx-a11y/alt-text -- alt comes from getImageProps */}
-        <img className="lettering" {...props} />
-      </picture>
-    </h1>
-  );
-}
-
-/** The address as the enamel number plate beside a Taiwanese front door. Opens directions. */
-function AddressPlate() {
-  const [, district, road, number] = shopInfo.addressCn.match(/^(.+區)(.+巷)(\d+)號$/)!;
-  return (
-    <a className="plate" href={directionsUrl} target="_blank" rel="noopener noreferrer" aria-label={`${shopInfo.addressCn}，開啟地圖`}>
-      <span className="plate-road"><small>{district}</small>{road}</span>
-      <span className="plate-number">{number}<small>號</small></span>
-    </a>
-  );
-}
-
 export default function HomePage() {
   return (
     <>
       <section className="stage wall walk-from">
         <div className="stage-wall walk-cam">
           <div className="stage-title">
-            <HomeTitle />
-            <div className="stage-actions">
-              <TrackedLink className="button" event="booking_click" href="/booking">預約進廠</TrackedLink>
-              <TrackedLink className="button button-call" event="booking_click" href={shopInfo.telHref}>打電話</TrackedLink>
-              <AddressPlate />
-            </div>
+            <NeonSign />
+            <h1><span className="vh">{shopInfo.nameCn} </span>天母機車維修保養・排氣定檢站</h1>
+            <WallThings />
           </div>
         </div>
         <ChestStage />

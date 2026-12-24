@@ -4,19 +4,20 @@ import { TrackedLink } from "@/components/marketing/TrackedLink";
 import { chestDrawers, drawerRects, type ChestDrawer } from "@/lib/chest";
 import { shopInfo } from "@/lib/data";
 import { WalkShot } from "@/components/walk/BenchRow";
+import { Art } from "./Art";
 import { ChestLive } from "./ChestLive";
+import { closed, opened } from "./pictures";
 import "./chest.css";
 
 const wide = new Map(drawerRects("wide").map((r) => [r.id, r]));
 const tall = new Map(drawerRects("tall").map((r) => [r.id, r]));
 
 /** One picture of the scene per layout, framed exactly like the live one that later replaces it. */
-function Still({ name, first }: { name: string; first?: boolean }) {
+function Still({ of, first }: { of: typeof closed; first?: boolean }) {
   const common = { alt: "", loading: first ? ("eager" as const) : ("lazy" as const), quality: 75 };
   // closed: the whole wall. open: only the tray, beside the sheet.
-  const frame = first ? { width: 2400, height: 1000, sizes: "max(100vw, 1400px)" } : { width: 1462, height: 1125, sizes: "max(64vw, 760px)" };
-  const { props: w } = getImageProps({ ...common, src: `/chest/${name}-wide.webp`, ...frame });
-  const { props: t } = getImageProps({ ...common, src: `/chest/${name}-tall.webp`, width: 1407, height: 1440, sizes: "(max-width: 480px) 100vw, 899px" });
+  const { props: w } = getImageProps({ ...common, src: of.wide, sizes: first ? "max(100vw, 1400px)" : "max(64vw, 760px)" });
+  const { props: t } = getImageProps({ ...common, src: of.tall, sizes: "(max-width: 480px) 100vw, 899px" });
   return (
     <picture className="chest-still">
       <source media="(min-width: 900px)" srcSet={w.srcSet} sizes={w.sizes} width={w.width} height={w.height} />
@@ -36,10 +37,10 @@ function Drawer({ drawer, before, after }: { drawer: ChestDrawer; before: ChestD
   return (
     <details name="drawer" data-drawer={drawer.id} style={place}>
       <summary>
-        <span className="when-shut">{drawer.name}{single && ` ${drawer.services[0].duration}`}</span>
+        <span className="when-shut">{drawer.name}</span>
         <span className="when-open">關上抽屜</span>
       </summary>
-      <Still name={`open-${drawer.id}`} />
+      <Still of={opened[drawer.id as keyof typeof opened]} />
       <div className="sheet enamel">
         <h2>{drawer.name}</h2>
         {drawer.services.map((s) => (
@@ -82,7 +83,9 @@ export function ChestStage() {
     <div className="walk-pin">
     <div className="walk-cam">
     <ChestLive>
-      <Still name="closed" first />
+      <Still of={closed} first />
+      {/* what the light of the neon sign does to the wall, the bench and the cans */}
+      <div className="chest-glow"><Art name="glow-tall" media={{ wide: "glow-wide" }} priority="low" /></div>
       <p className="chest-hint">拉開抽屜，看每項服務的時間、費用和用到的工具。</p>
       {chestDrawers.map((d, i) => (
         <Drawer key={d.id} drawer={d} before={chestDrawers[(i + n - 1) % n]} after={chestDrawers[(i + 1) % n]} />
