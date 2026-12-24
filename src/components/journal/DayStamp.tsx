@@ -3,8 +3,9 @@ export function DayStamp({ date }: { date: string }) {
   const [year, month, day] = date.split("-");
   return (
     <time className="day-stamp" dateTime={date}>
-      <b>{+month}<i>/</i>{+day}</b>
-      <span>{year}</span>
+      <span className="vh">{date}</span>
+      <b aria-hidden="true">{+month}<i>/</i>{+day}</b>
+      <small aria-hidden="true">{year}</small>
     </time>
   );
 }
