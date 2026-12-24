@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { BenchCan, BenchRow } from "@/components/walk/BenchRow";
 import { cases } from "@/lib/cases-data";
 import { Spray } from "./Spray";
 import "./carburetor.css";
@@ -15,11 +16,13 @@ const cans = [
   ["HHS Lube", "黏性潤滑劑", "鏈條與齒輪"],
 ];
 
-/** The five-year-old carburettor, sprayed clean by the visitor. The can comes from the row on the hero's bench. */
+/** The five-year-old carburettor, sprayed clean by the visitor. The can is the middle one of the row on the hero's bench. */
 export function CarburetorBay() {
   return (
     <>
-      <section className="wall wash" aria-labelledby="carburetor">
+      <section className="wall wash walk-next" aria-labelledby="carburetor">
+        {/* the last frame of the hero: the bench sinks away and its middle can comes along */}
+        <div className="walk-first" aria-hidden="true"><BenchRow taken /><BenchCan /></div>
         <div className="wash-scene">
           <div className="wash-text">
             <h2 id="carburetor"><span className="phrase">閒置五年的</span><span className="phrase">化油器</span></h2>

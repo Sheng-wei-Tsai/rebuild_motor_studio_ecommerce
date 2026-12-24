@@ -60,6 +60,65 @@
   @media (scripting:none) {.spray {width:58%;margin-right:0}}
 }
 
+/*
+  From the bench to the wash bay. The section starts as the hero's last frame (components/walk): the bench sinks out of
+  the picture, the middle can lifts off it, and Spray.tsx tells it where to land. Tied to the scroll, both ways.
+*/
+.walk-next:not(.walk-from + *) {margin-top:0}
+.walk-next:not(.walk-from + *) > .walk-first {display:none}
+@supports (animation-timeline:view()) {
+  @media (prefers-reduced-motion:no-preference) and (min-width:900px) and (min-aspect-ratio:6/5) and (min-height:560px),
+         (prefers-reduced-motion:no-preference) and (max-width:899px) and (max-aspect-ratio:4/5) {
+    .walk-from:not(:has(details[open])) + .wash {
+      --lift:80vh; /* the way the can travels */
+      --s:min(var(--can) * var(--part,1.1), var(--walk-h) - var(--room,130px));
+      display:grid;
+      grid-template:calc(var(--walk-h) + var(--lift) + 30vh)/minmax(0,1fr);
+      view-timeline:--wash block;
+      > * {grid-area:1/1}
+      > .walk-first {z-index:2;pointer-events:none}
+      > .wash-scene {position:sticky;z-index:1;top:var(--bar);height:var(--walk-h);min-height:0;padding-block:16px}
+      .bench-row,.bench-row img,.bench-can,.wash-scene,.spray-can,.spray-air,.spray-target {
+        animation-timing-function:linear;
+        animation-fill-mode:both;
+        animation-timeline:--wash;
+        animation-range:contain calc(0% - var(--bar)) contain calc(0% - var(--bar) + var(--lift));
+      }
+      /* the wall behind the cans dissolves from the top down, so the sinking picture never shows an edge */
+      .bench-row {background:none;mask:linear-gradient(#0000 0 34%,#000 62%) 0 100%/100% 270%;animation-name:bench-clears}
+      .bench-row img {animation-name:bench-sinks}
+      .wash-scene {animation-name:bay-opens}
+      .bench-can {transform-origin:62.5% 96.8%;animation-name:can-stays}
+      .bench-can[data-lands] {animation-name:can-lifts}
+      .spray-can,.spray-air {animation-name:can-lands}
+      .spray-target {animation-name:can-ready}
+    }
+    @keyframes bench-clears {
+      0%,4% {mask-position:0 100%;opacity:1}
+      44% {opacity:1}
+      56%,to {mask-position:0 0;opacity:0}
+    }
+    @keyframes bench-sinks {
+      0%,6% {transform:none;animation-timing-function:cubic-bezier(.5,0,.7,.6)}
+      56%,to {transform:translateY(calc(var(--walk-h) * .8))}
+    }
+    @keyframes bay-opens {0%,32% {opacity:0} 68%,to {opacity:1}}
+    @keyframes can-stays {0%,20% {opacity:1} 50%,to {opacity:0}}
+    @keyframes can-lifts {
+      0%,4% {transform:none;opacity:1;animation-timing-function:cubic-bezier(.45,0,.2,1)}
+      92% {transform:translate(var(--to-x),var(--to-y)) rotate(var(--to-r)) scale(var(--to-k));opacity:1}
+      99.9% {transform:translate(var(--to-x),var(--to-y)) rotate(var(--to-r)) scale(var(--to-k));opacity:1}
+      to {transform:translate(var(--to-x),var(--to-y)) rotate(var(--to-r)) scale(var(--to-k));opacity:0}
+    }
+    @keyframes can-lands {0%,92% {opacity:0} 98%,to {opacity:1}}
+    @keyframes can-ready {0%,97.9% {visibility:hidden} 98%,to {visibility:visible}}
+    /* someone at the keyboard is not kept waiting behind the bench */
+    .walk-from + .wash:has(.wash-scene :focus-visible) :is(.bench-row,.bench-row img,.bench-can,.wash-scene,.spray-can,.spray-air,.spray-target) {animation-name:none}
+    .walk-from + .wash:has(.wash-scene :focus-visible) > .walk-first {visibility:hidden}
+    @media (max-width:899px) {.walk-from + .wash {--room:360px}}
+  }
+}
+
 /* What was really done, and the five cans by name */
 .wash-facts .container {display:grid;gap:30px clamp(36px,6vw,96px);padding-block:clamp(40px,5vw,76px)}
 .wash-job p {margin-top:12px;max-width:26em}
