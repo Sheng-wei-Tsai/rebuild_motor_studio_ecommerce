@@ -12,7 +12,7 @@ test("public journal lists posts and a post exposes BlogPosting JSON-LD + bookin
   const day = cards.first().locator("time");
   await expect(day).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}$/);
   // Drawn large as month/day; the full date is there as text for screen readers.
-  await expect(day.locator(":not([aria-hidden=true])")).toHaveText((await day.getAttribute("datetime"))!);
+  await expect(day.locator("> :not([aria-hidden=true])")).toHaveText((await day.getAttribute("datetime"))!);
   await expect(page.getByRole("main").getByRole("link", { name: "預約進廠", exact: true })).toBeVisible();
 
   if (mobile) {
