@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
-import { Title } from "@/components/Title";
 import { LetteredHeading } from "@/components/Lettering";
-import { DayStamp } from "@/components/journal/DayStamp";
 import { JournalCta } from "@/components/journal/JournalCta";
 import { JournalUnavailable } from "@/components/journal/JournalUnavailable";
+import { JournalWall } from "@/components/journal/JournalWall";
 import { listPublishedPosts } from "@/lib/journal/store";
 import "./journal.css";
 
@@ -25,15 +23,15 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function JournalPage({ searchParams }: { searchParams: Promise<{ tag?: string }> }) {
-  const { tag } = await searchParams;
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export default async function JournalPage({ searchParams }: Props) {
+  const query = await searchParams;
+  const text = (key: string) => (typeof query[key] === "string" ? query[key] : undefined);
   const posts = await listPublishedPosts().catch(() => null);
   if (!posts) return (
     <JournalUnavailable />
   );
-  const tags = [...new Set(posts.flatMap((p) => p.serviceTags))];
-  const active = tag && tags.includes(tag) ? tag : undefined;
-  const shown = active ? posts.filter((p) => p.serviceTags.includes(active)) : posts;
   return (
     <>
       <section className="wall lit journal-head">
@@ -45,45 +43,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
           </div>
         </div>
       </section>
-
-      <section className="enamel journal">
-        <div className="container">
-          {tags.length > 0 && (
-            <nav className="pick-links" aria-label="依工項篩選">
-              <Link href="/journal" scroll={false} aria-current={!active ? "page" : undefined}>
-                全部
-              </Link>
-              {tags.map((t) => (
-                <Link key={t} href={`/journal?tag=${encodeURIComponent(t)}`} scroll={false} aria-current={active === t ? "page" : undefined}>
-                  {t}
-                </Link>
-              ))}
-            </nav>
-          )}
-          {shown.length === 0 ? (
-            <p>目前還沒有公開的維修日誌。</p>
-          ) : (
-            <ul className="journal-days">
-              {shown.map((post, i) => (
-                <li key={post.id}>
-                  <Link className="journal-card" href={`/journal/${post.slug}`}>
-                    <DayStamp date={post.batchDate} />
-                    <div>
-                      {/* The rest of the title repeats the shop name for search results. */}
-                      <h2><Title>{post.title.split("｜")[0]}</Title></h2>
-                      <p>{post.summary}</p>
-                      <p className="journal-facts">{[post.bikeModel, ...post.serviceTags, `${post.photos.length} 張照片`].filter(Boolean).join("、")}</p>
-                    </div>
-                    {post.photos[0] ? (
-                      <Image src={post.photos[0].publicUrl} alt="" width={post.photos[0].width ?? 800} height={post.photos[0].height ?? 600} unoptimized loading={i ? "lazy" : "eager"} />
-                    ) : null}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
+      <JournalWall posts={posts} wanted={{ bike: text("bike"), tag: text("tag") }} show={Number(text("show")) || undefined} />
       <JournalCta />
     </>
   );

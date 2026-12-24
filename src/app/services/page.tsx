@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { LetteredHeading } from "@/components/Lettering";
 import { ShopPhoto } from "@/components/Photos";
+import { Stockroom } from "@/components/stockroom/Stockroom";
 import { chestDrawers } from "@/lib/chest";
 import { shopPhotos } from "@/lib/photos";
 import "./services.css";
@@ -62,6 +63,7 @@ export default function ServicesPage() {
         })}
         <p className="container trays-note">抽屜與工具為 3D 示意圖，非本店實際工具的照片。</p>
       </div>
+      <Stockroom />
     </>
   );
 }
