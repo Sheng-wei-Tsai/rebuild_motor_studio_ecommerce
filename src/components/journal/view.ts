@@ -1,11 +1,7 @@
 import type { JournalDraft } from "@/lib/journal/types";
 
-/** A post as the public pages read it. The last three fields arrive with the LINE sync; until then they are absent. */
-export type JournalView = JournalDraft & {
-  genuineParts?: { name: string; partNo?: string }[];
-  manualRef?: { title: string; url?: string } | null;
-  igPermalink?: string | null;
-};
+/** A post as the public pages read it. */
+export type JournalView = JournalDraft;
 
 const BRANDS: [name: string, pattern: RegExp][] = [
   ["偉士牌", /偉士牌|vespa|gts\s?\d|lx\s?\d/i],
@@ -79,7 +75,7 @@ const https = (url: string | null | undefined, host?: RegExp) => {
 };
 export const instagramUrl = (post: JournalView) => https(post.igPermalink, /(^|\.)instagram\.com$/);
 export const manual = (post: JournalView) => (post.manualRef?.title.trim() ? { title: post.manualRef.title.trim(), url: https(post.manualRef.url) } : null);
-export const partsUsed = (post: JournalView) => (post.genuineParts ?? []).filter((p) => p.name.trim());
+export const partsUsed = (post: JournalView) => post.genuineParts.filter((p) => p.name.trim());
 
 /**
  * The text cut at its headings, with the photos dealt out between the pieces in the order they were taken.
