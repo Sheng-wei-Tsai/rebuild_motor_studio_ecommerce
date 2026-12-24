@@ -109,18 +109,51 @@ test("the stockroom opens one bin at a time and gives the maker's number and sou
   await expect(page.locator(".stockroom")).not.toContainText(/NCY|Webike|副廠|100%/);
 });
 
-test("the tyre rack answers cold and warm grip, wet roads and wear, with sources", async ({ page }) => {
-  await page.goto("/");
-  const lines = page.locator(".tyre-lines").getByRole("button");
-  await expect(lines).toHaveCount(4);
-  for (let i = 0; i < 4; i++) {
-    await lines.nth(i).click();
-    await expect(lines.nth(i)).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator('.tyre-lines [aria-pressed="true"]')).toHaveCount(1);
-  }
-  expect(await page.locator(".tyre-lines small a").count()).toBeGreaterThanOrEqual(4);
-  await expect(page.locator(".tyres")).toContainText("尺寸與現貨請洽門市");
-  await expect(page.locator(".tyres")).not.toContainText(/NT\$|\d+ ?元/);
+test("a chosen tyre turns to its label, and the label is read out beside it", async ({ page }) => {
+  await page.goto("/services");
+  const rack = page.locator(".tyres");
+  const picks = rack.locator(".tyre-pick").getByRole("radio");
+  await expect(picks).toHaveCount(9);
+  await expect(rack.getByAltText("M6237 胎面上的紙標籤")).toBeVisible();
+  await rack.locator(".tyre").nth(4).click();
+  await expect(picks.nth(4)).toBeChecked();
+  await expect(rack.locator(".tyre-read h4")).toHaveText("RACING BATTLAX V02");
+  await expect(rack.locator(".tyre-read")).toContainText("外徑 655 公釐");
+  await expect(rack.getByAltText("RACING BATTLAX V02 胎面上的紙標籤")).toBeVisible();
+  const dial = rack.getByRole("slider", { name: "轉動輪胎" });
+  await dial.press("Home");
+  await expect(dial).toHaveAttribute("aria-valuetext", "看胎側");
+  await expect(rack.locator(".tyre-turn")).toBeVisible();
+  await dial.press("End");
+  await expect(rack.locator(".tyre-turn")).toHaveCount(0);
+  await picks.nth(4).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(picks.nth(5)).toBeChecked();
+  await expect(rack.locator(".tyre-read")).toContainText("不能騎上一般道路");
+  expect(await rack.locator(".tyre-lines small a").count()).toBeGreaterThanOrEqual(6);
+  await expect(rack).toContainText("尺寸與現貨請洽門市");
+  await expect(rack).not.toContainText(/NT\$|\d+ ?元/);
+});
+
+test("with reduced motion the label is simply there", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/services");
+  await page.locator(".tyre").nth(2).click();
+  await expect(page.getByAltText("Power Shift 胎面上的紙標籤")).toBeVisible();
+  await expect(page.locator(".tyre-turn")).toHaveCount(0);
+});
+
+test("the factory tyre of a bike comes from its manual, and names a maker only where the manual does", async ({ page }) => {
+  await page.goto("/services");
+  const factory = page.locator(".factory");
+  await expect(factory.locator(".factory-answer")).toContainText("正新 CHENG SHIN C922Y");
+  await factory.locator(".factory-model select").selectOption({ label: "CYGNUS XR（GQR155）" });
+  await expect(factory.locator(".factory-answer")).toContainText("110/70-12 47L");
+  await expect(factory.getByAltText(/MA-R1N/)).toBeVisible();
+  await factory.getByText("光陽", { exact: true }).first().click();
+  await expect(factory.locator(".factory-answer")).toContainText("沒有寫輪胎廠牌，請洽門市");
+  await expect(factory.locator(".factory-label")).toHaveCount(0);
+  await expect(factory.locator(".factory-answer a")).toHaveAttribute("href", /^https:\/\/www\.kymco\.com\.tw\/.+#page=\d+$/);
 });
 
 test("journal filters narrow the list and can be undone", async ({ page }) => {

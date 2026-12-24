@@ -57,41 +57,78 @@
 .stock-table :is(th,td) {padding:10px 18px 10px 0;border-bottom:1px solid var(--line-c);text-align:left;vertical-align:top}
 .stock-table th {font-weight:700}
 
-/* Tyres: the same shelving with one tall opening */
+/* Tyres: the same shelving with one tall opening. The paper label is what the visitor comes to see. */
 .tyres {margin-top:clamp(52px,7vw,112px)}
-.tyres-head h3 {font-size:clamp(1.9rem,1.5rem + 1.5vw,2.9rem)}
-.tyres-head p {margin-top:14px;max-width:34em}
-.tyre-bays {display:grid;gap:34px;margin-top:clamp(28px,3.4vw,48px)}
-.bay-shelf {position:relative;aspect-ratio:9.7/6.307;margin-inline:calc(-1 * var(--gutter));background:url(/stockroom/bay.webp) 0 0/100% 100%;filter:drop-shadow(0 26px 30px #0006)}
-.tyre {position:absolute;left:calc(7.2% + var(--k) * 28.4%);bottom:9%;width:28.8%;aspect-ratio:494/1026}
-.tyre::before {content:"";position:absolute;left:12%;right:8%;bottom:-1%;height:7%;border-radius:50%;background:radial-gradient(#000c,#0000 70%)}
-.tyre img {position:absolute;inset:0;display:block;width:100%;height:100%}
-.tyre::after {content:"";position:absolute;inset:0;opacity:0;background:var(--film);mask:var(--tyre) 0 0/100% 100%;mix-blend-mode:var(--mix,screen);transition:opacity .5s}
-.tyres[data-now] .tyre::after {opacity:1}
-/* what the line below says, on the rubber: the two bays differ */
-.tyres[data-now=cold] {--film:linear-gradient(#5f8fc41f,#2d5a8f2e)}
-.tyres[data-now=cold] .tyre-bay-track {--film:linear-gradient(#7fb0e685,#2d5f9c99)}
-.tyres[data-now=warm] {--film:radial-gradient(50% 42% at 62% 58%,#ff7a2e8f,#c22f0f4d 55%,#0000)}
-.tyres[data-now=warm] .tyre-bay-track {--film:radial-gradient(60% 52% at 62% 56%,#ff8a3de0,#d2340f8c 60%,#0000)}
-.tyres[data-now=wet] {--film:linear-gradient(100deg,#0000 30%,#b9d6ea2e 46%,#0000 60%)}
-.tyres[data-now=wet] .tyre-bay-track {--film:linear-gradient(100deg,#b9d6ea14 20%,#dcecf766 42%,#b9d6ea26 58%,#dcecf73d 70%,#b9d6ea14 88%),linear-gradient(#0000 60%,#b9d6ea59)}
-.tyres[data-now=wear] {--film:linear-gradient(90deg,#0000 52%,#d8d4c82e 60% 68%,#0000 78%)}
-.tyres[data-now=wear] .tyre-bay-track {--film:linear-gradient(90deg,#0000 38%,#d8d4c88c 54% 72%,#0000 88%)}
-.bay-shelf h4 {position:absolute;left:7.2%;bottom:.9%;display:flex;align-items:center;height:6.9%;margin:0;color:#25272a;font:700 clamp(.8125rem,1.35vw,1.1875rem)/1 var(--body);letter-spacing:.04em}
-.tyre-bay ul {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0 0;padding:0;list-style:none;font-size:.875rem;line-height:1.5}
-.tyre-bay li {color:var(--fg-2)}
+.tyres h3 {font-size:clamp(1.9rem,1.5rem + 1.5vw,2.9rem)}
+.tyres-head p {margin-top:14px;max-width:34em;text-wrap:pretty}
 .tyre-bay li span {display:inline-block}
-.tyre-bay li a {display:block;padding-block:3px;color:var(--fg);font-size:1rem;font-weight:700;line-height:1.35}
-.tyre-hint {margin-top:clamp(28px,3.4vw,48px)}
-.tyre-lines {margin-top:14px;border-bottom:1px solid var(--line-c)}
+.tyre-pick {display:flex;gap:14px;min-width:0;margin:clamp(24px,3vw,40px) calc(-1 * var(--gutter)) 0;padding:0 var(--gutter) 6px;border:0;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:var(--gutter);overscroll-behavior-x:contain}
+.tyre-bay {flex:0 0 86%;scroll-snap-align:start}
+.bay-shelf {position:relative;aspect-ratio:9.7/6.307;background:url(/stockroom/bay.webp) 0 0/100% 100%}
+.tyre {position:absolute;left:calc(7.2% + var(--k) * 28.4%);bottom:9%;width:28.8%;aspect-ratio:494/1026;cursor:pointer}
+.tyre::before {content:"";position:absolute;left:12%;right:8%;bottom:-1%;height:7%;border-radius:50%;background:radial-gradient(#000c,#0000 70%)}
+.tyre img {position:absolute;inset:0;display:block;width:100%;height:100%;filter:brightness(.8);transform-origin:50% 97%;transition:transform var(--slow) var(--glide),filter .3s}
+.tyre:hover img {filter:none}
+.tyre[data-on] img {filter:none;transform:scale(1.035)}
+.tyre[data-on] {z-index:1}
+.tyre:has(:focus-visible) {outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 2px #17181a}
+.bay-shelf h4 {position:absolute;left:7.2%;bottom:.9%;display:flex;align-items:center;height:6.9%;margin:0;color:#25272a;font:700 clamp(.75rem,1.05vw,1rem)/1 var(--body);letter-spacing:.04em}
+.tyre-bay ul {position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 0;padding:0 7.2%;list-style:none;font-size:.8125rem;line-height:1.4}
+.tyre-bay li {padding-top:7px;border-top:4px solid #fff0;color:var(--fg-2);cursor:pointer}
+.tyre-bay li[data-on] {border-color:var(--sign)}
+.tyre-bay li b {display:block;color:var(--fg);font-size:.9375rem;line-height:1.3}
+
+.tyre-bench {display:grid;gap:26px clamp(28px,4vw,64px);margin-top:18px}
+.tyre-stage {min-width:0;margin-inline:calc(-1 * var(--gutter));background:radial-gradient(90% 70% at 58% 38%,#c9cdd0,#8f959a 62%,#666c71);color:var(--ink)}
+.tyre-view {position:relative;aspect-ratio:640/700;overflow:hidden}
+.tyre-view :is(img,.tyre-turn) {position:absolute;left:0;top:50%;display:block;width:100%;height:auto;aspect-ratio:640/740;transform:translateY(-50%)}
+/* the frames touch in the strip: a sliver of the next one must not show at the edge */
+.tyre-turn {background:0 0/1800% 100% no-repeat;clip-path:inset(0 2px)}
+.tyre-away {visibility:hidden}
+.tyre-dial {position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;min-height:56px;padding:0 var(--gutter);background:#17191b;color:#fff;font-weight:700}
+.tyre-dial input {width:100%;height:44px;margin:0;accent-color:var(--sign);cursor:ew-resize}
+.tyre-read h4 {margin:0;font:700 clamp(1.5rem,1.2rem + 1vw,2.1rem)/1.25 var(--body)}
+.tyre-brand {font-weight:700}
+.tyre-read .tyre-size {margin-top:10px;font-size:clamp(2.1rem,1.4rem + 2.6vw,3.5rem);line-height:1.15}
+.tyre-read dl {margin:14px 0 0;border-bottom:1px solid var(--line-c)}
+.tyre-read dl div {display:grid;grid-template-columns:7.2rem 1fr;gap:16px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line-c)}
+.tyre-read dt {font-size:1.375rem;line-height:1.2}
+.tyre-read dd {margin:0;line-height:1.55}
+.tyre-note {margin-top:12px;font-size:.9375rem}
+.tyres small {display:block;margin-top:10px;color:var(--fg-2);font-size:.875rem;line-height:1.7}
+.tyre-arrow {margin-top:20px}
+
+/* What the bike left its factory on */
+.factory {display:grid;gap:24px clamp(28px,4vw,64px);margin:clamp(44px,5.5vw,84px) calc(-1 * var(--gutter)) 0;padding:clamp(26px,3.4vw,52px) var(--gutter)}
+.factory-head p {margin-top:12px;max-width:32em}
+.factory-choose {display:grid;gap:14px}
+.factory-choose fieldset {display:grid;grid-template-columns:repeat(4,1fr);min-width:0;margin:0;padding:0;border:0}
+.factory-choose :is(legend,.factory-model > span) {padding:0;font-size:.9375rem;font-weight:700}
+.factory-choose fieldset label {position:relative;cursor:pointer}
+.factory-choose fieldset input {position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.factory-choose fieldset span {display:grid;place-items:center;min-height:52px;border-bottom:4px solid var(--line-c);font-size:1.25rem;font-weight:700}
+.factory-choose fieldset label:hover span {border-color:var(--fg)}
+.factory-choose fieldset :checked + span {border-color:var(--sign)}
+.factory-choose fieldset :focus-visible + span {outline:3px solid var(--focus);outline-offset:-3px}
+.factory-model {display:grid;gap:4px}
+.factory-model select {width:100%;min-width:0;min-height:52px;padding:0 12px;border:1px solid var(--ink);border-radius:0;background:#fff;color:var(--ink);font:600 1.0625rem var(--body)}
+.factory-answer dl {display:flex;flex-wrap:wrap;gap:8px 44px;margin:0}
+.factory-answer dt {font:700 .9375rem var(--body);letter-spacing:0}
+.factory-answer dd {margin:0;font-size:clamp(2.1rem,1.4rem + 2.2vw,3.4rem);line-height:1.15}
+.factory-answer p {margin-top:14px}
+.factory-answer a {display:block;width:fit-content;padding-block:10px;font-weight:600}
+.factory-label {position:relative;overflow:hidden;aspect-ratio:1;margin:0;background:radial-gradient(90% 70% at 58% 38%,#c9cdd0,#8f959a 62%,#666c71)}
+.factory-label img {position:absolute;inset:0;display:block;width:100%;height:auto}
+.factory .stock-list {min-width:0;margin:0}
+
+.tyre-lines {margin-top:clamp(44px,5.5vw,84px)}
+.tyre-lines > p {margin:14px 0 26px;max-width:44em}
 .tyre-lines section {display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;padding-block:16px 18px;border-top:1px solid var(--line-c)}
-.tyre-lines h4 {margin:0;font:inherit}
-.tyre-lines :is(h4,small) {grid-column:1/-1}
-.tyre-lines button {position:relative;min-height:44px;padding:0;border:0;border-bottom:4px solid var(--line-c);background:none;font-weight:700;font-size:1.1875rem;text-align:left;cursor:pointer}
-.tyre-lines button:hover {border-bottom-color:var(--fg)}
-.tyre-lines button[aria-pressed=true] {border-bottom-color:var(--sign)}
+.tyre-lines section:last-child {border-bottom:1px solid var(--line-c)}
+.tyre-lines h4 {margin:0;font:700 1.1875rem/1.4 var(--body)}
+.tyre-lines section :is(h4,small) {grid-column:1/-1}
+.tyre-lines small {margin-top:0}
 .tyre-lines b {display:block;font-size:.9375rem}
-.tyre-lines small {color:var(--fg-2);font-size:.875rem;line-height:1.7}
 .tyre-stock {margin-top:20px;font-size:1.1875rem;font-weight:700}
 .stockroom .fine {margin-top:30px;max-width:52em;color:var(--fg-2);font-size:.9375rem}
 .stock-call {margin-top:20px}
@@ -107,13 +144,20 @@
   .counter h3 {margin-top:2px;font-size:1.25rem}
   .counter-number {margin-top:4px;font-size:2.75rem}
   .counter dl {display:grid;gap:6px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line-c);font-size:1rem}
-  .tyre-bays {grid-template-columns:1fr 1fr;gap:clamp(20px,2.4vw,36px)}
-  .bay-shelf {margin:0}
-  .tyre-bay ul {padding-inline:7.2%;font-size:.9375rem}
-  .tyre-lines section {grid-template-columns:minmax(170px,.62fr) 1fr 1fr}
-  .tyre-lines h4 {grid-column:1}
-  .tyre-lines small {grid-column:2/-1}
-  .tyre-lines section {column-gap:32px}
-  .tyres-head {display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,2.4vw,36px);align-items:end}
-  .tyres-head p {margin:0}
+  .tyre-pick {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,1.6vw,24px);margin-inline:0;padding:0;overflow:visible}
+  .bay-shelf {filter:drop-shadow(0 20px 22px #0006)}
+  .tyre-bay ul {padding-inline:4%}
+  .tyre-bench {grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);align-items:start;margin-top:30px}
+  .tyre-stage {margin:0;box-shadow:0 26px 44px #0007}
+  .tyre-view {aspect-ratio:640/740}
+  .tyre-dial {padding-inline:24px}
+  .factory {grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.86fr);margin-inline:0;padding:clamp(30px,3.4vw,52px)}
+  .factory-head {grid-column:1/3}
+  .factory-choose {align-content:start}
+  .factory-answer {min-height:278px}
+  .factory-label {grid-column:3;grid-row:1/3;align-self:start}
+  .factory .stock-list {grid-column:1/-1}
+  .tyre-lines section {grid-template-columns:minmax(150px,.5fr) 1fr 1fr;column-gap:32px}
+  .tyre-lines section h4 {grid-column:1}
+  .tyre-lines section small {grid-column:2/-1}
 }
