@@ -35,14 +35,14 @@ export function CarburetorBay() {
             <h3>這顆化油器後來怎麼修</h3>
             <p>完整拆解，超音波清洗，更換油嘴與浮筒針，重新調整混合比，恢復正常怠速。</p>
             <p><Link className="text-link" href={`/cases?work=${job.id}`}>看這台車的 {job.images.length} 張照片</Link></p>
+            <p className="fine">清洗前後兩張都是本店的施工照片，只轉正角度並去除背景。噴罐是示意圖，用來介紹店裡用的 Würth 福士產品，不代表這台車當時用的就是這一罐。</p>
           </div>
           <figure className="wash-shelf">
             <Image src="/wurth/row.webp" alt="五罐福士噴劑排成一列" width={1650} height={870} sizes="(max-width: 899px) 94vw, 720px" />
             <figcaption>
-              <ul>{cans.map(([name, zh, use]) => <li key={name}><b lang="en">{name}</b>{zh}<span>{use}</span></li>)}</ul>
+              <ul>{cans.map(([name, zh, use]) => <li key={name}><b lang="en">{name}</b><i>{zh}</i><span>{use}</span></li>)}</ul>
             </figcaption>
           </figure>
-          <p className="fine">清洗前後兩張都是本店的施工照片，只轉正角度並去除背景。噴罐是示意圖，用來介紹店裡用的 Würth 福士產品，不代表這台車當時用的就是這一罐。</p>
         </div>
       </section>
     </>
