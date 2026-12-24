@@ -109,7 +109,7 @@ export function Composer({ start, preview, discard, signedOut }: { start: Batch;
       </p>
       {error && <p className="error" role="alert">{error}</p>}
 
-      <div className="post-actions post-dock">
+      <div className="post-actions">
         <button className="button" disabled={!ready || busy || !text.trim()}>
           {busy ? "整理中" : moving > 0 ? `照片上傳中 ${done} / ${photos.length}` : "看預覽"}
         </button>

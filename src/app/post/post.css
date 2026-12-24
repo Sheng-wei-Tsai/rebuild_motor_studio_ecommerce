@@ -59,7 +59,6 @@ body:has(.postpage) {background:var(--enamel)}
 .post-remove::before {content:"";position:absolute;inset:5px 5px 11px 11px;z-index:-1;border-radius:50%;background:#0d0e10cc}
 .post-photos li {isolation:isolate}
 .post-remove {z-index:1}
-.post-dock {position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#f4f2ec00,var(--enamel) 22%)}
 .post-actions {display:grid;gap:12px}
 .post-discard {justify-self:center;min-height:48px;padding:0 16px;border:0;background:none;color:var(--fg-2);font-weight:600;text-decoration:underline;text-underline-offset:.28em;cursor:pointer}
 
