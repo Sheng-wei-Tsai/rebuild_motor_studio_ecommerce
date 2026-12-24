@@ -76,10 +76,9 @@ const LOGO: Record<string, THREE.MeshPhysicalMaterialParameters> = {
 
 /** What stands on the bench: part, x, distance behind the drawer fronts, height above the bench. scripts/chest/photo.py repeats it. */
 const BOXES: Record<ChestLayout, [string, number, number, number][]> = {
-  wide: [["redbox", 6.95, 2.5, 0], ["setcase", 6.6, 2.4, 1.36], ["topchest", 11.9, 2.9, 0]],
-  tall: [["redbox", 3.45, 2.6, 0]],
+  wide: [["topchest", 7.9, 2.7, 0], ["setcase", 7.4, 2.5, 2.62]],
+  tall: [["setcase", 2.7, 1.9, 0], ["setcase", 2.7, 1.9, 0.456], ["setcase", 2.7, 1.9, 0.912]],
 };
-const SIGN = { x: 7, y: 9, scale: 1 };
 
 /** The room the metal reflects: street daylight on the left, tubes over the bench, warm track spots. */
 function room(renderer: THREE.WebGLRenderer) {
@@ -160,20 +159,6 @@ function layUV(o: THREE.Mesh, at: (v: THREE.Vector3) => [number, number]) {
   o.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
 }
 
-/** A soft round falloff for the light around the sign. */
-function halo(size = 128) {
-  const data = new Uint8Array(size * size * 4);
-  for (let i = 0; i < size * size; i++) {
-    const d = Math.hypot((i % size) / size - 0.5, Math.floor(i / size) / size - 0.5) * 2;
-    const v = 255 * Math.max(0, 1 - d) ** 2.2;
-    data.set([v, v, v, 255], i * 4);
-  }
-  const t = new THREE.DataTexture(data, size, size);
-  t.magFilter = t.minFilter = THREE.LinearFilter;
-  t.needsUpdate = true;
-  return t;
-}
-
 export async function createChest(canvas: HTMLCanvasElement, layout: ChestLayout, onFrame?: () => void): Promise<ChestScene> {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
   let ratio = Math.min(devicePixelRatio || 1, 2);
@@ -200,8 +185,8 @@ export async function createChest(canvas: HTMLCanvasElement, layout: ChestLayout
     trash.push(t);
     return t;
   };
-  const [chest, cans, signMap, badgeMap, logoMap] = await Promise.all([
-    loader.loadAsync("/chest/chest.glb"), loader.loadAsync("/wurth/can.glb"), picture("/chest/sign.webp"), picture("/chest/badge.webp"), picture("/chest/logo.webp"),
+  const [chest, cans, badgeMap, logoMap] = await Promise.all([
+    loader.loadAsync("/chest/chest.glb"), loader.loadAsync("/wurth/can.glb"), picture("/chest/badge.webp"), picture("/chest/logo.webp"),
   ]);
 
   const material = (name: string) => {
@@ -269,13 +254,15 @@ export async function createChest(canvas: HTMLCanvasElement, layout: ChestLayout
   bench.position.y = top;
   scene.add(bench);
   for (const [name, x, back, up] of BOXES[layout]) {
-    const box = parts.get(name)!;
+    const box = parts.get(name)!.clone();
     box.position.set(x, top + BENCH_TOP + up, -back);
     scene.add(box);
   }
   // the row of cans; the walk down the page ends right in front of it
   const row = cans.scene;
   row.position.set(ROW[layout].x, top + BENCH_TOP, ROW[layout].z);
+  // every label faces the eye
+  for (const can of row.children) can.rotation.y = Math.atan2(-ROW[layout].x, VIEW[layout].distance - ROW[layout].z);
   row.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     o.castShadow = o.receiveShadow = true;
@@ -287,35 +274,18 @@ export async function createChest(canvas: HTMLCanvasElement, layout: ChestLayout
     }
   });
   scene.add(row);
-  if (layout === "wide") {
-    const sign = new THREE.Group();
-    const face = parts.get("signface")!.children[0];
-    if (!(face instanceof THREE.Mesh)) throw new Error("sign face missing");
-    face.material = new THREE.MeshBasicMaterial({ map: signMap, toneMapped: false }); // lit from inside: its own colours
-    face.castShadow = false;
-    trash.push(face.material);
-    sign.add(parts.get("sign")!, parts.get("signface")!);
-    sign.position.set(SIGN.x, SIGN.y, -4.82);
-    sign.scale.setScalar(SIGN.scale);
-    scene.add(sign);
-    // the glow of the lit sign on the wall behind it
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(11, 10), new THREE.MeshBasicMaterial({ map: halo(), color: 0xffe9d2, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
-    glow.position.set(SIGN.x, SIGN.y, -4.86);
-    scene.add(glow);
-    trash.push(glow.geometry, glow.material, glow.material.map!);
-  }
 
-  // light: one shadow-casting key that follows the pointer a little, and three pools on the wall
+  // light: one shadow-casting key that follows the pointer a little, and three pools on the wall. The neon sign is not here: its light is measured in Cycles and laid over the picture
   const key = new THREE.DirectionalLight(0xfafcff, 2.4);
   key.castShadow = true;
   key.shadow.mapSize.setScalar(layout === "wide" ? 2048 : 1536);
   key.shadow.radius = 5;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.018;
-  Object.assign(key.shadow.camera, { left: -15, right: 17, top: 12, bottom: -11, near: 1, far: 60 });
+  Object.assign(key.shadow.camera, { left: -24, right: 19, top: 12, bottom: -11, near: 1, far: 60 });
   scene.add(key, key.target);
   key.target.position.set(0, VIEW[layout].middle, 0);
-  for (const [x, power] of layout === "wide" ? ([[-6.5, 80], [1.4, 70], [SIGN.x, 250]] as const) : ([[-1, 190]] as const)) {
+  for (const [x, power] of layout === "wide" ? ([[ROW.wide.x, 150], [0, 60], [8, 130]] as const) : ([[-0.6, 170]] as const)) {
     const spot = new THREE.SpotLight(0xfff3e6, power, 0, 0.72, 1, 1.7);
     spot.position.set(x, top + 9.5, 4);
     spot.target.position.set(x, top + 2.4, -4.9);

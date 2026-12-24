@@ -11,7 +11,7 @@
   --walk-h: calc(100svh - var(--bar)); /* the frame both sections share */
   --stage-h: min(196vw, 920px); /* the hero picture */
   --zoom: 2.54;
-  --row-x: -.06259;
+  --row-x: -.06885;
   --row-y: .24382;
   --can-hero: calc(var(--stage-h) * .15249);
   --can: calc(var(--can-hero) * var(--zoom)); /* a can in the last frame */
@@ -23,10 +23,10 @@
   :root {
     --bar: 84px;
     --stage-h: max(580px, min(100svh - var(--header), 62vw));
-    --zoom: 2.9;
-    --row-x: .07976;
-    --row-y: .43897;
-    --can-hero: calc(var(--stage-h) * .21381);
+    --zoom: 3.6;
+    --row-x: -.54300;
+    --row-y: .55065;
+    --can-hero: calc(var(--stage-h) * .17160);
     --shot: 2.35; --shot-up: 1.64; --shot-down: .4; --shot-w: 4.7;
   }
 }
@@ -53,6 +53,7 @@
       z-index: 1;
       overflow: clip;
       view-timeline: --walk block;
+      view-timeline-inset: 0px; /* not html's scroll-padding */
       animation: walk-gone linear both;
       animation-timeline: --walk;
       animation-range: contain calc(100% - var(--walk-z)) contain 100%;
@@ -82,6 +83,11 @@
       0% {transform:none;animation-timing-function:cubic-bezier(.42,0,.3,1)}
       88%,to {transform:translate(calc(-50% * (var(--zoom) - 1) - var(--zoom) * var(--row-x) * var(--stage-h)), calc(var(--bar) - var(--pin-top) + .82 * var(--walk-h) - var(--zoom) * var(--row-y) * var(--stage-h))) scale(var(--zoom))}
     }
+    /* what hangs beside the row is passed on the way */
+    @media (min-width:900px) {
+      .walk-from .stage-title {animation:walk-past linear both;animation-timeline:--walk;animation-range:contain calc(100% - var(--walk-z)) contain 100%}
+      @keyframes walk-past {0%,30% {opacity:1} 46%,to {opacity:0}}
+    }
     @keyframes walk-lock {0%,6% {pointer-events:auto} 6.1%,to {pointer-events:none}}
     /* at the very end the next section, already waiting behind with the same picture, takes over */
     @keyframes walk-gone {0%,99.98% {opacity:1;pointer-events:auto} to {opacity:0;pointer-events:none}}
@@ -108,7 +114,7 @@
     .walk-first {display:block;position:sticky;top:var(--bar);height:var(--walk-h);overflow:clip}
 
     /* an open drawer, or someone using the keyboard in the hero: no zoom, no overlap */
-    .walk-from:is(:has(details[open]),:has(:focus-visible)) :is(.walk-cam,.walk-shot),
+    .walk-from:is(:has(details[open]),:has(:focus-visible)) :is(.walk-cam,.walk-shot,.stage-title),
     .walk-from:is(:has(details[open]),:has(:focus-visible)) {animation:none}
     .walk-from:is(:has(details[open]),:has(:focus-visible)) .walk-shot {opacity:0}
     .walk-from:has(details[open])::after {display:none}

@@ -101,14 +101,14 @@ export const BANKS: Record<ChestLayout, { x: number; y: number }[]> = {
 
 /** height: what the stage shows from top to bottom at the drawer fronts. distance and rise place the eye. */
 export const VIEW: Record<ChestLayout, { height: number; middle: number; distance: number; rise: number }> = {
-  wide: { height: 10.9, middle: 5.1, distance: 27, rise: 1.9 },
+  wide: { height: 13.6, middle: 6.5, distance: 36, rise: 2.5 },
   tall: { height: 15.8, middle: 7.25, distance: 36, rise: 5.3 },
 };
 
 /** The row of five cans on the bench: where the middle one stands, and how far the walk zooms in on it. */
 export const ROW: Record<ChestLayout, { x: number; z: number; zoom: number }> = {
-  wide: { x: 0.9, z: -1, zoom: 2.9 },
-  tall: { x: -1, z: -1, zoom: 2.54 },
+  wide: { x: -7.6, z: -1, zoom: 3.6 },
+  tall: { x: -1.1, z: -1, zoom: 2.54 },
 };
 export const CAN_H = 2.4;
 
