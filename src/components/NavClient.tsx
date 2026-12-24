@@ -5,7 +5,7 @@ import { useState } from "react";
 
 const items = [
   ["/", "首頁"], ["/services", "維修保養"], ["/cases", "職人案例"], ["/journal", "維修日誌"],
-  ["/workshop", "維修現場"], ["/garage", "我的車庫"], ["/new", "新車"], ["/used-bikes", "二手車"], ["/shop", "配件"],
+  ["/new", "新車"], ["/used-bikes", "二手車"], ["/shop", "配件"],
   ["/about", "關於我們"], ["/contact", "聯絡我們"],
 ];
 

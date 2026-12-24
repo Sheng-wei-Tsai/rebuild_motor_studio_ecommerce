@@ -16,8 +16,8 @@
       },
       "action": {
         "type": "uri",
-        "label": "我的工單",
-        "uri": "https://example.invalid/orders"
+        "label": "預約進廠",
+        "uri": "https://example.invalid/booking"
       }
     },
     {
@@ -29,8 +29,8 @@
       },
       "action": {
         "type": "uri",
-        "label": "預約進廠",
-        "uri": "https://example.invalid/booking"
+        "label": "車況快篩",
+        "uri": "https://example.invalid/check"
       }
     },
     {
@@ -42,8 +42,8 @@
       },
       "action": {
         "type": "uri",
-        "label": "維修現場",
-        "uri": "https://example.invalid/workshop"
+        "label": "維修日誌",
+        "uri": "https://example.invalid/journal"
       }
     },
     {
@@ -55,8 +55,8 @@
       },
       "action": {
         "type": "uri",
-        "label": "我的車庫",
-        "uri": "https://example.invalid/garage"
+        "label": "保養指南",
+        "uri": "https://example.invalid/guide"
       }
     },
     {

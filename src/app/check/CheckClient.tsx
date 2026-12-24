@@ -115,11 +115,8 @@ function Result({ result }: { result: CheckResult }) {
           <Link className="action" href={result.bookingHref}>
             帶入這台車與症狀預約進廠 →
           </Link>
-          <Link className="journal-line-btn" href="/line">
-            加入 LINE 直接問師傅
-          </Link>
           <a className="journal-tel" href={shopInfo.telHref}>
-            {shopInfo.phone}
+            致電 {shopInfo.phone}
           </a>
         </div>
         <p className="check-note">會帶入車款、里程與選取的症狀，不會自動送出。補充說明不會帶過去，請當面或來電告訴師傅。</p>

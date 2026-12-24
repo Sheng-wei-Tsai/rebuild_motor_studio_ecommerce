@@ -15,6 +15,7 @@ import {
   type Guide,
   type PartRow,
 } from "@/lib/guides";
+import { shopInfo } from "@/lib/data";
 import { listPublishedPosts } from "@/lib/journal/store";
 import { siteUrl } from "@/lib/line/client";
 import "../../journal/journal.css";
@@ -117,6 +118,7 @@ function PartsTable({ guide, rows }: { guide: Guide; rows: PartRow[] }) {
 export default async function GuidePage({ params }: Props) {
   const guide = getGuide((await params).slug);
   if (!guide) notFound();
+  const lineUrl = lineAddFriendUrl();
   const [rows, published] = await Promise.all([loadGuideParts(guide), listPublishedPosts().catch(() => [])]);
   const posts = postsForGuide(guide, published);
   const faqs = [...guide.faqs, ...partsFaq(guide, rows)];
@@ -147,9 +149,15 @@ export default async function GuidePage({ params }: Props) {
               <TrackedLink className="action" event="booking_click" href={`/booking?service=${guide.serviceId}`}>
                 預約這項服務
               </TrackedLink>
-              <TrackedLink className="action outline" event="line_click" href={lineAddFriendUrl()} target="_blank" rel="noopener noreferrer">
-                LINE 詢問
-              </TrackedLink>
+              {lineUrl ? (
+                <TrackedLink className="action outline" event="line_click" href={lineUrl} target="_blank" rel="noopener noreferrer">
+                  LINE 詢問
+                </TrackedLink>
+              ) : (
+                <TrackedLink className="action outline" event="booking_click" href={shopInfo.telHref}>
+                  致電 {shopInfo.phone}
+                </TrackedLink>
+              )}
             </div>
           </div>
         </header>

@@ -1,5 +1,7 @@
 import { WorkshopBoard } from "@/components/WorkshopBoard";
-export default function Workshop() {
+import { requireDemo } from "@/lib/demo-gate";
+export default async function Workshop() {
+  await requireDemo();
   return (
     <div className="hub container">
       <div className="stamp">LIVE WORKSHOP　/　模擬現場</div>
