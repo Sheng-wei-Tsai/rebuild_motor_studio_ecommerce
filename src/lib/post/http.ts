@@ -10,7 +10,7 @@ export const reply = (body: unknown, status = 200, extra: Record<string, string>
 export function sameSite(request: Request): boolean {
   const site = request.headers.get("sec-fetch-site");
   const origin = request.headers.get("origin");
-  return (!site || site === "same-origin") && (!origin || new URL(origin).host === request.headers.get("host"));
+  return (!site || site === "same-origin") && (!origin || (URL.canParse(origin) && new URL(origin).host === request.headers.get("host")));
 }
 
 /** Runs `work` for a signed-in shop phone and turns known problems into sentences. */
