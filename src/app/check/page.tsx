@@ -68,7 +68,7 @@ export default function CheckPage() {
         />
       ))}
       <section className="container page-head">
-        <h1>車子怪怪的？先查這裡</h1>
+        <h1>車款規格與症狀快篩</h1>
         <p>免登入。選車款、里程與症狀，就能看到台灣原廠手冊的耗材規格，以及師傅會先檢查的地方。</p>
       </section>
       <section className="container check-page">

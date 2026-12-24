@@ -13,8 +13,8 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <section className="container page-head">
-        <h1>店裡修過的車</h1>
-        <p>照片是施工時用手機拍的，照順序放。點照片可以看整台車的過程。</p>
+        <h1>施工案例</h1>
+        <p>依施工順序記錄的實際維修過程。點選照片可查看完整紀錄。</p>
       </section>
       <CasesGallery key={work} initial={work} />
     </>

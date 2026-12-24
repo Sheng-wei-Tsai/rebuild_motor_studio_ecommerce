@@ -37,12 +37,8 @@ export default function ContactPage() {
         </section>
         <div className="contact-photos">
           <figure className="photo">
-            <ShopPhoto photo={shopPhotos.bench} sizes="(max-width:899px) 55vw, 420px" loading="eager" />
-            <figcaption>店裡牆上的六角招牌。</figcaption>
-          </figure>
-          <figure className="photo">
-            <ShopPhoto photo={shopPhotos.plaque} sizes="(max-width:899px) 45vw, 340px" loading="eager" />
-            <figcaption>排氣檢驗站的牌子。</figcaption>
+            <ShopPhoto photo={shopPhotos.lift} sizes="(max-width:899px) 100vw, 660px" loading="eager" />
+            <figcaption>店內工作區。</figcaption>
           </figure>
         </div>
       </div>

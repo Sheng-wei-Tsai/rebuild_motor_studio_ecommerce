@@ -2,7 +2,7 @@
 .guide-index h2 {margin-top:36px;padding-bottom:12px;border-bottom:2px solid var(--text)}
 .guide-index ul {margin:0;padding:0;list-style:none}
 .guide-card {display:grid;gap:2px 32px;padding:18px 0 20px;border-bottom:1px solid var(--rule);color:var(--text);text-decoration:none}
-.guide-card strong {font-family:var(--round);font-size:1.5rem;font-weight:700;line-height:1.4}
+.guide-card strong {font-family:var(--head);font-size:1.5rem;font-weight:700;line-height:1.4}
 .guide-card > span {display:grid;gap:4px;min-width:0}
 .guide-card b {line-height:1.6;color:var(--bin);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
 .guide-card:hover b {text-decoration-thickness:2px}

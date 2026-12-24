@@ -2,7 +2,7 @@
 .journal-days {margin:22px 0 0;padding:0;list-style:none}
 .journal-days li {border-top:1px solid var(--rule)}
 .journal-card {display:grid;gap:8px 40px;padding:26px 0 30px;color:var(--text);text-decoration:none}
-.journal-card time {font-family:var(--round);font-weight:600;font-variant-numeric:tabular-nums}
+.journal-card time {font-family:var(--head);font-weight:600;font-variant-numeric:tabular-nums}
 .journal-card h2 {font-size:clamp(1.3rem,1.15rem + .7vw,1.65rem)}
 .journal-card:hover h2 {color:var(--bin);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.18em}
 .journal-card div {display:grid;gap:8px;align-content:start}

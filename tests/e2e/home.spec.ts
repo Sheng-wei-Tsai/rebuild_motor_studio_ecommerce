@@ -4,7 +4,7 @@ import { contentDecisions, shopInfo } from "../../src/lib/data";
 test("home page exposes primary navigation and CTAs", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { level: 1, name: "保養、修車、驗排氣 在天母東路8巷99號" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "天母機車維修保養 與排氣定檢站" })).toBeVisible();
   const main = page.getByRole("main");
   await expect(main.getByRole("link", { name: "預約進廠" })).toHaveAttribute("href", "/booking");
   await expect(main.getByRole("link", { name: "打電話" })).toHaveAttribute("href", shopInfo.telHref);
@@ -23,6 +23,7 @@ test("first screen on a phone says what, where and when, and lets you call or bo
   const hours = page.getByRole("region", { name: "營業時間與電話" });
   for (const item of [
     page.getByRole("heading", { level: 1 }),
+    main.getByRole("link", { name: shopInfo.addressCn }),
     hours.getByText(/平日 09:30/),
     hours.getByRole("link", { name: shopInfo.phone }),
     main.getByRole("link", { name: "打電話" }),

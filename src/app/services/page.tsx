@@ -12,9 +12,9 @@ export const metadata: Metadata = {
 
 // Grouped by why someone comes in, not by department.
 const groups = [
-  { id: "daily", title: "平常騎的車", photo: shopPhotos.bay, caption: "排氣檢驗設備和工作區在同一個空間。", ids: ["maintenance", "repair", "emission-test", "roadside"] },
-  { id: "old", title: "老車", photo: shopPhotos.exhaust, caption: "師傅在店裡修偉士牌。", ids: ["vespa-specialist", "two-stroke-overhaul"] },
-  { id: "errands", title: "買賣、托運、保險", ids: ["used-bike-trade", "transport", "insurance"] },
+  { id: "daily", title: "日常保養與維修", photo: shopPhotos.bay, caption: "排氣檢驗設備和工作區在同一個空間。", ids: ["maintenance", "repair", "emission-test", "roadside"] },
+  { id: "old", title: "老車整修", photo: shopPhotos.exhaust, caption: "師傅在店裡修偉士牌。", ids: ["vespa-specialist", "two-stroke-overhaul"] },
+  { id: "errands", title: "買賣、托運與保險", ids: ["used-bike-trade", "transport", "insurance"] },
 ];
 
 export default function ServicesPage() {
@@ -22,7 +22,7 @@ export default function ServicesPage() {
     <>
       <section className="container page-head">
         <h1>服務項目</h1>
-        <p>從通勤車保養到老車翻修，全品牌均可服務。時間是大約值，價錢看過車再報。</p>
+        <p>從通勤車保養到老車整修，全品牌均可服務。所列時間為預估，費用於檢查車況後報價。</p>
         <p>不確定該做哪一項？先看<Link href="/guide">天母騎士的保養指南</Link>，或用<Link href="/check">車款規格與症狀快篩</Link>找方向。</p>
       </section>
       <div className="container service-groups">

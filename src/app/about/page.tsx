@@ -20,7 +20,7 @@ export default function AboutPage() {
         <h1>關於好發達</h1>
         <p className="about-story">{shopInfo.founderHistory}</p>
         <p>店裡修車的原則是{shopInfo.mottoCn}。</p>
-        <p><Link className="text-link" href="/cases">看店裡修過的車</Link></p>
+        <p><Link className="text-link" href="/cases">查看施工案例</Link></p>
       </div>
       <figure className="photo about-bench">
         <ShopPhoto photo={shopPhotos.bench} sizes="(max-width:899px) 100vw, 480px" />

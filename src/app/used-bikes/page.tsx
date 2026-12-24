@@ -45,7 +45,7 @@ export default function UsedBikesPage() {
               <Link className="button" href="/booking?service=vespa-specialist">詢問老偉士整修</Link>
             </div>
             <p><Link className="text-link" href="/guide/vespa-classic-repair-taipei">先看老偉士整修指南</Link></p>
-            <h3>店裡修過的</h3>
+            <h3>施工案例</h3>
             <ul>
               {vespaWork.map((c) => (
                 <li key={c.id}>
