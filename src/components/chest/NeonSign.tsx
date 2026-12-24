@@ -34,7 +34,7 @@ export function NeonSign() {
   return (
     <div ref={box} className="neon" data-state={state} data-away={away || undefined}>
       <Art name="halo" className="neon-halo" priority="low" />
-      <Art name="sign" className="neon-sign" priority="high" />
+      <Art name="sign" className="neon-sign" />
       {tubes.map((id) => {
         const [left, top, width, height] = places[id];
         return (

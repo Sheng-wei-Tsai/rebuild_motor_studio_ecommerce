@@ -103,7 +103,7 @@ if __name__ == "__main__":
         x0, x1, y0, y1 = xs[0], xs[-1] + 1, ys[0], ys[-1] + 1
         places[name] = [round(float(v), 4) for v in (x0 / w, y0 / h, (x1 - x0) / w, (y1 - y0) / h)]
         save(pic[y0:y1, x0:x1], f"{out}/lit-{name}", round(1000 * (x1 - x0) / w), 58, 85)
-    save(off, f"{out}/sign", 1280, 72, 85)
+    save(off, f"{out}/sign", 1280, 58, 85)  # the first thing a phone waits for after the bench
     # the rest of the light, on the room
     def rest(name, rect):
         light = np.load(f"{name}.npy")
