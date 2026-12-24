@@ -1,0 +1,79 @@
+/*
+  The wash bay. Everything in the scene is measured in cans (--can comes from components/walk), so the can that is
+  lifted off the bench lands exactly where the visitor picks it up.
+*/
+.wash {--s:calc(var(--can,min(31rem,78vw)) * var(--part,1.1));position:relative;overflow:clip}
+.wash::before {content:"";position:absolute;inset:0;background:radial-gradient(60% 62% at var(--lamp,64%) 40%,#a9a89f5c,#fff0 78%)}
+.wash-scene {position:relative;display:grid;gap:26px;align-content:center;justify-items:start;padding:clamp(48px,7vw,96px) var(--gutter)}
+.wash h2 {font-size:clamp(2.6rem,calc(var(--can,480px) * .15),5rem);line-height:1.14}
+.wash-text {position:relative;z-index:3;pointer-events:none}
+.wash-text p {margin-top:14px;max-width:24em}
+.wash-hint {display:none;font-weight:700}
+.wash-touch {display:none}
+@media (pointer:coarse) {.wash-touch {display:inline}.wash-mouse {display:none}}
+
+/* Side by side, until the can is ready */
+.spray {position:relative;width:100%;max-width:860px}
+.spray-photos {display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.spray figure {margin:0}
+.spray img {display:block;width:100%;height:auto}
+.spray-photos img {filter:drop-shadow(0 22px 20px #0000006b)}
+.spray figcaption {margin-top:8px;text-align:center}
+:where(.spray) :is(canvas,.spray-can,.spray-target,.spray-actions) {display:none}
+
+@media (prefers-reduced-motion:no-preference) and (scripting:enabled) {
+  .wash:not(:has([data-mode=still])) .wash-hint {display:block}
+  .spray:not([data-mode=still]) {
+    width:var(--s);max-width:none;
+    .spray-stage {position:relative;aspect-ratio:550/538;filter:drop-shadow(0 26px 26px #00000073)}
+    .spray-photos {display:block}
+    .spray-photos img {filter:none}
+    figcaption {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .spray-photos figure {position:absolute;inset:0}
+    .spray-before {z-index:1}
+    .spray-actions {position:relative;z-index:4;display:block;margin:26px 0 0}
+  }
+  .spray[data-mode=pair] .spray-actions {visibility:hidden}
+  .spray:is([data-mode=dirty],[data-mode=clean]) {
+    .spray-photos {opacity:0}
+    .spray-part {display:block;position:absolute;inset:0;width:100%;height:100%}
+    .spray-air {display:block;position:absolute;z-index:3;inset:-30% -45%;width:190%;height:160%;pointer-events:none}
+    .spray-can {display:block;position:absolute;z-index:2;left:0;top:0;width:29%;transform-origin:18.7% 9.65%;pointer-events:none;will-change:transform;animation:spray-in .5s ease-out}
+    .spray-target {display:block;position:absolute;z-index:4;inset:0;padding:0;border:0;background:none;cursor:crosshair;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  }
+  .spray-target:focus-visible {outline-offset:14px;border-radius:12px}
+  .spray[data-mode=clean] .spray-target {pointer-events:none}
+  @keyframes spray-in {from {opacity:0}}
+}
+@media (max-width:899px) {
+  .wash {--part:.98}
+  .wash-scene {gap:22px}
+}
+@media (min-width:900px) {
+  .wash-scene {min-height:min(860px,92svh);padding-block:40px;padding-inline:max(var(--gutter),(100vw - 1320px)/2)}
+  .wash-text {position:absolute;left:max(var(--gutter),(100vw - 1320px)/2);top:50%;translate:0 -58%;width:min(30vw,26rem)}
+  .spray {margin-left:calc(50vw - max(var(--gutter),(100vw - 1320px)/2) - var(--s) * .17)}
+}
+@media (min-width:900px) {
+  .spray[data-mode=still] {width:58%;margin-right:0}
+  @media (prefers-reduced-motion:reduce) {.spray {width:58%;margin-right:0}}
+  @media (scripting:none) {.spray {width:58%;margin-right:0}}
+}
+
+/* What was really done, and the five cans by name */
+.wash-facts .container {display:grid;gap:30px clamp(36px,6vw,96px);padding-block:clamp(40px,5vw,76px)}
+.wash-job p {margin-top:12px;max-width:26em}
+.wash-shelf {margin:0}
+.wash-shelf img {display:block;width:100%;height:auto;mask:linear-gradient(90deg,#0000 1%,#000 7% 91%,#0000 99%)}
+.wash-shelf ul {display:grid;gap:12px;margin:14px 0 0;padding:0;list-style:none}
+.wash-shelf li {font-size:.9375rem;line-height:1.5}
+.wash-shelf b {display:block;font-size:1rem}
+.wash-shelf li span {display:block;color:var(--fg-2)}
+.wash-facts .fine {max-width:52em;color:var(--fg-2);font-size:.9375rem}
+@media (max-width:899px) {.wash-shelf li {display:grid;grid-template-columns:11em 1fr;gap:0 14px;border-top:1px solid var(--line-c);padding-top:10px}.wash-shelf li b {grid-row:span 2}}
+@media (min-width:900px) {
+  .wash-facts .container {grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);align-items:end}
+  .wash-job {align-self:start}
+  .wash-shelf ul {grid-template-columns:repeat(5,1fr);gap:10px;padding-inline:3.6% 3%}
+  .wash-facts .fine {grid-column:1/-1}
+}
