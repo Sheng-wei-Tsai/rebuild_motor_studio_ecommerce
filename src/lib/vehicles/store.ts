@@ -65,15 +65,18 @@ const factColumns = (f: Partial<VehicleFacts>): Partial<Row> => {
 const now = () => new Date().toISOString();
 const NOT_FOUND = () => new JournalError("not_found", "找不到這台車，可能已被取消。");
 
-async function withPhotos(rows: Row[]): Promise<Vehicle[]> {
+/** Visitors are told to phone after two seconds rather than kept waiting. */
+const PUBLIC_PATIENCE = 2000;
+
+async function withPhotos(rows: Row[], patience?: number): Promise<Vehicle[]> {
   if (!rows.length) return [];
-  const all = await photos.find({ vehicle_id: { in: rows.map((r) => r.id) } }, { limit: 2000 });
+  const all = await photos.find({ vehicle_id: { in: rows.map((r) => r.id) } }, { limit: 2000, patience });
   return rows.map((r) => toVehicle(r, all.filter((p) => p.vehicle_id === r.id)));
 }
 
-export async function getVehicle(id: string): Promise<Vehicle | null> {
+export async function getVehicle(id: string, patience?: number): Promise<Vehicle | null> {
   if (!/^[a-z0-9-]{4,40}$/.test(id)) return null;
-  return (await withPhotos(await vehicles.find({ id })))[0] ?? null;
+  return (await withPhotos(await vehicles.find({ id }, { patience }), patience))[0] ?? null;
 }
 async function need(id: string): Promise<Vehicle> {
   const v = await getVehicle(id);
@@ -86,13 +89,21 @@ async function change(id: string, from: VehicleStatus[], patch: Partial<Row>): P
   return row ? (await withPhotos([row]))[0] : null;
 }
 
-/** The catalogue bike this name means, only when exactly one fits. */
+/**
+ * The catalogue bike this name means, only when exactly one fits. Shop staff
+ * write 「JET SL 158」 for 「JET SL+ 158 SUPERC」, so the makers' extra words are
+ * ignored on a second look. Any other difference may be another model: no match.
+ */
 export function catalogMatch(name: string): string | null {
   const key = (s: string) => s.toUpperCase().replace(/三陽|光陽|山葉|SYM|KYMCO|YAMAHA/g, "").replace(/[^A-Z0-9\u4e00-\u9fff]/g, "");
-  const wanted = key(name);
-  if (wanted.length < 3) return null;
-  const found = newBikes.filter((b) => key(b.model) === wanted || key(b.nameCn) === wanted);
-  return found.length === 1 ? found[0].id : null;
+  const plain = (s: string) => key(s.toUpperCase().replace(/全新|超跑|\b(NEW|SUPERC|PREMIUM|LED|ISG)\b/g, ""));
+  for (const read of [key, plain]) {
+    const wanted = read(name);
+    if (wanted.length < 3) return null;
+    const found = newBikes.filter((b) => read(b.model) === wanted || read(b.nameCn) === wanted);
+    if (found.length) return found.length === 1 ? found[0].id : null;
+  }
+  return null;
 }
 
 export async function createVehicle(input: { kind: VehicleKind; source: JournalSource; ownerRef: string; text?: string; id?: string }): Promise<Vehicle> {
@@ -333,14 +344,14 @@ export function toPublic(v: Vehicle): PublicVehicle {
 
 /** For sale first, newest on top; then what was sold in the last month. */
 export async function listPublicVehicles(kind?: VehicleKind): Promise<PublicVehicle[]> {
-  const rows = await vehicles.find({ status: { in: ["published", "sold"] }, ...(kind ? { kind } : {}) }, { order: "published_at", ascending: false, limit: 200 });
+  const rows = await vehicles.find({ status: { in: ["published", "sold"] }, ...(kind ? { kind } : {}) }, { order: "published_at", ascending: false, limit: 200, patience: PUBLIC_PATIENCE });
   const cutoff = Date.now() - SOLD_SHOWN_DAYS * 86_400_000;
   const shown = rows.filter((r) => r.status === "published" || (r.sold_at !== null && Date.parse(r.sold_at) > cutoff));
-  return (await withPhotos(shown)).map(toPublic).sort((a, b) => Number(a.sold) - Number(b.sold));
+  return (await withPhotos(shown, PUBLIC_PATIENCE)).map(toPublic).sort((a, b) => Number(a.sold) - Number(b.sold));
 }
 
 export async function getPublicVehicle(kind: VehicleKind, id: string): Promise<PublicVehicle | null> {
-  const v = await getVehicle(id);
+  const v = await getVehicle(id, PUBLIC_PATIENCE);
   return v && v.kind === kind && (v.status === "published" || v.status === "sold") ? toPublic(v) : null;
 }
 

@@ -10,7 +10,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 type Test = { in: readonly unknown[] } | { lt: unknown } | { gt: unknown } | { not: unknown };
 export type Where<R> = { [K in keyof R]?: R[K] | null | Test };
-type Options<R> = { order?: keyof R & string; ascending?: boolean; limit?: number };
+type Options<R> = { order?: keyof R & string; ascending?: boolean; limit?: number; /** Milliseconds before giving up. */ patience?: number };
 
 export interface Table<R> {
   find(where: Where<R>, options?: Options<R>): Promise<R[]>;
@@ -98,8 +98,8 @@ export function supabaseTable<R extends object>(db: SupabaseClient, name: string
     return query.abortSignal(AbortSignal.timeout(6000));
   };
   return {
-    async find(where, { order, ascending = true, limit = 500 } = {}) {
-      let query = filter(db.from(name).select("*"), where);
+    async find(where, { order, ascending = true, limit = 500, patience = 6000 } = {}) {
+      let query = filter(db.from(name).select("*"), where).abortSignal(AbortSignal.timeout(patience));
       if (order) query = query.order(order, { ascending });
       const { data, error } = await query.limit(limit);
       if (error || !Array.isArray(data)) throw new StoreError(name, error?.code);

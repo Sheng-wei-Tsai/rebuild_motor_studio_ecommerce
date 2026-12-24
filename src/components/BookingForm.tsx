@@ -180,7 +180,7 @@ export function BookingForm({ days, firstDate, online, initial, prefill }: Props
   return (
     <fieldset ref={fields} className="booking-form pad enamel"
       aria-label={online ? "線上預約需求" : "電話預約需求"} onChange={() => { setSummary(""); setProblem(""); }}>
-      {(prefill?.bike || prefill?.note) && <p className="booking-hint">已帶入車況快篩的內容，請確認或修改。這裡不會自動送出。</p>}
+      {(prefill?.bike || prefill?.note) && <p className="booking-hint">已帶入前一頁的內容，請確認或修改。這裡不會自動送出。</p>}
       <h2>車子和要做的事</h2>
       <label className="field">服務項目
         <select name="service" defaultValue={selected?.id ?? ""} required onChange={(e) => setServiceId(e.target.value)}>

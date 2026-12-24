@@ -18,21 +18,6 @@ export type Service = {
   brandCoverage: string;
 };
 
-export type UsedBike = {
-  id: string;
-  lot: number;
-  brand: string;
-  nameCn: string;
-  nameEn: string;
-  year: number;
-  price: number;
-  mileageKm: number;
-  displacementCc: number;
-  condition: "A" | "B" | "C";
-  color: string;
-  tags: string[];
-};
-
 export type Product = {
   id: string;
   nameCn: string;

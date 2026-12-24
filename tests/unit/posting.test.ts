@@ -14,7 +14,7 @@ import { getDraft, listDraftsForAdmin, resetMemoryJournalStore } from "@/lib/jou
 import { createLoginLink, deviceCookie, listDevices, readDevice, redeemLogin, revokeDevice } from "@/lib/post/devices";
 import { publishJournal } from "@/lib/post/publish";
 import { parseCorrection, parseVehicle, vehicleKind } from "@/lib/vehicles/parse";
-import { cleanFacts, listVehicles } from "@/lib/vehicles/store";
+import { catalogMatch, cleanFacts, listVehicles } from "@/lib/vehicles/store";
 import { exifApp1, GPS_MARKER, jpegWithMetadata } from "../fixtures/images";
 
 beforeEach(() => {
@@ -237,5 +237,14 @@ describe("the shared folder", () => {
       { key: "drive:b", kind: "used", folder: { caption: "勁戰 125 45000元" } },
     ]);
     expect(asked.join()).not.toContain("'P'");
+  });
+});
+
+describe("catalogue match for new bikes", () => {
+  it("knows the shop's short names but never guesses between models", () => {
+    expect(catalogMatch("JET SL 158")).toBe("sym-jet-sl-158");
+    expect(catalogMatch("三陽 JET SL+ 158 SUPERC")).toBe("sym-jet-sl-158");
+    expect(catalogMatch("野狼 125")).not.toBeNull();
+    for (const vague of ["JET SL", "JET", "KRV 180", "125", "測試車 125"]) expect(catalogMatch(vague), vague).toBeNull();
   });
 });
