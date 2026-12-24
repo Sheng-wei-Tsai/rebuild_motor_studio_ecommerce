@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: "店主工作台", robots: { index: f
 const tools = [
   ["/admin/journal", "維修日誌後台"],
   ["/admin/vehicles", "二手車、新車、手機登入"],
+  ["/admin/manuals", "原廠手冊查詢"],
   ["/admin/marketing", "評論與免費流量"],
   ["/admin/stock", "料號與本機庫存"],
 ];

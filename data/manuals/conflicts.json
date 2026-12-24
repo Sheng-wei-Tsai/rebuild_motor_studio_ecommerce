@@ -1,0 +1,5 @@
+[
+{"model":"suzuki-sui-125","job":"tyre","label":"胎壓・後輪","cond":"2 人乘車","range":{"model":"SUI 125","codes":["UQ125"],"years":"原廠未標年份，以型號代碼與手冊版次為準：2024.11 版"},"checkedOn":"2026-12-24","safety":true,"readings":[{"value":"250 kPa（2.50 kgf/cm²）","source":"suzuki-05be75f4","page":57},{"value":"200 kPa（2.00 kgf/cm²）","source":"suzuki-05be75f4","page":64}]},
+{"model":"suzuki-saluto","job":"tyre","label":"胎壓・後輪","cond":"2 人乘車","range":{"model":"Saluto","codes":["UC125"],"years":"原廠未標年份，以型號代碼與手冊版次為準：2024.11 版"},"checkedOn":"2026-12-24","safety":true,"readings":[{"value":"250 kPa（2.50 kgf/cm²）","source":"suzuki-35fc4c8f","page":57},{"value":"200 kPa（2.00 kgf/cm²）","source":"suzuki-35fc4c8f","page":64}]},
+{"model":"sym-cruisym","job":"oil","label":"機油規格","cond":null,"range":{"model":"CRUiSYM","codes":["LV30W4"],"years":"原廠未標年份，以型號代碼與手冊版次為準：檔名標示 2025/12/10"},"checkedOn":"2026-12-24","safety":false,"readings":[{"value":"SAE 10W-30/40 API SL","source":"sym-c12ac9f7","page":10},{"value":"SAE (5～20)W-40 或 (5～20)W-50 API SL","source":"sym-c12ac9f7","page":26}]}
+]

@@ -1,10 +1,10 @@
-// 「原廠零件：…」 and 「依手冊：…」 in the owner's note. Only lines the owner
+// 「原廠零件：…」, 「依手冊：…」 and the 「參考手冊：…｜link」 line copied from /admin/manuals, in the owner's note. Only lines the owner
 // labelled count: a part is never called genuine because the text mentions one.
 
 import type { GenuinePart, ManualRef } from "@/lib/journal/types";
 
 const PARTS = /^(?:使用)?(?:原廠零件|正廠零件|原廠料件)\s*[:：]\s*(.+)$/;
-const MANUAL = /^(?:依手冊|依原廠手冊|原廠手冊|手冊依據)\s*[:：]\s*(.+)$/;
+const MANUAL = /^(?:依手冊|依原廠手冊|原廠手冊|手冊依據|參考手冊)\s*[:：]\s*(.+)$/;
 /** 5TL-E7632-00, 94702-00419, 23100KUDU01: has a digit, and reads as a code. */
 const PART_NO = /(?:^|\s|\(|（|#)((?=[A-Z0-9-]*\d)(?:[A-Z0-9]{2,}(?:-[A-Z0-9]+)+|[A-Z0-9]{8,}))\s*[)）]?$/i;
 
@@ -21,7 +21,7 @@ export function parsePart(text: string): GenuinePart | null {
 
 export function parseManual(text: string): ManualRef | null {
   const url = /https:\/\/\S+/.exec(text)?.[0];
-  const title = text.replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").replace(/[，,、\s]+$/, "").trim().slice(0, 120);
+  const title = text.replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").replace(/[，,、｜\s]+$/, "").trim().slice(0, 120);
   if (!title) return null;
   return url && URL.canParse(url) ? { title, url: url.slice(0, 500) } : { title };
 }
@@ -32,7 +32,7 @@ export function readNoteFields(note: string): { text: string; genuineParts: Genu
   let manualRef: ManualRef | null = null;
   const rest: string[] = [];
   // A label may follow a full stop on the same line, as it does when dictated.
-  for (const line of note.split(/\r?\n|(?<=[。；;])\s*(?=(?:使用)?(?:原廠零件|正廠零件|原廠料件|依手冊|依原廠手冊|原廠手冊|手冊依據)\s*[:：])/)) {
+  for (const line of note.split(/\r?\n|(?<=[。；;])\s*(?=(?:使用)?(?:原廠零件|正廠零件|原廠料件|依手冊|依原廠手冊|原廠手冊|手冊依據|參考手冊)\s*[:：])/)) {
     const value = line.trim();
     const parts = PARTS.exec(value);
     const manual = MANUAL.exec(value);
