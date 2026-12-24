@@ -3,46 +3,31 @@
 import { useState } from "react";
 import { products, shopInfo } from "@/lib/data";
 
+const categories = [...new Set(products.map((p) => p.category))];
+
+/** Parts to ask about on the phone. Ticks stay in this page; nothing is ordered or sent. */
 export function ProductGrid() {
-  const [cart, setCart] = useState<Record<string, number>>({});
-  const cartCount = Object.values(cart).reduce((sum, count) => sum + count, 0);
+  const [picked, setPicked] = useState<string[]>([]);
+  const names = products.filter((p) => picked.includes(p.id)).map((p) => p.nameCn);
 
   return (
-    <div className="grid" style={{ gap: "1.25rem" }}>
-      <div className="card" aria-live="polite" style={{ padding: "0.85rem 1rem" }}>
-        詢價清單：{cartCount} 件。清單只留在此頁，請致電 <a href={shopInfo.telHref}>{shopInfo.phone}</a> 詢價。
-      </div>
-      <div className="grid grid-4">
-        {products.map((product) => (
-          <article className="card grid" key={product.id} style={{ padding: "1rem" }}>
-            <div className="bike-art" style={{ aspectRatio: "4 / 3" }}>
-              <div style={{
-                alignItems: "center",
-                background: "var(--ink)",
-                color: "var(--cream)",
-                display: "flex",
-                fontFamily: "var(--f-display)",
-                height: 88,
-                justifyContent: "center",
-                textAlign: "center",
-                width: 88,
-              }}>
-                {product.category}
-              </div>
-            </div>
-            <span className="eyebrow">{product.brandCoverage}</span>
-            <h2 style={{ fontFamily: "var(--f-serif)", fontSize: "1.1rem", margin: 0 }}>{product.nameCn}</h2>
-            <span style={{ color: "var(--gray-oil)", fontFamily: "var(--f-condensed)", letterSpacing: "0.12em" }}>{product.nameEn}</span>
-            <div className="price">現場報價</div>
-            <button
-              className="button"
-              type="button"
-              onClick={() => setCart((current) => ({ ...current, [product.id]: (current[product.id] ?? 0) + 1 }))}
-            >
-              加入詢價
-            </button>
-          </article>
-        ))}
+    <div className="parts">
+      {categories.map((category) => (
+        <fieldset key={category}>
+          <legend>{category}</legend>
+          {products.filter((p) => p.category === category).map((p) => (
+            <label key={p.id}>
+              <input type="checkbox" checked={picked.includes(p.id)}
+                onChange={(e) => setPicked(e.target.checked ? [...picked, p.id] : picked.filter((id) => id !== p.id))} />
+              <span>{p.nameCn}</span>
+              <small>{p.brandCoverage === "ALL" ? "" : `${p.brandCoverage} 適用，`}現場報價</small>
+            </label>
+          ))}
+        </fieldset>
+      ))}
+      <div className="parts-ask">
+        <p aria-live="polite">{names.length ? <>電話裡要問的：<strong>{names.join("、")}</strong></> : "勾選想問的項目，打電話時照著問就好。清單只留在這一頁。"}</p>
+        <a className="button button-call" href={shopInfo.telHref}>致電 {shopInfo.phone}</a>
       </div>
     </div>
   );

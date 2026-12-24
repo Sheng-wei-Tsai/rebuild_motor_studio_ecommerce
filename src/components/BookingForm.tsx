@@ -20,7 +20,7 @@ type Props = {
   prefill?: Prefill;
 };
 
-const PhoneLink = () => <TrackedLink className="button" event="booking_click" href={shopInfo.telHref}>致電 {shopInfo.phone}</TrackedLink>;
+const PhoneLink = () => <TrackedLink className="button button-call" event="booking_click" href={shopInfo.telHref}>致電 {shopInfo.phone}</TrackedLink>;
 
 /** Date and time selects; the times follow the chosen date. */
 export function SlotPicker({ days, firstDate }: { days: BookingDay[]; firstDate: string }) {
@@ -29,7 +29,7 @@ export function SlotPicker({ days, firstDate }: { days: BookingDay[]; firstDate:
   const day = days.find((d) => d.isoDate === date) ?? days.find((d) => d.isoDate === firstDate) ?? days[0];
   const times = day?.times ?? [];
   return (
-    <div className="grid grid-2">
+    <div className="field-pair">
       <label className="field">希望日期
         <select name="date" required value={day?.isoDate} onChange={(e) => setDate(e.target.value)}>
           {days.map((d) => <option key={d.isoDate} value={d.isoDate}>{d.label}</option>)}
@@ -60,9 +60,9 @@ export function readFields(fieldset: HTMLFieldSetElement | null) {
 
 function Notice({ days }: { days: number }) {
   return (
-    <details>
+    <details className="booking-notice">
       <summary>個人資料蒐集告知</summary>
-      <ul style={{ lineHeight: 1.7, paddingLeft: "1.2rem" }}>
+      <ul>
         <li>蒐集者：{shopInfo.nameCn}（{shopInfo.addressCn}）。</li>
         <li>目的：安排與聯絡這次預約。不用於行銷。</li>
         <li>項目：稱呼、電話、車款、服務、時段與您填的備註。請勿填寫車牌。</li>
@@ -87,18 +87,18 @@ function Received({ booking, token }: { booking: LinkBooking; token: string }) {
     }
   }
   return (
-    <div className="card grid" style={{ padding: "1.5rem", minWidth: 0 }}>
-      <div role="status">
-        <h2 style={{ margin: 0 }}>{STATUS_LABELS[booking.status]}</h2>
-        {"ref" in booking && <p style={{ margin: "0.6rem 0 0" }}>{slotLabel(booking.date, booking.time)} · {booking.service} · 編號 {booking.ref}</p>}
+    <div className="booking-card">
+      <div className="booking-state" role="status">
+        <h2>{STATUS_LABELS[booking.status]}</h2>
+        {"ref" in booking && <p>{slotLabel(booking.date, booking.time)} · {booking.service} · 編號 {booking.ref}</p>}
       </div>
-      <p style={{ margin: 0 }}>
+      <p>
         這還不是確定的預約。門市確認後，狀態會更新在您的專屬連結，我們不會另外傳簡訊，請記得回來查看。
       </p>
-      <p style={{ margin: 0 }}><strong>請先存下連結。</strong>查詢、改期和取消都靠它，遺失後只能致電處理。拿到連結的人都能更改這筆預約，請勿轉傳。</p>
-      <div className="grid grid-2">
-        <Link className="button button-red" href={path} prefetch={false}>查看、改期或取消</Link>
-        <button className="button button-ghost" type="button" onClick={copy}>複製連結</button>
+      <p><strong>請先存下連結。</strong>查詢、改期和取消都靠它，遺失後只能致電處理。拿到連結的人都能更改這筆預約，請勿轉傳。</p>
+      <div className="button-row">
+        <Link className="button" href={path} prefetch={false}>查看、改期或取消</Link>
+        <button className="button button-plain" type="button" onClick={copy}>複製連結</button>
       </div>
       <span aria-live="polite">{copied}</span>
     </div>
@@ -119,7 +119,7 @@ export function BookingForm({ days, firstDate, online, initial, prefill }: Props
 
   const summarize = (values: Map<string, string>) =>
     ["date", "time", "brand", "model"].map(key => values.get(key))
-      .concat(services.find(s => s.id === values.get("service"))?.nameCn, values.get("note")).filter(Boolean).join(" · ");
+      .concat(services.find(s => s.id === values.get("service"))?.plainName, values.get("note")).filter(Boolean).join(" · ");
 
   function preview() {
     const values = readFields(fields.current);
@@ -172,16 +172,17 @@ export function BookingForm({ days, firstDate, online, initial, prefill }: Props
   if (done) return <Received {...done} />;
 
   return (
-    <fieldset ref={fields} className="card grid" style={{ padding: "1.5rem", minWidth: 0, margin: 0 }}
+    <fieldset ref={fields} className="booking-form"
       aria-label={online ? "線上預約需求" : "電話預約需求"} onChange={() => { setSummary(""); setProblem(""); }}>
-      {(prefill?.bike || prefill?.note) && <p style={{ margin: 0 }}>已帶入車況快篩的內容，請確認或修改。這裡不會自動送出。</p>}
-      <div className="grid grid-2">
-        <label className="field">服務項目
-          <select name="service" defaultValue={selected?.id ?? ""} required>
-            <option disabled value="">請選擇服務</option>
-            {services.map(s => <option key={s.id} value={s.id}>{s.nameCn} · {s.price}</option>)}
-          </select>
-        </label>
+      {(prefill?.bike || prefill?.note) && <p className="booking-hint">已帶入車況快篩的內容，請確認或修改。這裡不會自動送出。</p>}
+      <h2>車子和要做的事</h2>
+      <label className="field">服務項目
+        <select name="service" defaultValue={selected?.id ?? ""} required>
+          <option disabled value="">請選擇服務</option>
+          {services.map(s => <option key={s.id} value={s.id}>{s.plainName}</option>)}
+        </select>
+      </label>
+      <div className="field-pair">
         <label className="field">品牌
           <select name="brand" defaultValue={brand ?? ""} required>
             <option disabled value="">請選擇品牌</option>
@@ -189,16 +190,19 @@ export function BookingForm({ days, firstDate, online, initial, prefill }: Props
             <option>其他品牌</option>
           </select>
         </label>
+        <label className="field">車型年份
+          <input name="model" defaultValue={prefill?.bike} autoComplete="off" required maxLength={45} pattern=".*\S.*" placeholder="例如野狼 125" />
+        </label>
       </div>
-      <label className="field">車型年份
-        <input name="model" defaultValue={prefill?.bike} autoComplete="off" required maxLength={45} pattern=".*\S.*" placeholder="例如野狼 125，請勿填寫車牌或個資" />
-      </label>
       <label className="field">症狀或備註（選填）
-        <textarea name="note" autoComplete="off" defaultValue={prefill?.note} maxLength={LIMITS.bookingNote} placeholder="例如起步會抖，請勿填寫車牌、電話或個資" />
+        <textarea name="note" autoComplete="off" defaultValue={prefill?.note} maxLength={LIMITS.bookingNote} placeholder="例如起步會抖" />
       </label>
+      <p className="note">車型和備註請勿填寫車牌、電話或個資。</p>
+      <h2>哪天方便</h2>
       <SlotPicker days={days} firstDate={firstDate} />
       {online ? <>
-        <div className="grid grid-2">
+        <h2>怎麼聯絡您</h2>
+        <div className="field-pair">
           <label className="field">稱呼
             <input name="name" autoComplete="name" required maxLength={30} pattern=".*\S.*" placeholder="例如陳先生" />
           </label>
@@ -207,14 +211,14 @@ export function BookingForm({ days, firstDate, online, initial, prefill }: Props
           </label>
         </div>
         <Notice days={online.retentionDays} />
-        <label style={{ display: "flex", gap: "0.7rem", alignItems: "center", minHeight: 44 }}>
-          <input name="consent" type="checkbox" required style={{ width: 22, height: 22, flex: "none", accentColor: "var(--red)" }} />
+        <label className="booking-consent">
+          <input name="consent" type="checkbox" required />
           <span>我已閱讀並同意上述個人資料蒐集告知</span>
         </label>
-        <button className="button button-red" type="button" disabled={busy} onClick={submit}>{busy ? "送出中…" : "送出預約需求"}</button>
-      </> : <button className="button button-red" type="button" onClick={preview}>整理預約需求</button>}
-      {problem && <p className="error" role="alert" style={{ margin: 0 }}>{problem}</p>}
-      {summary && <div role="status">
+        <button className="button" type="button" disabled={busy} onClick={submit}>{busy ? "送出中…" : "送出預約需求"}</button>
+      </> : <button className="button" type="button" onClick={preview}>整理預約需求</button>}
+      {problem && <p className="error" role="alert">{problem}</p>}
+      {summary && <div className="booking-state" role="status">
         <strong>{summary}</strong>
         <p>尚未送出預約。請致電告知以上需求，由門市確認時間。</p>
         <PhoneLink />

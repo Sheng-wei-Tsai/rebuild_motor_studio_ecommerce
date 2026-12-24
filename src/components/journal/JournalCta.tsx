@@ -10,29 +10,24 @@ export function lineAddFriendUrl(): string | null {
 export function JournalCta({ service }: { service?: string }) {
   const lineUrl = lineAddFriendUrl();
   return (
-    <section className="journal-cta" aria-labelledby="journal-cta-title">
-      <div className="container journal-cta-inner">
+    <section className="visit" aria-labelledby="visit-title">
+      <div className="container">
         <div>
-          <div className="eyebrow" style={{ color: "var(--red)" }}>
-            Book a visit · 預約進廠
-          </div>
-          <h2 id="journal-cta-title">你的車也該保養了嗎？</h2>
-          <p>
-            好發達車業｜{shopInfo.addressCn}。天母、士林在地機車行，實際狀況與報價依車況現場說明。
-          </p>
+          <h2 id="visit-title">車子要保養或修理</h2>
+          <p>{shopInfo.addressCn}，實際狀況與報價依車況現場說明。</p>
         </div>
-        <div className="journal-cta-actions">
-          <TrackedLink className="action" event="booking_click" href={service ? `/booking?service=${service}` : "/booking"}>
-            預約進廠 →
+        <div className="button-row">
+          <TrackedLink className="button button-call" event="booking_click" href={shopInfo.telHref}>
+            致電 {shopInfo.phone}
+          </TrackedLink>
+          <TrackedLink className="button" event="booking_click" href={service ? `/booking?service=${service}` : "/booking"}>
+            預約進廠
           </TrackedLink>
           {lineUrl && (
-            <TrackedLink className="journal-line-btn" event="line_click" href={lineUrl} target="_blank" rel="noopener noreferrer">
+            <TrackedLink className="button button-plain" event="line_click" href={lineUrl} target="_blank" rel="noopener noreferrer">
               加入 LINE 詢問
             </TrackedLink>
           )}
-          <TrackedLink className="journal-tel" event="booking_click" href={shopInfo.telHref}>
-            {shopInfo.phone}
-          </TrackedLink>
         </div>
       </div>
     </section>

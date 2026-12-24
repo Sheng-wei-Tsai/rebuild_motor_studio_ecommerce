@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { ShopPhoto } from "@/components/Photos";
 import { ProductGrid } from "@/components/ProductGrid";
+import { shopPhotos } from "@/lib/photos";
+import "./shop.css";
 
 export const metadata: Metadata = {
   title: "零件配件",
@@ -8,19 +11,16 @@ export const metadata: Metadata = {
 
 export default function ShopPage() {
   return (
-    <>
-      <section className="section">
-        <div className="container">
-          <div className="eyebrow">Shop · 商店</div>
-          <h1 className="display" style={{ fontSize: "clamp(3rem, 7vw, 5rem)", margin: 0 }}>零件配件</h1>
-          <p className="lead">線上只供參考，不收款也不配送。價格、現貨與適用車款請向門市確認。</p>
-        </div>
-      </section>
-      <section className="section">
-        <div className="container">
-          <ProductGrid />
-        </div>
-      </section>
-    </>
+    <div className="container shop">
+      <div className="page-head">
+        <h1>零件配件</h1>
+        <p>線上只供參考，不收款也不配送。價格、現貨與適用車款請向門市確認。</p>
+      </div>
+      <ProductGrid />
+      <figure className="photo">
+        <ShopPhoto photo={shopPhotos.shelves} sizes="(max-width:899px) 100vw, 620px" loading="eager" />
+        <figcaption>店裡的零件架。清單上沒有的，也可以打電話問。</figcaption>
+      </figure>
+    </div>
   );
 }

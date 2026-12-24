@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Title } from "@/components/Title";
 import { JournalCta } from "@/components/journal/JournalCta";
 import { GUIDES, GUIDE_CATEGORIES } from "@/lib/guides";
-import "../journal/journal.css";
 import "./guide.css";
 
 export const metadata: Metadata = {
@@ -24,55 +24,43 @@ export const metadata: Metadata = {
 export default async function GuideIndex({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
   const { category } = await searchParams;
   const active = GUIDE_CATEGORIES.find((c) => c === category);
-  const shown = active ? GUIDES.filter((g) => g.category === active) : GUIDES;
   return (
     <>
-      <section className="section journal-hero">
-        <div className="container">
-          <div className="eyebrow" style={{ color: "var(--brass)" }}>
-            Tianmu Rider Guide · 保養指南
-          </div>
-          <h1 className="display">天母騎士的保養指南</h1>
-          <p className="lead">什麼時候該檢查、該看哪裡、料號怎麼對。車款規格取自台灣官方手冊，每一筆都附出處。</p>
-          <Link className="journal-back" href="/check" style={{ margin: "14px 0 0" }}>
-            不確定哪裡有問題？用車況快篩 →
-          </Link>
-        </div>
+      <section className="container page-head">
+        <h1>天母騎士的保養指南</h1>
+        <p>什麼時候該檢查、該看哪裡、料號怎麼對。車款規格取自台灣官方手冊，每一筆都附出處。</p>
+        <p>不確定哪裡有問題，先用<Link href="/check">車況快篩</Link>。</p>
       </section>
-      <section className="section">
-        <div className="container">
-          <nav className="journal-tags" aria-label="依主題篩選">
-            <Link href="/guide" aria-current={!active ? "page" : undefined}>
-              全部
+      <section className="container guide-index">
+        <nav className="pick-links" aria-label="依主題篩選">
+          <Link href="/guide" aria-current={!active ? "page" : undefined}>
+            全部
+          </Link>
+          {GUIDE_CATEGORIES.map((c) => (
+            <Link key={c} href={`/guide?category=${encodeURIComponent(c)}`} aria-current={active === c ? "page" : undefined}>
+              {c}
             </Link>
-            {GUIDE_CATEGORIES.map((c) => (
-              <Link key={c} href={`/guide?category=${encodeURIComponent(c)}`} aria-current={active === c ? "page" : undefined}>
-                {c}
-              </Link>
-            ))}
-          </nav>
-          <ul className="journal-grid">
-            {shown.map((g) => (
-              <li key={g.slug}>
-                <Link className="journal-card guide-card" href={`/guide/${g.slug}`}>
-                  <div className="guide-card-cover">
-                    <span className="journal-badge">{g.category}</span>
+          ))}
+        </nav>
+        {GUIDE_CATEGORIES.filter((c) => !active || c === active).map((c) => (
+          <section key={c} aria-label={c}>
+            <h2>{c}</h2>
+            <ul>
+              {GUIDES.filter((g) => g.category === c).map((g) => (
+                <li key={g.slug}>
+                  <Link className="guide-card" href={`/guide/${g.slug}`}>
                     <strong>{g.badge}</strong>
-                  </div>
-                  <div className="journal-card-body">
-                    <h2>{g.title}</h2>
-                    <p>{g.description}</p>
-                    {g.parts ? (
-                      <div className="journal-chips">
-                        <span>附台灣官方料號</span>
-                      </div>
-                    ) : null}
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
+                    <span>
+                      <b><Title>{g.title.replace("｜", "：")}</Title></b>
+                      <span>{g.description}</span>
+                      {g.parts ? <span className="note">附台灣官方料號</span> : null}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </section>
       <JournalCta />
     </>

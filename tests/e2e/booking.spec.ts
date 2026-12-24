@@ -15,7 +15,7 @@ const form = (patch: Record<string, unknown> = {}) => {
 test.describe("phone only (default)", () => {
   test("service choice carries into a local-only phone booking summary", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: /日常保養/ }).click();
+    await page.getByRole("main").getByRole("link", { name: /保養、換機油/ }).click();
     await expect(page.getByLabel("服務項目")).toHaveValue("maintenance");
     await expect(page.getByRole("button", { name: /開啟 LINE/ })).toHaveCount(0);
     const posts: string[] = [];

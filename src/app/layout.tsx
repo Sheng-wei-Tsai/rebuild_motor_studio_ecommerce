@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
+import { Chiron_GoRound_TC } from "next/font/google";
 import "./globals.css";
+import "./workspace.css";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
-import { LineWidget } from "@/components/LineWidget";
+import { HelpWidget } from "@/components/HelpWidget";
 import { CaptureChannel } from "@/components/marketing/TrackedLink";
 import { shopInfo } from "@/lib/data";
 import { buildLocalBusinessSchema } from "@/lib/seo";
+
+// Rounded gothic, the lettering of Taiwanese shop signs. Headings, buttons and figures only:
+// body text uses the reader's own Chinese font. Its many small files load on demand.
+const round = Chiron_GoRound_TC({ subsets: ["latin"], preload: false, adjustFontFallback: false, variable: "--font-round" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
@@ -27,7 +33,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   const schema = buildLocalBusinessSchema();
 
   return (
-    <html lang="zh-Hant" data-scroll-behavior="smooth">
+    <html lang="zh-Hant" className={round.variable} data-scroll-behavior="smooth">
       <body>
         <script
           type="application/ld+json"
@@ -35,8 +41,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         />
         <Header />
         <main className="site-main">{children}</main>
+        <HelpWidget />
         <Footer />
-        <LineWidget />
         <CaptureChannel />
       </body>
     </html>

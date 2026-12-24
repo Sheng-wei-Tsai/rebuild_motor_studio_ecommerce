@@ -1,0 +1,18 @@
+.new-bikes {padding-bottom:clamp(48px,6.5vw,88px)}
+.new-bikes h2 {margin:44px 0 18px}
+.new-bikes h2 small {margin-left:8px;color:var(--text-2);font:400 1rem var(--body)}
+.new-bikes ul {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:32px 24px;margin:0;padding:0;list-style:none}
+.new-bike {min-width:0}
+.new-bike-image {aspect-ratio:4/3;padding:12px;background:var(--floor)}
+.new-bike-image img {display:block;width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+.new-bike-image .flip {transform:scaleX(-1)}
+.new-bike h3 {margin-top:12px}
+.new-bike p {color:var(--text-2);font-size:1rem}
+.viewer360 {position:relative;height:100%;cursor:grab;touch-action:pan-y;user-select:none}
+.viewer360:active {cursor:grabbing}
+.viewer360 span {position:absolute;right:0;bottom:-4px;color:var(--text-2);font-size:.8125rem;pointer-events:none}
+@media (max-width:599px) {
+  .new-bikes ul {grid-template-columns:1fr 1fr;gap:26px 14px}
+  .new-bike-image {padding:6px}
+  .new-bike h3 {font-size:1.0625rem}
+}
