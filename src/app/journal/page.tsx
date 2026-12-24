@@ -23,7 +23,14 @@ export const metadata: Metadata = {
 
 export default async function JournalPage({ searchParams }: { searchParams: Promise<{ tag?: string }> }) {
   const { tag } = await searchParams;
-  const posts = await listPublishedPosts();
+  const posts = await listPublishedPosts().catch(() => null);
+  if (!posts) return (
+    <section className="section container">
+      <h1>日誌暫時無法讀取</h1>
+      <p>請稍後再試。需要安排維修嗎？</p>
+      <Link className="button" href="/booking">預約進廠 →</Link>
+    </section>
+  );
   const tags = [...new Set(posts.flatMap((p) => p.serviceTags))];
   const active = tag && tags.includes(tag) ? tag : undefined;
   const shown = active ? posts.filter((p) => p.serviceTags.includes(active)) : posts;

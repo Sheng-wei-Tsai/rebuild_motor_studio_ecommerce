@@ -20,7 +20,7 @@ for (const path of ["/", "/contact"])
     await expect(section).not.toContainText(/★|\d\.\d|\d+\s*則/);
     for (const schema of await page.locator('script[type="application/ld+json"]').allTextContents()) expect(schema).not.toContain("aggregateRating");
     expect(await overflow(page)).toBeLessThanOrEqual(1);
-    if (path === "/" && testInfo.project.name === "mobile") await section.screenshot({ path: "screenshots/google-reviews-390.png" });
+    if (path === "/" && testInfo.project.name === "mobile") await section.screenshot({ path: "test-results/google-reviews-390.png" });
   });
 
 test("a tagged visit is counted by channel only, without cookies", async ({ page, context }) => {
@@ -85,6 +85,6 @@ test("owner drafts replies, copies them and builds a Google Maps link", async ({
   await page.getByRole("button", { name: "重新整理" }).click();
   await expect(page.getByRole("row", { name: /^Google 地圖/ }).getByRole("cell").first()).not.toHaveText("0");
   expect(await overflow(page)).toBeLessThanOrEqual(1);
-  if (testInfo.project.name !== "mobile") await page.screenshot({ path: "screenshots/marketing-admin-1440.png", fullPage: true });
+  if (testInfo.project.name !== "mobile") await page.screenshot({ path: "test-results/marketing-admin-1440.png", fullPage: true });
   else await page.screenshot({ path: testInfo.outputPath("marketing-admin-390.png"), fullPage: true });
 });

@@ -42,7 +42,7 @@ test("rider checks 六代勁戰 and carries it into a booking that is not submit
   await expect(result.getByText("B8R-E7641-00")).toBeVisible();
   expect(await overflow(page)).toBeLessThanOrEqual(1);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-  await page.screenshot({ path: `screenshots/check-${testInfo.project.name === "mobile" ? 390 : 1440}.png`, fullPage: true });
+  await page.screenshot({ path: `test-results/check-${testInfo.project.name === "mobile" ? 390 : 1440}.png`, fullPage: true });
 
   const posts: string[] = [];
   page.on("request", (request) => {

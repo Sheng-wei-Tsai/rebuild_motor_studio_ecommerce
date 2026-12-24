@@ -35,7 +35,7 @@ function detectSequences(urls: string[]): Map<string, number[]> {
   return out;
 }
 
-async function inspect(page: Page, url: string, referer: string): Promise<{ images: string[]; xhr: string[]; html: string }> {
+async function inspect(page: Page, url: string): Promise<{ images: string[]; xhr: string[]; html: string }> {
   const images: string[] = [];
   const xhr: string[] = [];
   const seen = new Set<string>();
@@ -81,10 +81,10 @@ async function main() {
     viewport: { width: 1440, height: 900 },
   });
 
-  for (const { id, url, referer } of TARGETS) {
+  for (const { id, url } of TARGETS) {
     console.log(`\n[${id}]`);
     const page = await ctx.newPage();
-    const { images, xhr, html } = await inspect(page, url, referer);
+    const { images, xhr, html } = await inspect(page, url);
     await page.close();
 
     console.log(`  images: ${images.length}  xhr: ${xhr.length}`);

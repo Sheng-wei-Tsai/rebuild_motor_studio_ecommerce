@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,11 +13,15 @@ import "../journal.css";
 
 export const dynamic = "force-dynamic";
 
+// Share a single bounded read between metadata and rendering. Only null means absent.
+const readPost = cache((slug: string) => getPublishedPostBySlug(slug).catch(() => undefined));
+
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const post = await getPublishedPostBySlug(slug);
+  const post = await readPost(slug);
+  if (post === undefined) return { title: "日誌暫時無法讀取" };
   if (!post) return { title: "找不到這篇維修日誌", robots: { index: false } };
   const title = `${post.title}｜天母好發達車業維修日誌`;
   const image = post.photos[0]?.publicUrl;
@@ -41,7 +46,14 @@ function absolute(url: string, base: string) {
 
 export default async function JournalPost({ params }: Props) {
   const { slug } = await params;
-  const post = await getPublishedPostBySlug(slug);
+  const post = await readPost(slug);
+  if (post === undefined) return (
+    <section className="section container">
+      <h1>日誌暫時無法讀取</h1>
+      <p>請稍後再試。需要安排維修嗎？</p>
+      <Link className="button" href="/booking">預約進廠 →</Link>
+    </section>
+  );
   if (!post) notFound();
   const base = siteUrl();
   const shop = buildLocalBusinessSchema();

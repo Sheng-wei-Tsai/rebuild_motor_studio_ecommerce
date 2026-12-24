@@ -123,13 +123,13 @@ test("owner can find a model, receive, count, issue, return and verify persisten
   await page.screenshot({
     scale: "css",
     style: "nextjs-portal{display:none}",
-    path: "screenshots/stock-" + (mobile ? "390" : "1440") + ".png",
+    path: "test-results/stock-" + (mobile ? "390" : "1440") + ".png",
   });
   await start("進貨");
   await page.screenshot({
     scale: "css",
     style: "nextjs-portal{display:none}",
-    path: "screenshots/stock-receive-" + (mobile ? "390" : "1440") + ".png",
+    path: "test-results/stock-receive-" + (mobile ? "390" : "1440") + ".png",
   });
   await click("關閉");
   await click("異動紀錄");
@@ -188,7 +188,7 @@ test("owner compares offers and replenishes to target", async ({
     page.screenshot({
       scale: "css",
       style: "nextjs-portal{display:none}",
-      path: "screenshots/" + name + "-" + (mobile ? "390" : "1440") + ".png",
+      path: "test-results/" + name + "-" + (mobile ? "390" : "1440") + ".png",
     });
   await shot("restock");
   await click("比價與進貨");
