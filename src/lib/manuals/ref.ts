@@ -6,7 +6,7 @@ export type ManualRef = { title: string; url?: string };
 const LEAD = "參考手冊：";
 
 export function manualRef(source: Pick<Source, "title" | "edition" | "url" | "access">, page?: number): ManualRef {
-  const title = `${source.title}${source.edition ? `（${source.edition}）` : ""}${page ? ` 第 ${page} 頁` : ""}`;
+  const title = `${source.title}${source.edition ? `（${source.edition}）` : ""}${page ? ` PDF 第 ${page} 頁` : ""}`;
   return { title, url: pageUrl(source.url, page) };
 }
 

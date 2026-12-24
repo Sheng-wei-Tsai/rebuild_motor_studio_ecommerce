@@ -52,7 +52,7 @@ describe("the reference line for a journal post", () => {
 
   it("names the document, edition and page, and opens at that page", () => {
     const ref = factRef(fact, source);
-    expect(ref).toEqual({ title: "GP 125 使用說明書（2024/03/01 版） 第 48 頁", url: `${source.url}#page=48` });
+    expect(ref).toEqual({ title: "GP 125 使用說明書（2024/03/01 版） PDF 第 48 頁", url: `${source.url}#page=48` });
     expect(parseManualRefLine(manualRefLine(ref))).toEqual(ref);
     expect(parseManualRefLine(` ${manualRefLine(manualRef(source))}\n`)).toEqual(manualRef(source));
   });

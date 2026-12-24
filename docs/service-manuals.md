@@ -28,7 +28,7 @@ If the database is down or not set up, every official value still opens. Only th
 
 ## Changing or adding a value
 
-1. Open the official document. Read the value on its page, and check the model code printed in that document.
+1. Open the official document. Read the value on its page (`page` counts PDF pages, which often differs from the number printed on the paper), and check the model code printed in that document.
 2. Edit `facts.json`: `source`, `page`, `range` (model, codes, years as the factory states them), `value`, `checkedOn`. If the factory gives no years, `range.years` says so and names the edition.
 3. Add its proof in `proofs.json`: `text` fragments that appear on that page, or `eye` when the page has no usable text (then the file's fingerprint is kept instead).
 4. `npx tsx scripts/manuals/verify.ts` opens every document again and checks every fact, fault code and conflict. It takes a few minutes and needs `pdftotext`. With `--write` it also records fingerprints and today's date, and only when nothing is wrong. It never writes a value.

@@ -20,12 +20,12 @@ test("a technician types a bike and a job and gets the cited value", async ({ pa
 
   const sheet = page.getByRole("article", { name: "GP 125" });
   const plug = sheet.getByRole("region", { name: "火星塞", exact: true });
-  const link = plug.getByRole("link", { name: /GP 125 使用說明書 第 48 頁/ });
+  const link = plug.getByRole("link", { name: /GP 125 使用說明書 PDF 第 48 頁/ });
   await expect(link).toHaveAttribute("href", /^https:\/\/[^/]*kymco\.com\.tw\/.+#page=48$/);
   await expect(sheet.getByRole("region", { name: "機油" })).toHaveCount(0);
   await plug.getByRole("button", { name: "複製到日誌" }).first().click();
   await expect(plug.getByRole("button", { name: "已複製" })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^參考手冊：GP 125 使用說明書.* 第 \d+ 頁｜https:\/\/.+#page=\d+$/);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^參考手冊：GP 125 使用說明書.* PDF 第 \d+ 頁｜https:\/\/.+#page=\d+$/);
 
   await sheet.getByRole("button", { name: "這台車的全部項目" }).click();
   for (const name of ["機油", "煞車", "診斷系統", "召回", "原廠文件", "本店手冊", "待補"]) await expect(sheet.getByRole("region", { name, exact: true })).toBeVisible();

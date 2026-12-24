@@ -52,8 +52,8 @@ export function CopyRef({ value, label = "複製到日誌" }: { value: ManualRef
 export function Cite({ source, page, checkedOn }: { source: DeskSource; page?: number; checkedOn?: string }) {
   return (
     <div className="mx-cite">
-      <a href={pageUrl(source.url, page)} target="_blank" rel="noreferrer" aria-label={`打開原廠文件：${source.title}${page ? ` 第 ${page} 頁` : ""}`}>
-        {page ? <>原廠第 <b>{page}</b> 頁</> : "打開原廠文件"}
+      <a href={pageUrl(source.url, page)} target="_blank" rel="noreferrer" aria-label={`打開原廠文件：${source.title}${page ? ` PDF 第 ${page} 頁` : ""}`}>
+        {page ? <>原廠 PDF 第 <b>{page}</b> 頁</> : "打開原廠文件"}
       </a>
       <CopyRef value={manualRef(source, page)} />
       <small>{source.title}{source.edition ? `，${source.edition}` : ""}{checkedOn ? `。${checkedOn.replaceAll("-", "/")} 核對` : ""}</small>

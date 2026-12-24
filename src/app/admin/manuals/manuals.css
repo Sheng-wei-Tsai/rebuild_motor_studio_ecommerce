@@ -78,8 +78,8 @@
 .mx .mx-stale {background:var(--warn);padding:12px 14px;border-radius:4px;margin:4px 0 10px;font-weight:650}
 .mx-stale strong {display:block;font-size:20px}
 .mx-cite {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.mx-cite a,.mx .mx-cite button {display:inline-flex;align-items:center;justify-content:center;flex:1 1 140px;min-height:54px;padding:0 14px;border-radius:6px;font-weight:700;font-size:17px}
-.mx-cite a {background:var(--ink);color:#fff;text-decoration:none}
+.mx-cite a,.mx .mx-cite button {display:inline-flex;align-items:center;justify-content:center;flex:1 1 auto;min-height:54px;padding:0 14px;border-radius:6px;font-weight:700;font-size:17px}
+.mx-cite a {flex-basis:auto;padding:0 10px;white-space:nowrap;background:var(--ink);color:#fff;text-decoration:none}
 .mx-cite a:hover {background:#33373c}
 .mx-cite a b {font:600 24px/1 var(--num);margin:0 5px}
 .mx-cite small {flex-basis:100%;font-size:14px;line-height:1.5}
