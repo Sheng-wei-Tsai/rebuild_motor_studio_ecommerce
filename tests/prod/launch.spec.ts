@@ -16,7 +16,7 @@ for (const path of ["/journal", "/journal/known-post"]) {
     expect(elapsed).toBeLessThan(4000);
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "日誌暫時無法讀取" })).toBeVisible();
-    const booking = page.getByRole("main").getByRole("link", { name: "預約進廠 →" });
+    const booking = page.getByRole("main").getByRole("link", { name: "預約進廠", exact: true });
     await expect(booking).toBeVisible();
     await expect(booking).toHaveAttribute("href", "/booking");
     expect(await booking.evaluate(el => {

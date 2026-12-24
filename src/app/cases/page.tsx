@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CasesGallery } from "@/components/CasesGallery";
+import "./cases.css";
 
 export const metadata: Metadata = {
   title: "服務案例",
@@ -11,31 +12,9 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
   const { work } = await searchParams;
   return (
     <>
-      <section
-        className="section"
-        style={{ background: "var(--ink)", color: "var(--cream)" }}
-      >
-        <div className="container">
-          <div className="eyebrow" style={{ color: "var(--brass)" }}>
-            Service Cases · 服務案例
-          </div>
-          <h1
-            className="display"
-            style={{
-              fontSize: "clamp(3rem, 7vw, 5rem)",
-              margin: "0.5rem 0 1rem",
-              color: "var(--cream)",
-            }}
-          >
-            每一台車的故事
-          </h1>
-          <p
-            className="lead"
-            style={{ color: "var(--gray-line)", maxWidth: "52ch" }}
-          >
-            用工序照片記錄每次修繕。不只是保養，是對每一台車的責任。
-          </p>
-        </div>
+      <section className="container page-head">
+        <h1>店裡修過的車</h1>
+        <p>照片是施工時用手機拍的，照順序放。點照片可以看整台車的過程。</p>
       </section>
       <CasesGallery key={work} initial={work} />
     </>

@@ -13,10 +13,10 @@ for (const path of ["/", "/contact"])
     await page.goto(path);
     const section = page.getByRole("region", { name: "車主怎麼說，直接看 Google 地圖" });
     await section.scrollIntoViewIfNeeded();
-    const maps = section.getByRole("link", { name: "前往 Google 地圖看車主真實評價 ↗" });
+    const maps = section.getByRole("link", { name: "前往 Google 地圖看車主真實評價" });
     await expect(maps).toBeVisible();
     await expect(maps).toHaveAttribute("href", /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/);
-    await expect(section.getByRole("link", { name: "歡迎留下一則 Google 評論 ⭐" })).toBeVisible();
+    await expect(section.getByRole("link", { name: "歡迎留下一則 Google 評論" })).toBeVisible();
     await expect(section).not.toContainText(/★|\d\.\d|\d+\s*則/);
     for (const schema of await page.locator('script[type="application/ld+json"]').allTextContents()) expect(schema).not.toContain("aggregateRating");
     expect(await overflow(page)).toBeLessThanOrEqual(1);
@@ -25,7 +25,7 @@ for (const path of ["/", "/contact"])
 
 test("a tagged visit is counted by channel only, without cookies", async ({ page, context }) => {
   await page.goto("/guide?utm_source=threads&utm_campaign=ABC-1234");
-  const cta = page.getByRole("main").getByRole("link", { name: "預約進廠 →" });
+  const cta = page.getByRole("main").getByRole("link", { name: "預約進廠", exact: true });
   await page.waitForLoadState("networkidle");
   const counted = page.waitForRequest("**/api/marketing/event");
   await cta.click();
@@ -40,7 +40,7 @@ test("a failed counter never blocks the visitor", async ({ page }) => {
   await page.route("**/api/marketing/event", (route) => route.abort());
   await page.goto("/journal?utm_source=ig");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("main").getByRole("link", { name: "預約進廠 →" }).click();
+  await page.getByRole("main").getByRole("link", { name: "預約進廠", exact: true }).click();
   await expect(page).toHaveURL(/\/booking$/);
 });
 

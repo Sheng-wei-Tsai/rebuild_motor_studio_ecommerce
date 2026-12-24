@@ -3,7 +3,6 @@ import { shopInfo } from "@/lib/data";
 import { siteUrl } from "@/lib/line/client";
 import { AREAS_SERVED } from "@/lib/seo";
 import { CheckClient } from "./CheckClient";
-import "../journal/journal.css";
 import "./check.css";
 
 const title = "車款原廠規格與症狀快篩";
@@ -68,24 +67,17 @@ export default function CheckPage() {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }}
         />
       ))}
-      <section className="section journal-hero">
-        <div className="container">
-          <div className="eyebrow" style={{ color: "var(--brass)" }}>
-            Quick Check · 車況快篩
-          </div>
-          <h1 className="display">車子怪怪的？先查這裡</h1>
-          <p className="lead">選車款、里程與症狀，就能看到台灣原廠手冊的耗材規格，以及師傅會先檢查的地方。免登入。</p>
-        </div>
+      <section className="container page-head">
+        <h1>車子怪怪的？先查這裡</h1>
+        <p>免登入。選車款、里程與症狀，就能看到台灣原廠手冊的耗材規格，以及師傅會先檢查的地方。</p>
       </section>
-      <section className="section">
-        <div className="container">
+      <section className="container check-page">
           <noscript>
             <p>
               快篩需要開啟 JavaScript。也可以直接來電 <a href={shopInfo.telHref}>{shopInfo.phone}</a>。
             </p>
           </noscript>
           <CheckClient />
-        </div>
       </section>
     </>
   );

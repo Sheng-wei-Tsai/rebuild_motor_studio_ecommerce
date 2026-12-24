@@ -34,7 +34,7 @@ function Review({ review }: { review: GoogleReview }) {
         {review.translated ? <small>由 Google 翻譯</small> : null}
         {review.url ? (
           <a href={review.url} target="_blank" rel="noopener noreferrer" aria-label={`在 Google 地圖看 ${review.author} 的完整評論`}>
-            看完整評論 ↗
+            看完整評論
           </a>
         ) : null}
       </footer>
@@ -46,25 +46,24 @@ export function GoogleReviewsView({ data, variant }: { data: GoogleReviews; vari
   const live = data.mode === "google";
   return (
     <section className={`greviews greviews-${variant}`} aria-labelledby="google-reviews-title">
-      <div className={variant === "home" ? "container" : undefined}>
+      <div className="container">
         <div className="greviews-bar">
           <div>
-            {variant === "home" ? <div className="stamp">GOOGLE MAPS</div> : null}
-            <h2 id="google-reviews-title">{live ? "Google 地圖車主評價" : "車主怎麼說，直接看 Google 地圖"}</h2>
+            <h2 id="google-reviews-title">{live ? "Google 地圖車主評價" : <span className="title">車主怎麼說，<wbr />直接看 Google 地圖</span>}</h2>
             {live ? (
               <p className="greviews-score">
-                <b>★ {data.rating.toFixed(1)}</b> · {data.userRatingCount.toLocaleString("en-US")} 則 Google 地圖真實評價
+                <b>★ {data.rating.toFixed(1)}</b> {data.userRatingCount.toLocaleString("en-US")} 則 Google 地圖真實評價
               </p>
             ) : (
-              <p>評分與評論以 Google 地圖上的為準。完成 Google 官方連線後，這裡會即時顯示，連線前不列任何數字。</p>
+              <p>評分和評論都以 Google 地圖上的為準，這裡不另外摘錄。</p>
             )}
           </div>
-          <div className="greviews-actions">
-            <TrackedLink className="action" event="review_link_click" href={data.mapsUrl} target="_blank" rel="noopener noreferrer">
-              {live ? "查看全部 Google 地圖評價 ↗" : "前往 Google 地圖看車主真實評價 ↗"}
+          <div className="button-row">
+            <TrackedLink className="button" event="review_link_click" href={data.mapsUrl} target="_blank" rel="noopener noreferrer">
+              {live ? "查看全部 Google 地圖評價" : "前往 Google 地圖看車主真實評價"}
             </TrackedLink>
-            <TrackedLink className="greviews-write" event="review_link_click" href={data.writeReviewUrl} target="_blank" rel="noopener noreferrer">
-              {live ? "留下評論" : "歡迎留下一則 Google 評論 ⭐"}
+            <TrackedLink className="button button-plain" event="review_link_click" href={data.writeReviewUrl} target="_blank" rel="noopener noreferrer">
+              {live ? "留下評論" : "歡迎留下一則 Google 評論"}
             </TrackedLink>
           </div>
         </div>

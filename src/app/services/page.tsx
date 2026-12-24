@@ -1,43 +1,55 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ShopPhoto } from "@/components/Photos";
 import { services } from "@/lib/data";
+import { shopPhotos } from "@/lib/photos";
+import "./services.css";
 
 export const metadata: Metadata = {
   title: "服務項目",
   description: "好發達車業提供機車保養、維修、排氣定檢、道路救援、二手車買賣與老偉士專修。",
 };
 
+// Grouped by why someone comes in, not by department.
+const groups = [
+  { id: "daily", title: "平常騎的車", photo: shopPhotos.bay, caption: "排氣檢驗設備和工作區在同一個空間。", ids: ["maintenance", "repair", "emission-test", "roadside"] },
+  { id: "old", title: "老車", photo: shopPhotos.exhaust, caption: "師傅在店裡修偉士牌。", ids: ["vespa-specialist", "two-stroke-overhaul"] },
+  { id: "errands", title: "買賣、托運、保險", ids: ["used-bike-trade", "transport", "insurance"] },
+];
+
 export default function ServicesPage() {
   return (
     <>
-      <section className="section">
-        <div className="container">
-          <div className="eyebrow">Services · 服務項目</div>
-          <h1 className="display" style={{ fontSize: "clamp(3rem, 7vw, 5rem)", margin: 0 }}>我們的服務</h1>
-          <p className="lead">從日常通勤車保養到老車整車翻修，全品牌均可服務。</p>
-          <p>不確定該做哪一項？先看<Link href="/guide" style={{ fontWeight: 700 }}>天母騎士的保養指南</Link>，或用<Link href="/check" style={{ fontWeight: 700 }}>車款規格與症狀快篩</Link>找方向。</p>
-        </div>
+      <section className="container page-head">
+        <h1>服務項目</h1>
+        <p>從通勤車保養到老車翻修，全品牌均可服務。時間是大約值，價錢看過車再報。</p>
+        <p>不確定該做哪一項？先看<Link href="/guide">天母騎士的保養指南</Link>，或用<Link href="/check">車款規格與症狀快篩</Link>找方向。</p>
       </section>
-      <section className="section">
-        <div className="container grid">
-          {services.map((service) => (
-            <article className="card service-detail" key={service.id} style={{ alignItems: "center", display: "grid", gap: "1rem", gridTemplateColumns: "80px 1fr auto", padding: "1rem" }}>
-              <div className="display-en" style={{ fontSize: "2.8rem" }}>{service.number}</div>
-              <div>
-                <h2 style={{ fontFamily: "var(--f-serif)", margin: 0 }}>{service.nameCn}</h2>
-                <div className="eyebrow" style={{ color: "var(--gray-oil)" }}>{service.nameEn}</div>
-                <p>{service.description}</p>
-                <span className="chip">{service.duration}</span>{" "}
-                <span className="chip">{service.brandCoverage}</span>
-              </div>
-              <div style={{ textAlign: "right" }}>
-                <div className="price" style={{ color: "var(--ink)" }}>{service.price}</div>
-                <Link className="button button-red" href={`/booking?service=${service.id}`}>預約</Link>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+      <div className="container service-groups">
+        {groups.map(({ id, title, photo, caption, ids }) => (
+          <section key={id} aria-labelledby={id} className={photo ? "service-group has-photo" : "service-group"}>
+            <div>
+              <h2 id={id}>{title}</h2>
+              <ul>
+                {ids.flatMap((s) => services.find((x) => x.id === s) ?? []).map((s) => (
+                  <li key={s.id}>
+                    <h3>{s.plainName}</h3>
+                    <p>{s.description}</p>
+                    <p className="service-facts"><span>{s.duration}</span><span>{s.price}</span></p>
+                    <Link className="button button-plain" href={`/booking?service=${s.id}`} aria-label={`預約${s.plainName}`}>預約</Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {photo && (
+              <figure className="photo">
+                <ShopPhoto photo={photo} sizes="(max-width:899px) 80vw, 340px" />
+                <figcaption>{caption}</figcaption>
+              </figure>
+            )}
+          </section>
+        ))}
+      </div>
     </>
   );
 }

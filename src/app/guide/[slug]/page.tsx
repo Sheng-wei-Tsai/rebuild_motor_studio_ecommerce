@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TrackView, TrackedLink } from "@/components/marketing/TrackedLink";
+import { Title } from "@/components/Title";
 import { JournalCta, lineAddFriendUrl } from "@/components/journal/JournalCta";
 import {
   GUIDES,
@@ -18,7 +19,6 @@ import {
 import { shopInfo } from "@/lib/data";
 import { listPublishedPosts } from "@/lib/journal/store";
 import { siteUrl } from "@/lib/line/client";
-import "../../journal/journal.css";
 import "../guide.css";
 
 // Matching journal posts must show up as soon as the owner publishes them.
@@ -100,7 +100,7 @@ function PartsTable({ guide, rows }: { guide: Guide; rows: PartRow[] }) {
                   rel="noopener noreferrer"
                   aria-label={`核對資料：${row.partNo}（${row.models[0].model}）`}
                 >
-                  核對資料 ↗
+                  核對資料
                 </a>
               </td>
             </tr>
@@ -136,33 +136,30 @@ export default async function GuidePage({ params }: Props) {
       ))}
       <TrackView event="guide_view" />
       <article>
-        <header className="section journal-hero journal-post-hero">
-          <div className="container">
-            <nav className="guide-crumbs" aria-label="頁面路徑">
-              <Link href="/">首頁</Link>
-              <Link href="/guide">保養指南</Link>
-              <span aria-current="page">{guide.badge}</span>
-            </nav>
-            <h1 className="display">{guide.title}</h1>
-            <p className="lead">{guide.description}</p>
-            <div className="guide-hero-actions">
-              <TrackedLink className="action" event="booking_click" href={`/booking?service=${guide.serviceId}`}>
-                預約這項服務
+        <header className="container guide-head">
+          <nav className="guide-crumbs" aria-label="頁面路徑">
+            <Link href="/">首頁</Link>
+            <Link href="/guide">保養指南</Link>
+            <span aria-current="page">{guide.badge}</span>
+          </nav>
+          <h1><Title>{guide.title.replace("｜", "：")}</Title></h1>
+          <p>{guide.description}</p>
+          <div className="guide-hero-actions button-row">
+            <TrackedLink className="button" event="booking_click" href={`/booking?service=${guide.serviceId}`}>
+              預約這項服務
+            </TrackedLink>
+            {lineUrl ? (
+              <TrackedLink className="button button-plain" event="line_click" href={lineUrl} target="_blank" rel="noopener noreferrer">
+                LINE 詢問
               </TrackedLink>
-              {lineUrl ? (
-                <TrackedLink className="action outline" event="line_click" href={lineUrl} target="_blank" rel="noopener noreferrer">
-                  LINE 詢問
-                </TrackedLink>
-              ) : (
-                <TrackedLink className="action outline" event="booking_click" href={shopInfo.telHref}>
-                  致電 {shopInfo.phone}
-                </TrackedLink>
-              )}
-            </div>
+            ) : (
+              <TrackedLink className="button button-plain" event="booking_click" href={shopInfo.telHref}>
+                致電 {shopInfo.phone}
+              </TrackedLink>
+            )}
           </div>
         </header>
-        <div className="section">
-          <div className="container guide-body">
+        <div className="container guide-body">
             {guide.sections.map((s) => (
               <section key={s.heading}>
                 <h2>{s.heading}</h2>
@@ -208,7 +205,7 @@ export default async function GuidePage({ params }: Props) {
                   {guide.sources.map((s) => (
                     <li key={s.url}>
                       <a href={s.url} target="_blank" rel="noopener noreferrer">
-                        {s.label} ↗
+                        {s.label}
                       </a>
                     </li>
                   ))}
@@ -232,8 +229,8 @@ export default async function GuidePage({ params }: Props) {
               ) : (
                 <p>這個主題的施工紀錄還在累積中。</p>
               )}
-              <Link className="guide-more" href="/journal">
-                看全部維修日誌 →
+              <Link className="text-link" href="/journal">
+                看全部維修日誌
               </Link>
             </section>
 
@@ -247,7 +244,6 @@ export default async function GuidePage({ params }: Props) {
                 ))}
               </ul>
             </section>
-          </div>
         </div>
       </article>
       <JournalCta service={guide.serviceId} />

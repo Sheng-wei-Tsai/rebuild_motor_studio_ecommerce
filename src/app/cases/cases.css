@@ -1,0 +1,33 @@
+.case-list {display:grid;gap:clamp(52px,7vw,96px);padding-bottom:clamp(52px,7vw,96px)}
+.case {display:grid;gap:16px;min-width:0}
+.case header {display:grid;grid-template-columns:1fr auto;gap:2px 20px;align-items:baseline}
+.case header p {grid-column:1/-1;color:var(--text-2);max-width:42em}
+.case time,.case-dialog time {color:var(--text-2);font-size:.9375rem;font-variant-numeric:tabular-nums}
+.case button {display:block;width:100%;padding:0;border:0;background:none;text-align:left;cursor:pointer}
+.case button span {display:inline-flex;align-items:center;min-height:44px;margin-top:4px;color:var(--bin);font-weight:600;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
+.case button:hover span {text-decoration-thickness:2px}
+@media (max-width:699px) {
+  .case .photo-row {flex-wrap:wrap;margin-inline:calc(-1 * var(--gutter))}
+  .case:not(.beside) .photo-row > :first-child {flex-basis:100%}
+}
+@media (min-width:700px) {
+  .case button {max-width:calc(var(--row) * 500px)}
+}
+@media (min-width:1000px) {
+  .case.beside {grid-template-columns:minmax(0,1fr) minmax(0,calc(var(--row) * 500px));gap:clamp(36px,5vw,72px)}
+  .case.beside header {display:block}
+  .case.beside header p {margin-top:12px}
+}
+
+html:has(.case-dialog[open]) {overflow:hidden}
+.case-dialog {width:min(1080px,100%);max-width:100%;max-height:100dvh;margin:auto;padding:0;border:0;background:#fff;color:var(--text);overscroll-behavior:contain}
+.case-dialog::backdrop {background:#1c1e25c7}
+.case-dialog-bar {position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;padding:6px 10px 6px var(--gutter);background:#fff;border-bottom:1px solid var(--rule)}
+.case-dialog-bar strong {font-family:var(--round);font-size:1.25rem;line-height:1.35}
+.case-dialog-bar button {flex:none;min-width:60px;min-height:46px;border:0;background:none;font-weight:600;cursor:pointer}
+.case-dialog-body {padding:20px var(--gutter) 40px}
+.case-dialog-body p {max-width:42em;margin:4px 0 22px}
+.case-photos {columns:2;column-gap:8px;margin-bottom:26px}
+.case-photos img {display:block;width:100%;height:auto;margin-bottom:8px;background:var(--floor);break-inside:avoid}
+@media (min-width:1000px) {.case-dialog {max-height:92dvh}}
+@media (max-width:699px) {.case-photos {columns:1;margin-inline:calc(-1 * var(--gutter))}}

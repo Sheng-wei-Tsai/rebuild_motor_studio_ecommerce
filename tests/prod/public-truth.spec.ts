@@ -72,7 +72,7 @@ test("menu, help widget, check result and owner desk link only to live pages", a
     for (const link of await internalLinks(page)) links.add(link);
   };
   await page.goto("/");
-  if (info.project.name === "390") await page.getByRole("button", { name: "選單" }).click();
+  await page.getByRole("button", { name: info.project.name === "390" ? "選單" : "更多" }).click();
   await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "二手車" })).toBeVisible();
   await collect();
   if (info.project.name === "390") await page.keyboard.press("Escape");

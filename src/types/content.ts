@@ -8,8 +8,9 @@ export type Brand = {
 
 export type Service = {
   id: string;
-  number: string;
   nameCn: string;
+  /** What riders call it at the counter. Used on the public pages. */
+  plainName: string;
   nameEn: string;
   description: string;
   duration: string;

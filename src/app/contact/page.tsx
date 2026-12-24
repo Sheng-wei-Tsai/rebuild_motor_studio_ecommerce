@@ -1,55 +1,52 @@
 import type { Metadata } from "next";
-import { ContactForm } from "@/components/ContactForm";
+import { ShopPhoto } from "@/components/Photos";
 import { GoogleReviewsSection } from "@/components/GoogleReviewsSection";
+import { HoursTable } from "@/components/HoursTable";
+import { TrackedLink } from "@/components/marketing/TrackedLink";
 import { shopInfo } from "@/lib/data";
+import { directionsUrl } from "@/lib/hours";
+import { shopPhotos } from "@/lib/photos";
+import "./contact.css";
 
 // Keeps the page static while refreshing the live Google rating every hour.
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: "聯絡我們",
-  description: "好發達車業地址、電話、營業時間與聯絡表單。",
+  description: "好發達車業地址、電話、營業時間與到店路線。",
 };
 
 export default function ContactPage() {
-  const mapUrl = `https://www.google.com/maps/search/?api=1&query=${shopInfo.latitude},${shopInfo.longitude}`;
-
   return (
     <>
-      <section className="section">
-        <div className="container">
-          <div className="eyebrow">Contact · 聯絡我們</div>
-          <h1 className="display" style={{ fontSize: "clamp(3rem, 7vw, 5rem)", margin: 0 }}>找我們</h1>
-          <p className="lead">{shopInfo.addressCn}</p>
-        </div>
-      </section>
-      <section className="section">
-        <div className="container hero-grid">
-          <div className="grid">
-            <div className="card" style={{ padding: "1rem" }}>
-              <div className="eyebrow">Address</div>
-              <h2 style={{ fontFamily: "var(--f-serif)" }}>{shopInfo.addressCn}</h2>
-              <p>{shopInfo.addressEn}</p>
-              <a className="button button-ghost" href={mapUrl} target="_blank" rel="noreferrer">開啟 Google Maps</a>
-            </div>
-            <div className="card" style={{ padding: "1rem" }}>
-              <div className="eyebrow">Hours</div>
-              <p>
-                週一至週五 <strong>{shopInfo.hoursWeekday}</strong>
-                <br />
-                週六 <strong>{shopInfo.hoursSaturday}</strong>
-                <br />
-                週日 <strong style={{ color: "var(--red)" }}>{shopInfo.hoursSunday}</strong>
-              </p>
-              <a className="button" href={shopInfo.telHref}>{shopInfo.phone}</a>
-            </div>
+      <div className="container contact">
+        <section className="contact-where" aria-labelledby="where">
+          <h1 id="where"><span className="title">天母東路8巷<wbr />99號</span></h1>
+          <p>{shopInfo.addressCn}</p>
+          <p lang="en">{shopInfo.nameEn.replace(/\w+/g, (w) => w[0] + w.slice(1).toLowerCase())}, {shopInfo.addressEn}</p>
+          <div className="button-row">
+            <a className="button" href={directionsUrl} target="_blank" rel="noopener noreferrer">開 Google 地圖導航</a>
           </div>
-          <ContactForm />
+        </section>
+        <section className="contact-when" aria-labelledby="when">
+          <h2 id="when">營業時間</h2>
+          <HoursTable />
+          <h2>電話</h2>
+          <TrackedLink className="contact-phone" event="booking_click" href={shopInfo.telHref}>{shopInfo.phone}</TrackedLink>
+          <p className="note">先想好車型、年份、想做的服務或遇到的狀況，電話裡會快很多。車子發不動也請直接打。</p>
+        </section>
+        <div className="contact-photos">
+          <figure className="photo">
+            <ShopPhoto photo={shopPhotos.bench} sizes="(max-width:899px) 55vw, 420px" loading="eager" />
+            <figcaption>店裡牆上的六角招牌。</figcaption>
+          </figure>
+          <figure className="photo">
+            <ShopPhoto photo={shopPhotos.plaque} sizes="(max-width:899px) 45vw, 340px" loading="eager" />
+            <figcaption>排氣檢驗站的牌子。</figcaption>
+          </figure>
         </div>
-        <div className="container" style={{ marginTop: "2rem" }}>
-          <GoogleReviewsSection variant="card" />
-        </div>
-      </section>
+      </div>
+      <GoogleReviewsSection variant="card" />
     </>
   );
 }

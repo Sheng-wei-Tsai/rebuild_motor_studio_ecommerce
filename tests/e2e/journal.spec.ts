@@ -10,7 +10,7 @@ test("public journal lists posts and a post exposes BlogPosting JSON-LD + bookin
   const cards = page.locator(".journal-card");
   expect(await cards.count()).toBeGreaterThanOrEqual(3);
   await expect(cards.first().locator("time")).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
-  await expect(page.getByRole("link", { name: "預約進廠 →" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "預約進廠", exact: true })).toBeVisible();
 
   if (mobile) {
     await page.getByRole("button", { name: "選單" }).click();
@@ -36,8 +36,8 @@ test("public journal lists posts and a post exposes BlogPosting JSON-LD + bookin
   expect(posting.publisher.areaServed).toEqual(expect.arrayContaining(["天母", "士林", "台北"]));
   expect(posting.image.length).toBeGreaterThan(0);
   await expect(page.locator(".journal-figure img").first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "預約進廠 →" })).toHaveAttribute("href", "/booking");
-  await expect(page.getByRole("link", { name: "← 維修日誌" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "預約進廠", exact: true })).toHaveAttribute("href", "/booking");
+  await expect(page.getByRole("link", { name: "回維修日誌" })).toBeVisible();
 
   const missing = await page.goto("/journal/this-post-does-not-exist");
   expect(missing?.status()).toBe(404);

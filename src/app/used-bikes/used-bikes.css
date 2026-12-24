@@ -1,0 +1,23 @@
+.old-vespa {display:grid;gap:34px}
+.old-vespa > div > p:not(:first-of-type) {margin-top:6px}
+.old-vespa h2 + p {margin-top:8px}
+.old-vespa .button-row {margin-top:18px}
+.old-vespa h3 {margin-top:26px}
+.old-vespa ul {display:grid;gap:12px;margin:12px 0 0;padding:0;list-style:none}
+.old-vespa li a {display:inline-flex;align-items:center;gap:16px;color:var(--text);font-weight:600}
+.old-vespa li img {width:84px;height:auto;flex:none}
+@media (min-width:800px) {.old-vespa {grid-template-columns:minmax(0,1fr) minmax(0,480px);gap:clamp(40px,7vw,100px);align-items:center}}
+
+.bike-list {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:36px 28px;padding-top:0}
+.bike-item {display:grid;gap:4px;align-content:start;color:var(--text);text-decoration:none}
+.bike-item > div {padding:24px;background:var(--floor)}
+.bike-item strong {font-family:var(--round);font-size:1.375rem;line-height:1.4;margin-top:8px}
+.bike-item:hover strong {color:var(--bin);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.18em}
+.bike-price {font-family:var(--round);font-weight:700;font-size:1.375rem;font-variant-numeric:tabular-nums}
+.bike-detail {display:grid;gap:30px;padding-block:28px clamp(48px,6.5vw,88px)}
+.bike-detail > div:first-child {padding:32px;background:var(--floor)}
+.bike-detail .bike-price {font-size:1.875rem}
+.bike-detail dl {display:grid;grid-template-columns:auto 1fr;gap:8px 28px;margin:20px 0 26px}
+.bike-detail dt {color:var(--text-2)}
+.bike-detail dd {margin:0;font-weight:600}
+@media (min-width:860px) {.bike-detail {grid-template-columns:1.1fr 1fr;gap:64px;align-items:start}}

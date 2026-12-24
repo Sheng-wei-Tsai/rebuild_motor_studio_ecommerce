@@ -13,18 +13,10 @@ export type Case = {
   excerpt: string;
   description: string;
   images: string[];
+  /** Shown large on /cases, in the order the job went. No readable plates. */
+  featured: string[];
   relatedServiceId?: string;
-  accent: string;
 };
-
-export const caseCategories: Array<{ id: CaseCategory | "all"; label: string }> = [
-  { id: "all", label: "All · 全部" },
-  { id: "honda-ct125-brake", label: "Honda CT125" },
-  { id: "gsr-frame", label: "GSR 車架修復" },
-  { id: "vespa-gts300", label: "偉士牌 GTS300" },
-  { id: "carburetor", label: "化油器保養" },
-  { id: "valve", label: "汽門更新" },
-];
 
 export const cases: Case[] = [
   {
@@ -41,8 +33,8 @@ export const cases: Case[] = [
       "/cases/honda-ct125-brake-fluid/03.jpg",
       "/cases/honda-ct125-brake-fluid/04.jpg",
     ],
+    featured: ["01", "02", "04"].map((n) => `/cases/honda-ct125-brake-fluid/${n}.jpg`),
     relatedServiceId: "repair",
-    accent: "#C62828",
   },
   {
     id: "gsr-frame-restoration",
@@ -57,8 +49,8 @@ export const cases: Case[] = [
       "/cases/gsr-frame-restoration/02.jpg",
       "/cases/gsr-frame-restoration/03.jpg",
     ],
+    featured: ["03", "01", "02"].map((n) => `/cases/gsr-frame-restoration/${n}.jpg`),
     relatedServiceId: "vespa-specialist",
-    accent: "#5c5a3e",
   },
   {
     id: "vespa-gts300-major-service",
@@ -87,8 +79,8 @@ export const cases: Case[] = [
       "/cases/vespa-gts300-major-service/17.jpg",
       "/cases/vespa-gts300-major-service/18.jpg",
     ],
+    featured: ["12", "07", "08"].map((n) => `/cases/vespa-gts300-major-service/${n}.jpg`),
     relatedServiceId: "vespa-specialist",
-    accent: "#b8915c",
   },
   {
     id: "carburetor-maintenance",
@@ -109,8 +101,8 @@ export const cases: Case[] = [
       "/cases/carburetor-maintenance/09.jpg",
       "/cases/carburetor-maintenance/10.jpg",
     ],
+    featured: ["02", "04", "10"].map((n) => `/cases/carburetor-maintenance/${n}.jpg`),
     relatedServiceId: "repair",
-    accent: "#7a7368",
   },
   {
     id: "valve-replacement",
@@ -121,11 +113,11 @@ export const cases: Case[] = [
     description:
       "車主習慣長距離、高負載、高速騎乘，長期只更換便宜礦物油，導致汽門與座面早期磨耗。拆除缸頭，更換進排氣汽門組，研磨汽門座面確保氣密，更換汽門油封，重新組裝並調整汽門間隙至標準值，建議改用合成機油。",
     images: [
-      "/cases/valve-replacement/01.jpg",
+      // 01.jpg is left out: its mosaic does not hide the plate.
       "/cases/valve-replacement/02.jpg",
       "/cases/valve-replacement/03.jpg",
     ],
+    featured: ["02", "03"].map((n) => `/cases/valve-replacement/${n}.jpg`),
     relatedServiceId: "repair",
-    accent: "#14110e",
   },
 ];

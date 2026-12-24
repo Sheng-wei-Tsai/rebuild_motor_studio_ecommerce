@@ -1,46 +1,38 @@
 import type { Metadata } from "next";
-import { contentDecisions, shopInfo } from "@/lib/data";
+import Link from "next/link";
+import { ShopPhoto } from "@/components/Photos";
+import { shopInfo } from "@/lib/data";
+import { shopPhotos } from "@/lib/photos";
+import "./about.css";
 
 export const metadata: Metadata = {
   title: "關於我們",
-  description: "好發達車業品牌故事、維修理念與上線前需確認的內容。",
+  description: "好發達車業的創店經過、使用的工具與機油，以及天母店內的樣子。",
 };
 
 export default function AboutPage() {
   return (
-    <>
-      <section className="section">
-        <div className="container">
-          <div className="eyebrow">About · 關於我們</div>
-          <h1 className="display" style={{ fontSize: "clamp(3rem, 7vw, 5rem)", margin: 0 }}>天母機車工作室</h1>
-          <p className="lead">{shopInfo.founderHistory}</p>
-          <div className="card" style={{ background: "var(--ink)", color: "var(--cream)", marginTop: "1rem", padding: "1.25rem" }}>
-            <div className="eyebrow" style={{ color: "var(--brass)" }}>Our Promise</div>
-            <h2 style={{ fontFamily: "var(--f-serif)", marginBottom: 0 }}>「{shopInfo.mottoCn}」</h2>
-            <p style={{ color: "var(--brass)", fontFamily: "var(--f-display)" }}>{shopInfo.mottoEn}</p>
-          </div>
-        </div>
-      </section>
-      <section className="section" id="content-decisions" style={{ background: "var(--paper-warm)" }}>
-        <div className="container">
-          <div className="eyebrow">Content Cleanup</div>
-          <h2 className="display" style={{ fontSize: "clamp(2.4rem, 5vw, 4rem)", marginTop: 0 }}>上線前需要你確認</h2>
-          <div className="grid">
-            {contentDecisions.map((decision) => (
-              <article className="card" key={decision.key} style={{ padding: "1rem" }}>
-                <div style={{ alignItems: "center", display: "flex", gap: "0.75rem", justifyContent: "space-between" }}>
-                  <h3 style={{ margin: 0 }}>{decision.label}</h3>
-                  <span className="chip" style={{ color: decision.status === "needs-confirmation" ? "var(--red)" : "var(--olive)" }}>
-                    {decision.status}
-                  </span>
-                </div>
-                <p><strong>Current:</strong> {decision.currentValue}</p>
-                <p style={{ color: "var(--ink-soft)" }}>{decision.note}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-    </>
+    <div className="container about">
+      <figure className="photo about-door">
+        <ShopPhoto photo={shopPhotos.door} sizes="(max-width:899px) 100vw, 640px" loading="eager" />
+      </figure>
+      <div className="about-text">
+        <h1>關於好發達</h1>
+        <p className="about-story">{shopInfo.founderHistory}</p>
+        <p>店裡修車的原則是{shopInfo.mottoCn}。</p>
+        <p><Link className="text-link" href="/cases">看店裡修過的車</Link></p>
+      </div>
+      <figure className="photo about-bench">
+        <ShopPhoto photo={shopPhotos.bench} sizes="(max-width:899px) 100vw, 480px" />
+      </figure>
+      <div className="about-tools">
+        <h2>工具和機油</h2>
+        <p>{shopInfo.tools}</p>
+        <figure className="photo">
+          <ShopPhoto photo={shopPhotos.shelves} sizes="(max-width:899px) 100vw, 640px" />
+          <figcaption>店裡的零件架。</figcaption>
+        </figure>
+      </div>
+    </div>
   );
 }

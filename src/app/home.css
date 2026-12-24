@@ -1,0 +1,33 @@
+.home-top {display:grid;gap:18px;padding-block:22px}
+.home-top h1 {font-size:clamp(2.125rem,1.1rem + 4.3vw,3.9rem);line-height:1.22;margin-inline-start:-.03em}
+.home-top p {margin-top:8px;color:var(--text-2)}
+.home-actions {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.home-strip {flex-wrap:wrap;max-width:1800px;margin-inline:auto}
+.home-strip > :nth-child(2) {order:-1;flex-basis:100%}
+.home-services {display:grid;gap:36px}
+.home-board {list-style:none;margin:16px 0 8px;padding:0;border-top:2px solid var(--text)}
+.home-board a {display:grid;grid-template-columns:1fr auto;gap:0 20px;align-items:baseline;padding:14px 0 15px;border-bottom:1px solid var(--rule);color:var(--text);text-decoration:none}
+.home-board strong {font-family:var(--round);font-size:1.5rem;font-weight:700;line-height:1.4}
+.home-board a:hover strong {color:var(--bin);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.18em}
+.home-board span {font-weight:600}
+.home-board small {grid-column:1/-1;font-size:1rem;line-height:1.6;color:var(--text-2)}
+.home-services .photo {max-width:400px}
+.home-pair {display:grid;gap:18px;margin-top:20px}
+.home-story {max-width:42em;margin-top:22px}
+.floor h3 {margin-top:40px}
+.home-jobs {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px 24px;margin:14px 0 0;padding:0;list-style:none}
+.home-jobs a {display:flex;align-items:center;gap:16px;color:var(--text);font-weight:600;line-height:1.5}
+.home-jobs img {width:96px;height:auto;flex:none}
+.home-more {display:grid;gap:40px}
+.home-more h2 {margin-bottom:10px}
+@media (min-width:700px) {
+  .home-strip {flex-wrap:nowrap}
+  .home-strip > :nth-child(2) {order:0;flex-basis:0}
+  .home-pair {grid-template-columns:1fr 1fr}
+}
+@media (min-width:760px) {.home-more {grid-template-columns:1fr 1fr;gap:clamp(40px,7vw,100px)}}
+@media (min-width:900px) {
+  .home-top {grid-template-columns:1fr auto;align-items:end;padding-block:38px 34px}
+  .home-actions {grid-template-columns:auto auto;padding-bottom:6px}
+  .home-services {grid-template-columns:minmax(0,1fr) 400px;gap:clamp(48px,7vw,104px);align-items:start}
+}

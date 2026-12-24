@@ -12,8 +12,8 @@ export const brands: Brand[] = [
 export const services: Service[] = [
   {
     id: "maintenance",
-    number: "01",
     nameCn: "機車保養",
+    plainName: "保養、換機油",
     nameEn: "Maintenance",
     description: "使用 Würth 德國機油，搭配完整安全檢查。",
     duration: "60 分鐘",
@@ -22,8 +22,8 @@ export const services: Service[] = [
   },
   {
     id: "repair",
-    number: "02",
     nameCn: "機車維修",
+    plainName: "修車",
     nameEn: "Repair",
     description: "引擎、傳動、電系、煞車與日常故障排除。",
     duration: "依故障",
@@ -32,8 +32,8 @@ export const services: Service[] = [
   },
   {
     id: "emission-test",
-    number: "03",
     nameCn: "排氣定檢",
+    plainName: "驗排氣",
     nameEn: "Emission Test",
     description: "政府認證定檢站，完成後提供定檢紀錄。",
     duration: "20 分鐘",
@@ -42,8 +42,8 @@ export const services: Service[] = [
   },
   {
     id: "used-bike-trade",
-    number: "04",
     nameCn: "二手拍賣",
+    plainName: "買賣二手車",
     nameEn: "Used Bike Trade",
     description: "誠信收購、整理、寄售與二手車諮詢。",
     duration: "估價當日",
@@ -52,8 +52,8 @@ export const services: Service[] = [
   },
   {
     id: "vespa-specialist",
-    number: "05",
     nameCn: "老偉士專修",
+    plainName: "老偉士整修",
     nameEn: "Vespa Specialist",
     description: "整車翻修、鈑金、烤漆與機械重整。",
     duration: "30 天起",
@@ -62,8 +62,8 @@ export const services: Service[] = [
   },
   {
     id: "insurance",
-    number: "06",
     nameCn: "代辦強制責任險",
+    plainName: "代辦強制險",
     nameEn: "Insurance",
     description: "強制險、第三責任險與竊盜險代辦。",
     duration: "當日完成",
@@ -72,8 +72,8 @@ export const services: Service[] = [
   },
   {
     id: "transport",
-    number: "07",
     nameCn: "機車托運",
+    plainName: "機車托運",
     nameEn: "Transport",
     description: "全台島內托運，外島或特殊車款可另洽。",
     duration: "1-3 天",
@@ -82,8 +82,8 @@ export const services: Service[] = [
   },
   {
     id: "roadside",
-    number: "08",
     nameCn: "道路救援",
+    plainName: "道路救援",
     nameEn: "Roadside Assistance",
     description: "天母周邊道路救援與緊急拖吊協助。",
     duration: "30 分鐘起",
@@ -92,8 +92,8 @@ export const services: Service[] = [
   },
   {
     id: "two-stroke-overhaul",
-    number: "09",
     nameCn: "二行程整修",
+    plainName: "二行程整修",
     nameEn: "2-Stroke Overhaul",
     description: "野狼、RX、DT 等老車整理與翻修。",
     duration: "5-14 天",

@@ -45,7 +45,7 @@ function SpecGroup({ group, open }: { group: Spec; open: boolean }) {
                   rel="noopener noreferrer"
                   aria-label={`核對官方手冊：${row.partNo}（${row.models[0].model}）`}
                 >
-                  核對官方手冊 ↗
+                  核對官方手冊
                 </a>
               </td>
             </tr>
@@ -111,11 +111,11 @@ function Result({ result }: { result: CheckResult }) {
 
       <section className="check-cta" aria-labelledby="check-next">
         <h3 id="check-next">下一步：{result.recommendedServiceName}</h3>
-        <div className="check-actions">
-          <Link className="action" href={result.bookingHref}>
-            帶入這台車與症狀預約進廠 →
+        <div className="button-row">
+          <Link className="button" href={result.bookingHref}>
+            帶入這台車與症狀預約進廠
           </Link>
-          <a className="journal-tel" href={shopInfo.telHref}>
+          <a className="button button-call" href={shopInfo.telHref}>
             致電 {shopInfo.phone}
           </a>
         </div>
@@ -184,8 +184,8 @@ export function CheckClient() {
     <div className="check-layout">
       <div className="check-form" role="group" aria-label="車況快篩">
         <fieldset>
-          <legend>1. 你的車款</legend>
-          <div className="check-pills">
+          <legend>你的車款</legend>
+          <div className="check-options">
             {POPULAR_BIKES.map((b) => (
               <button key={b} type="button" aria-pressed={bike === b} onClick={() => setBike(b)}>
                 {b}
@@ -211,8 +211,8 @@ export function CheckClient() {
         </fieldset>
 
         <fieldset>
-          <legend>2. 目前里程（選填）</legend>
-          <div className="check-pills">
+          <legend>目前里程（選填）</legend>
+          <div className="check-options">
             {MILEAGE_PRESETS.map((n, i) => (
               <button key={n} type="button" aria-pressed={km === String(n)} onClick={() => setKm(km === String(n) ? "" : String(n))}>
                 {n.toLocaleString("en-US")}
@@ -234,8 +234,8 @@ export function CheckClient() {
         </fieldset>
 
         <fieldset>
-          <legend>3. 症狀（可複選）</legend>
-          <div className="check-pills">
+          <legend>症狀（可複選）</legend>
+          <div className="check-options">
             {SYMPTOMS.map((s) => (
               <label key={s}>
                 <input
@@ -268,7 +268,7 @@ export function CheckClient() {
             {error}
           </p>
         ) : null}
-        <button className="action check-submit" type="button" disabled={busy} onClick={submit}>
+        <button className="button check-submit" type="button" disabled={busy} onClick={submit}>
           {busy ? "查詢中…" : "查規格與可能原因"}
         </button>
       </div>
