@@ -1,15 +1,29 @@
-# The tool chest model
+# The tool chest, the bench and the machines
 
-Everything in `public/chest` and `public/tools` is generated. Needs Blender 5, `uv`, Node, and the font
-WDXL Lubrifont TC (OFL, from Google Fonts). `shapely` must be importable from Blender's Python:
-`uv pip install --target /tmp/pylib shapely`.
+Everything in `public/chest` and `public/tools` is generated. Needs Blender 5, `uv`, Node, and two fonts (OFL, from
+Google Fonts): WDXL Lubrifont TC and Barlow Condensed SemiBold. `shapely` and `fonttools` must be importable from
+Blender's Python: `uv pip install --target /tmp/pylib shapely fonttools`.
 
-1. `blender -b -P scripts/chest/build.py -- --font WDXLLubrifontTC-Regular.ttf --out /tmp/chest --shapely /tmp/pylib --blend /tmp/chest/chest.blend`
+1. `blender -b -P scripts/chest/build.py -- --font WDXLLubrifontTC-Regular.ttf --figures BarlowCondensed-SemiBold.ttf --out /tmp/chest --shapely /tmp/pylib`
    It must print no OVERLAP or OUTSIDE line: those are tools that do not fit their drawer.
-2. Copy `/tmp/chest/chest.json` to `src/lib/chest-model.json`.
-3. Compress each `.glb` with `@gltf-transform/cli`: `weld`, `simplify --ratio 0 --error 0.0006`, `meshopt --level high`.
-4. Save each `shade-*.png` as WebP, 870 px wide.
-5. `macro.py` makes the wrench, socket and bolt in `public/tools` (WebP, 200, 760 and 580 px wide).
-6. `closed-*.webp` and `open-*.webp` are pictures of the live scene, used before it loads and wherever it is not
-   shown. Take them again after any change to the model, the light or the camera, or the page will jump when the
-   scene appears: closed at 1920x800, open drawers at 1456x900 cropped to the left 1170 px, phone layout at 774x860.
+2. `sh scripts/chest/pack.sh /tmp/chest` compresses the models and drawer shadows and copies the layout to `src/lib/chest-model.json`.
+3. The same command as step 1 with `--row row-wide,row-tall,row-taken-wide,row-taken-tall,row-can --samples 144` renders the
+   close pictures of the cans, from the eye of the live scene. `--row badge` renders the chrome badge. Save them as WebP in `public/chest`.
+   What stands on the bench is written down twice: in `photo.py` and in `src/components/chest/scene.ts`.
+4. `blender -b -P scripts/chest/macro.py -- --out /tmp/tools --shapely /tmp/pylib` makes the wrench under two lights, the socket
+   and the bolts; `machines.py`, with the same options, the three machines. Save them as WebP in `public/tools`.
+5. `node scripts/chest/stills.mjs http://localhost:3000 /tmp/stills` photographs the live scene for the pictures used before it
+   loads and wherever it is not shown. Take them again after any change to the model, the light or the camera, or the page will
+   jump when the scene appears. Save as WebP: closed-wide 2400x1000, open-wide 1463x1125, tall 1407x1440.
+
+## What the shapes were taken from
+
+Looked at for proportions and details; nothing was copied out of them except the wordmark. No model numbers appear on the page.
+
+- Wordmark: `public/brand/snap-on.svg`, unaltered from the header of <https://www.snapon.com/EN/> (24 December 2026).
+  `public/chest/logo.webp` is the same file as a texture.
+- Hand tools: product pages FHL80, QD2R100A, 212FSMY and SOEXM707 on <https://shop.snapon.com>.
+- Wheel balancer: operator's manuals EEWB330B and EEWB333A (Snap-on Equipment).
+- Tyre changer: Snap-on EEWH326 manual, and the tyre changers in the Snap-on Equipment catalogue.
+- Motorcycle lift: the scissor lift in the same catalogue. It is sold there under the name Sun, a Snap-on brand, so the
+  drawing carries no wordmark.

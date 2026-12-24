@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { TrackedLink } from "@/components/marketing/TrackedLink";
 import { chestDrawers, drawerRects, type ChestDrawer } from "@/lib/chest";
 import { shopInfo } from "@/lib/data";
+import { WalkShot } from "@/components/walk/BenchRow";
 import { ChestLive } from "./ChestLive";
 import "./chest.css";
 
@@ -15,7 +16,7 @@ function Still({ name, first }: { name: string; first?: boolean }) {
   // closed: the whole wall. open: only the tray, beside the sheet.
   const frame = first ? { width: 2400, height: 1000, sizes: "max(100vw, 1400px)" } : { width: 1462, height: 1125, sizes: "max(64vw, 760px)" };
   const { props: w } = getImageProps({ ...common, src: `/chest/${name}-wide.webp`, ...frame });
-  const { props: t } = getImageProps({ ...common, src: `/chest/${name}-tall.webp`, width: 1296, height: 1440, sizes: "(max-width: 480px) 165vw, 774px" });
+  const { props: t } = getImageProps({ ...common, src: `/chest/${name}-tall.webp`, width: 1407, height: 1440, sizes: "(max-width: 480px) 192vw, 899px" });
   return (
     <picture className="chest-still">
       <source media="(min-width: 900px)" srcSet={w.srcSet} sizes={w.sizes} width={w.width} height={w.height} />
@@ -78,6 +79,8 @@ function Drawer({ drawer, before, after }: { drawer: ChestDrawer; before: ChestD
 export function ChestStage() {
   const n = chestDrawers.length;
   return (
+    <div className="walk-pin">
+    <div className="walk-cam">
     <ChestLive>
       <Still name="closed" first />
       <p className="chest-hint">拉開抽屜，看每項服務的時間、費用和用到的工具。</p>
@@ -85,5 +88,8 @@ export function ChestStage() {
         <Drawer key={d.id} drawer={d} before={chestDrawers[(i + n - 1) % n]} after={chestDrawers[(i + 1) % n]} />
       ))}
     </ChestLive>
+    <WalkShot />
+    </div>
+    </div>
   );
 }

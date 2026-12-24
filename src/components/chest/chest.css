@@ -1,6 +1,6 @@
 /* The tool chest. --h is the height of the picture; every drawer front is placed as a fraction of it
    (lib/chest.ts), so the buttons sit on the picture without any script. */
-.chest {--h:min(183vw,860px);--fg:var(--chalk);position:relative;min-height:var(--h);overflow:hidden;background:#4c4d4e;color:var(--chalk);--focus:#fff;scroll-margin-top:68px}
+.chest {--h:var(--stage-h);--fg:var(--chalk);position:relative;min-height:var(--h);overflow:hidden;background:#4c4d4e;color:var(--chalk);--focus:#fff;scroll-margin-top:68px}
 .chest canvas,.chest-still {position:absolute;inset:0 0 auto;width:100%;height:var(--h)}
 .chest canvas {z-index:1;display:block;opacity:0;transition:opacity .5s}
 .chest[data-mode=live] canvas {opacity:1}
@@ -50,35 +50,45 @@
 .sheet-next button::before {content:"";position:absolute;inset:0 0 auto;height:10px;border-radius:2px;background:var(--pull)}
 .sheet-next button:hover {transform:scale(1.03);box-shadow:0 8px 14px #00000059}
 
-.stage {position:relative;background:var(--wall)}
-.stage-wall {position:relative;z-index:2;padding:16px var(--gutter) 20px}
-.stage-wall p {color:var(--chalk)}
-.stage h1 {width:min(68vw,330px)}
-.stage-address a {display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--chalk);text-underline-offset:.28em}
+.stage {position:relative}
+.stage-wall {position:relative;z-index:2;padding:16px var(--gutter) 14px}
+.stage h1 {width:min(66vw,320px)}
 .stage-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .stage-actions .button {padding-inline:8px}
+
+/* The enamel number plate, screwed to the wall beside the door */
+.plate {--fg:#fff;--focus:#fff;position:relative;grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:52px;padding:4px 26px;border-radius:5px;background:radial-gradient(circle at 11px 50%,#d9dcde 0 2.6px,#0d2338 3.2px 3.8px,#0000 4.4px),radial-gradient(circle at calc(100% - 11px) 50%,#d9dcde 0 2.6px,#0d2338 3.2px 3.8px,#0000 4.4px),linear-gradient(168deg,#ffffff2e,#fff0 42%),#17466f;box-shadow:inset 0 0 0 2px #17466f,inset 0 0 0 3.5px #ffffffd9,0 1px 0 #0b2136,0 5px 9px #0007;color:#fff;font-weight:700;line-height:1.2;text-decoration:none;white-space:nowrap}
+.plate-road {font-size:1.125rem;letter-spacing:.04em}
+.plate-road small {display:block;font-size:.8125rem;font-weight:600;letter-spacing:.06em}
+.plate-number {display:flex;align-items:baseline;gap:3px;font-family:var(--font-figures);font-size:2.25rem;line-height:1}
+.plate-number small {font-family:var(--body);font-size:1rem}
+.plate:hover {text-decoration:none;box-shadow:inset 0 0 0 2px #17466f,inset 0 0 0 3.5px #fff,0 1px 0 #0b2136,0 8px 14px #0008}
 .sheet-actions .button {min-height:54px}
-.chest-hint {position:absolute;z-index:2;pointer-events:none;left:var(--gutter);top:calc(var(--h) * .075);width:11.5em;font-size:.9375rem;font-weight:600;line-height:1.5;color:#fff;text-shadow:0 0 5px #000a,0 1px 1px #0008}
+.chest-hint {position:absolute;z-index:2;pointer-events:none;left:0;right:0;top:calc(var(--h) * .963);margin:0;font-size:.875rem;font-weight:600;line-height:1.5;text-align:center;color:#fff;text-shadow:0 0 5px #000a,0 1px 1px #0008}
 .chest:has(details[open]) .chest-hint {visibility:hidden}
 /* on a phone the picture's wall fades into the painted wall above it */
 @media (max-width:899px) {
   .stage .chest {background:none}
-  .chest-still,.chest canvas {-webkit-mask:linear-gradient(#0000,#000 13%);mask:linear-gradient(#0000,#000 13%)}
+  .chest-still,.chest canvas {-webkit-mask:linear-gradient(#0000,#000 11%);mask:linear-gradient(#0000,#000 11%)}
 }
 
 @media (min-width:900px) {
-  .chest {--h:max(580px,min(100svh - var(--header),62vw));height:var(--h);background:#54585c}
+  .chest {height:var(--h);background:#54585c}
   .chest summary {left:calc(50% + var(--wl) * var(--h));top:calc(var(--h) * (.5 + var(--wt)));width:calc(var(--ww) * var(--h));height:calc(var(--wh) * var(--h))}
-  .stage-wall {position:absolute;inset:0 auto auto 0;padding:calc(var(--sh) * .035) 0 0 max(var(--gutter),(100vw - 1320px)/2);transition:opacity .35s .3s,visibility 0s .3s;pointer-events:none}
-  .stage {--sh:max(580px,min(100svh - var(--header),62vw))}
-  .stage-wall > * {pointer-events:auto}
-  .stage h1 {width:calc(var(--sh) * .6)}
-  .stage-actions {display:flex;align-items:center;gap:12px;margin-top:10px}
-  .stage-actions .button {padding-inline:26px}
-  .stage-address {position:absolute;left:calc(100% + 22px);bottom:4px;white-space:nowrap}
-  .stage-address a {font-size:1.1875rem;font-weight:700}
+  /* the wall and the bench share one place, so the walk can move them as one picture */
+  .stage {display:grid;align-content:start;overflow:clip}
+  .stage-wall,.stage > .walk-pin {grid-area:1/1;min-width:0;align-self:start}
+  .stage-wall {width:100%;padding:0;pointer-events:none}
+  .stage-title {width:max-content;margin-left:max(var(--gutter),(100% - 1320px)/2);padding-top:calc(var(--stage-h) * .035);transition:opacity .35s .3s,visibility 0s .3s}
+  .stage-title > * {pointer-events:auto}
+  .stage h1 {width:calc(var(--stage-h) * .6)}
+  .stage-actions {display:flex;align-items:stretch;gap:10px;margin-top:10px;width:calc(var(--stage-h) * .6)}
+  .stage-actions .button {flex:0 0 auto;padding-inline:clamp(12px,1.35vw,22px)}
+  .plate {flex:1 1 auto;gap:8px;min-height:0;padding:3px 22px}
+  .plate-road {font-size:1.0625rem}
+  .plate-road small {font-size:.75rem}
   .chest-hint {left:0;right:0;top:auto;bottom:calc(var(--h) * .012);width:auto;font-size:1rem;text-align:center}
-  .stage:has(details[open]) .stage-wall {opacity:0;visibility:hidden;transition:opacity .2s}
+  .stage:has(details[open]) .stage-title {opacity:0;visibility:hidden;transition:opacity .2s}
   .sheet {position:absolute;inset:0 0 0 auto;width:clamp(350px,36.5%,620px);margin:0;padding:clamp(18px,2.6vh,34px) clamp(20px,2.4vw,40px) 20px;overflow:auto;overscroll-behavior:auto;border-top:0;border-left:12px solid;border-image:linear-gradient(90deg,#33363a,#f1f1f0 30%,#b9bdc0 55%,#54585d) 12;box-shadow:-18px 0 44px #00000099}
   .chest details[open] summary {right:14px;top:clamp(12px,2vh,28px)}
 }

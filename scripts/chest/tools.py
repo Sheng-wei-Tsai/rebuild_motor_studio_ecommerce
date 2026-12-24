@@ -1,50 +1,102 @@
-"""The tools. Each function returns the parts of one tool, lying flat on z=0 and centred on the origin."""
+"""The tools. Each function returns the parts of one tool, lying flat on z=0 and centred on the origin.
+
+Proportions of the Snap-on hand tools follow the pictures and dimensions on shop.snapon.com (scripts/chest/README.md
+lists the pages). They show the kind of tool; no model number is printed on them.
+"""
 from shapes import *
 
 
-def ratchet(size=1.0):
-    L = 2.1 * size
-    head = plate(union([circle(0, 0, 0.23, 20), Polygon([(0, 0.2), (0.42, 0.1), (0.42, -0.1), (0, -0.2)])]), 0.17, "chrome", 0.03, 0.045, 3)
-    collar = lathe([(-0.02, 0.15), (0.0, 0.165), (0.03, 0.165), (0.05, 0.14)], "dark-steel", 32, axis="z", at=(0, 0, 0.19))
-    cap = lathe([(0, 0.1), (0.018, 0.1), (0.03, 0.085)], "chrome", 32, axis="z", at=(0, 0, 0.235))
-    lever = plate(rotate(stroke([(0, 0), (0.24, 0)], 0.075), 28, origin=(0, 0)), 0.035, "dark-steel", 0.225, 0.012)
-    neck = lathe([(0.36, 0.085), (0.6, 0.062), (0.95, 0.062), (1.0, 0.085), (1.03, 0.085)], "chrome", at=(0, 0, 0.115))
-    grip = lathe([(1.03, 0.1), (1.05, 0.118), (1.2, 0.125), (1.5, 0.112), (1.8, 0.122), (L - 0.1, 0.13), (L - 0.03, 0.12), (L, 0.08)], "red-grip", 48, 8, 0.10, at=(0, 0, 0.13))
-    ring = lathe([(1.0, 0.122), (1.015, 0.13), (1.045, 0.13), (1.06, 0.122)], "chrome", at=(0, 0, 0.13))
-    return move([head, collar, cap, lever, neck, grip, ring], -L / 2)
+def ratchet_head(s, c, thick=0.13):
+    """Sealed pear-shaped head: round cover plate, three screws, reverse lever towards the handle."""
+    out = union([circle(0, 0, 0.168 * s, 32), Polygon([(0.0, 0.166 * s), (0.2 * s, 0.135 * s), (0.36 * s, 0.075 * s), (0.36 * s, -0.075 * s), (0.2 * s, -0.135 * s), (0.0, -0.166 * s)])])
+    out = out.buffer(0.03 * s).buffer(-0.03 * s)
+    top = c + thick * s / 2
+    lever = union([circle(0.215 * s, 0, 0.036 * s), stroke([(0.215 * s, 0), (0.262 * s, 0.075 * s)], 0.04 * s)])
+    return [
+        plate(out, thick * s, "chrome", c - thick * s / 2, 0.035 * s, 4),
+        lathe([(-0.02, 0.135 * s), (0.004 * s, 0.135 * s), (0.011 * s, 0.129 * s), (0.011 * s, 0.122 * s), (0.006 * s, 0.118 * s)], "satin", 48, axis="z", at=(0, 0, top)),
+        *[lathe([(-0.01, 0.017 * s), (0.013 * s, 0.017 * s), (0.017 * s, 0.013 * s), (0.017 * s, 0.007 * s), (0.008 * s, 0.006 * s)], "dark-steel", 14, axis="z", at=(0.09 * s * math.cos(a), 0.09 * s * math.sin(a), top)) for a in (math.radians(d) for d in (90, 210, 330))],
+        lathe([(-0.01, 0.046 * s), (0.012 * s, 0.046 * s), (0.016 * s, 0.04 * s)], "chrome", 24, axis="z", at=(0.215 * s, 0, top)),
+        plate(lever, 0.032 * s, "chrome", top + 0.012 * s, 0.01 * s, 2),
+        block(0.095 * s, 0.095 * s, 0.11 * s, "chrome", (0, 0, c - thick * s / 2 - 0.11 * s), 0.012 * s),
+    ]
 
 
-def sockets(sizes=(0.2, 0.22, 0.245, 0.27, 0.3, 0.335), h=0.42):
-    out, x = [], 0
-    for r in sizes:
-        x += r
-        out.append(plate(circle(x, 0, r * 0.98, 16).difference(star(x, 0, r * 0.66, 6, 0.14)), h, "chrome", 0, 0.03, 3))
-        out.append(lathe([(0, r * 0.9), (0.02, r * 0.9)], "dark-steel", 24, axis="z", at=(x, 0, h * 0.35)))
-        out.append(lathe([(0.1, r * 0.97), (0.105, r * 1.005), (0.15, r * 1.005), (0.155, r * 0.97)], "dark-steel", 32, axis="z", at=(x, 0, 0.0)))
-        x += r + 0.17
-    return move(out, -(x - 0.17) / 2)
-
-
-def extension(L=1.5):
+def ratchet(L=2.35):
+    c = 0.2
+    grip = [(1.33, 0.10), (1.35, 0.118), (1.42, 0.122), (1.52, 0.108), (1.72, 0.121), (1.95, 0.126), (2.12, 0.112), (2.22, 0.118), (2.28, 0.132)]
+    end = [(2.28, 0.132), (2.285, 0.137), (2.33, 0.137), (L, 0.118), (L + 0.004, 0.09)]
     return move([
-        lathe([(0, 0.11), (0.01, 0.125), (0.26, 0.125), (0.3, 0.1), (0.34, 0.075), (L - 0.3, 0.075), (L - 0.27, 0.1), (L - 0.19, 0.1), (L - 0.18, 0.07)], "chrome", at=(0, 0, 0.125)),
-        lathe([(0.09, 0.128), (0.1, 0.133), (0.2, 0.133), (0.21, 0.128)], "dark-steel", 40, 20, 0.05, at=(0, 0, 0.125)),
-        block(0.19, 0.1, 0.1, "chrome", (L - 0.09, 0, 0.075), 0.014),
+        *ratchet_head(1.12, c),
+        lathe([(0.34, 0.07), (0.42, 0.07), (0.6, 0.056), (0.95, 0.052), (1.16, 0.062), (1.18, 0.088), (1.205, 0.092), (1.225, 0.082), (1.26, 0.082), (1.27, 0.09), (1.3, 0.09)], "chrome", 40, at=(0, 0, c)),
+        lathe([(1.285, 0.09), (1.29, 0.124), (1.335, 0.128), (1.345, 0.118)], "red-grip", 40, at=(0, 0, c)),
+        lathe(grip, "soft-grip", 40, at=(0, 0, c)),
+        lathe(end, "red-grip", 40, at=(0, 0, c)),
+        move([logo(0.46, "red", c + 0.1225, radius=0.1225)], 1.76)[0],
+    ], -L / 2 + 0.06, 0, 0)
+
+
+def socket(mm, h=0.27, k=1.0, x=0.0):
+    """Shallow chrome socket, open end up. The corners of the hexagon are relieved, so the flats do the work."""
+    od = (12.4 + (mm - 8) * 1.28) / 200 * k
+    af = mm / 200 * k
+    h *= k
+    hexagon = ngon(x, 0, (af + 0.004) / math.cos(math.pi / 6), 6)
+    opening = union([hexagon, *[circle(x + af * 1.12 * math.cos(math.radians(a)), af * 1.12 * math.sin(math.radians(a)), af * 0.13, 5) for a in range(0, 360, 60)]])
+    return [
+        plate(circle(x, 0, od, 20).difference(opening), h * 0.55, "chrome", h * 0.45, 0.01 * k, 3),
+        lathe([(0, od * 0.93), (0.012 * k, od), (h * 0.2, od), (h * 0.22, od * 0.965), (h * 0.36, od * 0.965), (h * 0.38, od), (h * 0.46, od)], "chrome", 36, axis="z", at=(x, 0, 0)),
+        lathe([(h * 0.235, od * 0.968), (h * 0.25, od * 0.992), (h * 0.33, od * 0.992), (h * 0.345, od * 0.968)], "satin", 72, 24, 0.03, axis="z", at=(x, 0, 0)),
+        lathe([(0, od * 0.9), (0.004, od * 0.9)], "inside", 24, axis="z", at=(x, 0, h * 0.47)),
+    ]
+
+
+def sockets(sizes=(8, 10, 12, 13, 14, 15, 16, 17, 18, 19), k=1.3, gap=0.085):
+    out, x = [], 0
+    for mm in sizes:
+        od = (12.4 + (mm - 8) * 1.28) / 200 * k
+        x += od
+        out += socket(mm, k=k, x=x)
+        x += od + gap
+    return move(out, -(x - gap) / 2)
+
+
+def extension(L=1.55):
+    c = 0.1
+    return move([
+        lathe([(0, 0.082), (0.008, 0.092), (0.2, 0.092), (0.235, 0.075), (0.27, 0.05), (L - 0.2, 0.05), (L - 0.17, 0.066), (L - 0.12, 0.066), (L - 0.11, 0.05)], "chrome", 36, at=(0, 0, c)),
+        knurl(0.05, 0.17, 0.0965, "satin", 0.03, 0.007, (0, 0, c)),
+        lathe([(-0.002, 0.07), (0.004, 0.07)], "inside", 24, at=(0, 0, c)),
+        block(0.12, 0.093, 0.093, "chrome", (L - 0.06, 0, c - 0.0465), 0.012),
+        lathe([(0, 0.014), (0.008, 0.012), (0.012, 0.004)], "steel", 12, axis="z", at=(L - 0.05, 0, c + 0.046)),
     ], -L / 2)
 
 
-def combination(L=1.7, s=1.0):
-    a, b = -L / 2 + 0.2 * s, L / 2 - 0.23 * s
-    shaft = Polygon([(a, 0.075 * s), (b, 0.095 * s), (b, -0.095 * s), (a, -0.075 * s)])
-    ring = circle(a, 0, 0.2 * s, 16)
-    jaw = circle(b, 0, 0.235 * s, 16)
-    mouth = rotate(rect(b - 0.02 * s, -0.125 * s, b + 0.4 * s, 0.125 * s), 15, origin=(b, 0)).union(circle(b - 0.0 * s, 0, 0.125 * s))
-    outline = union([shaft, ring, jaw]).buffer(-0.05 * s).buffer(0.05 * s).difference(star(a, 0, 0.135 * s)).difference(mouth)
-    groove = Polygon([(a + 0.3 * s, 0.036 * s), (b - 0.36 * s, 0.05 * s), (b - 0.36 * s, -0.05 * s), (a + 0.3 * s, -0.036 * s)]).buffer(0.012 * s)
+def combination(mm=13, k=1.0):
+    """Combination spanner by size: length, head and ring widths as on the makers' dimension tables."""
+    L = (1.71 + (mm - 10) * 0.12) * k
+    ring_r, head_r = (7.5 + (mm - 10) * 0.715) / 100 * k, (10.5 + (mm - 10) * 1.0) / 100 * k
+    thick, thin = (7 + (mm - 10) * 0.57) / 100 * k, (5 + (mm - 10) * 0.43) / 100 * k
+    af = mm / 200 * k
+    a, b = -L / 2 + ring_r, L / 2 - head_r * 0.95
+    w = ring_r * 0.62
+    shaft = Polygon([(a, w * 0.95), (a + L * 0.18, w * 0.8), (b - L * 0.16, w * 0.92), (b, w * 1.25), (b, -w * 1.25), (b - L * 0.16, -w * 0.92), (a + L * 0.18, -w * 0.8), (a, -w * 0.95)])
+    jaw = affinity.scale(circle(b, 0, head_r, 24), 0.98, 1)
+    throat = union([rect(b - af * 0.35, -af - 0.004, b + head_r * 2, af + 0.004), circle(b - af * 0.35, 0, af + 0.004, 16)])
+    # the small grooves near the tips keep the jaws off the corners
+    grooves = [circle(b + af * (0.25 + i * 0.22), s * (af + 0.004), af * 0.055, 4) for i in range(4) for s in (-1, 1)]
+    mouth = rotate(union([throat, *grooves]), 15, origin=(b, 0))
+    nose = rotate(rect(b + head_r * 0.72, -head_r * 2, b + head_r * 3, head_r * 2), 15, origin=(b, 0))
+    outline = union([shaft, jaw]).buffer(-0.03 * k).buffer(0.06 * k, 10).buffer(-0.03 * k).difference(mouth).difference(nose)
+    ring = circle(a, 0, ring_r, 32)
+    hole = star(a, 0, (af + 0.004) / math.cos(math.pi / 6), 12, 0.115).buffer(0.004)
+    panel = Polygon([(a + L * 0.2, w * 0.5), (b - L * 0.2, w * 0.58), (b - L * 0.2, -w * 0.58), (a + L * 0.2, -w * 0.5)]).buffer(w * 0.16)
+    z = (thick - thin) / 2
     return [
-        plate(outline.difference(groove), 0.09 * s, "chrome", 0, 0.02, 3),
-        plate(groove.buffer(0.015), 0.055 * s, "steel", 0.0, 0.004, 1),
-        plate(circle(a, 0, 0.2 * s, 16).difference(star(a, 0, 0.135 * s)), 0.13 * s, "chrome", 0, 0.03, 3),
+        plate(outline.difference(hole), thin, "chrome", z, 0.017 * k, 4),
+        plate(ring.difference(hole), thick, "chrome", 0, 0.022 * k, 4),
+        plate(panel.difference(panel.buffer(-0.01 * k)), 0.004, "etch", z + thin - 0.0015, 0.0005, 1) if DETAIL["high"] else None,
+        move([logo(L * 0.15, "etch", z + thin, 0.004)], (a + b) / 2)[0],
     ]
 
 
@@ -57,26 +109,39 @@ def filter_cup():
 
 
 def torque_wrench():
-    L = 4.4
-    c = 0.17
-    head = plate(union([circle(0, 0, 0.24, 20), Polygon([(0, 0.2), (0.5, 0.11), (0.5, -0.11), (0, -0.2)])]), 0.2, "chrome", c - 0.1, 0.05, 3)
-    cap = lathe([(0, 0.15), (0.03, 0.15), (0.05, 0.12)], "dark-steel", 32, axis="z", at=(0, 0, c + 0.1))
-    tube_ = lathe([(0.45, 0.1), (0.5, 0.125), (2.75, 0.125), (2.8, 0.15), (2.86, 0.15)], "chrome", 40, at=(0, 0, c))
-    sleeve = lathe([(2.86, 0.155), (3.18, 0.155), (3.2, 0.165)], "steel", 40, at=(0, 0, c))
-    marks = [lathe([(2.9 + i * 0.05, 0.1565), (2.906 + i * 0.05, 0.1565)], "rubber", 40, at=(0, 0, c)) for i in range(5)]
-    knurl = lathe([(3.2, 0.15), (3.22, 0.17), (4.2, 0.17), (4.22, 0.15)], "rubber", 72, 24, 0.07, at=(0, 0, c))
-    bands = [lathe([(p, 0.171), (p + 0.006, 0.176), (p + 0.03, 0.176), (p + 0.036, 0.171)], "dark-steel", 40, at=(0, 0, c)) for p in (3.42, 3.7, 3.98)]
-    end = lathe([(4.2, 0.15), (4.22, 0.175), (4.36, 0.175), (L, 0.14)], "red-grip", 40, at=(0, 0, c))
-    return move([head, cap, tube_, sleeve, *marks, knurl, *bands, end], -L / 2)
+    """Click-type: sealed ratchet head, chrome tube with an oval front, engraved sleeve, locking ring, knurled steel grip."""
+    c, L = 0.21, 3.96
+    tube_ = lathe([(0.4, 0.072), (0.43, 0.1), (0.47, 0.112), (2.1, 0.112), (2.12, 0.118), (2.5, 0.118), (2.52, 0.112)], "chrome", 56, at=(0, 0, c))
+    scale = [plate(rect(2.16 + i * 0.026, 0.0 if i % 5 else -0.018, 2.163 + i * 0.026, 0.045), 0.003, "etch", c + 0.1135, 0) for i in range(13)]
+    return move([
+        *ratchet_head(1.2, c),
+        lathe([(0.36, 0.06), (0.42, 0.06)], "dark-steel", 32, at=(0, 0, c)),
+        lathe([(0.33, 0.02), (0.34, 0.03), (0.46, 0.03), (0.47, 0.02)], "dark-steel", 20, axis="y", at=(0.5, -0.4, c)),
+        tube_, *scale,
+        lathe([(2.5, 0.125), (2.51, 0.142), (2.56, 0.142), (2.57, 0.134), (2.58, 0.134), (2.59, 0.15), (2.6, 0.155)], "chrome", 56, at=(0, 0, c)),
+        lathe([(2.6, 0.155), (2.605, 0.162), (2.78, 0.162), (2.79, 0.152)], "chrome", 96, 24, 0.045, at=(0, 0, c)),
+        lathe([(2.79, 0.15), (2.8, 0.156), (2.86, 0.156), (2.87, 0.148)], "chrome", 56, at=(0, 0, c)),
+        knurl(2.87, 3.85, 0.158, "satin", 0.045, 0.011, (0, 0, c)),
+        lathe([(3.84, 0.15), (3.85, 0.16), (3.9, 0.16), (3.91, 0.152)], "chrome", 56, at=(0, 0, c)),
+        lathe([(3.9, 0.15), (3.91, 0.156), (3.945, 0.154), (L, 0.13)], "rubber", 48, at=(0, 0, c)),
+        move([logo(0.62, "etch", c + 0.112, 0.004, radius=0.112)], 1.2)[0],
+    ], -L / 2 + 0.1)
 
 
-def screwdriver(L=2.3, cross=True, grip="red-grip"):
-    c = 0.17
-    handle = lathe([(0, 0.1), (0.02, 0.13), (0.1, 0.155), (0.4, 0.17), (0.72, 0.15), (0.84, 0.11), (0.92, 0.12), (0.98, 0.125), (1.0, 0.08)], grip, 60, 6, 0.16, at=(0, 0, c))
-    end = lathe([(-0.03, 0.07), (-0.02, 0.095), (0.02, 0.105)], "rubber", 32, at=(0, 0, c))
-    bolster = lathe([(0.98, 0.07), (1.0, 0.085), (1.08, 0.07), (1.1, 0.045)], "chrome", at=(0, 0, c))
-    shaft = lathe([(1.08, 0.044), (L - 0.16, 0.044), (L - 0.1, 0.044), (L, 0.012 if cross else 0.03)], "chrome", 16, at=(0, 0, c))
-    return move([handle, end, bolster, shaft], -L / 2)
+def screwdriver(L=2.3, cross=True):
+    """Red core with black cushions on its three broad faces."""
+    c, n = 0.17, 72
+    shape = [(0, 0.07), (0.015, 0.105), (0.06, 0.13), (0.16, 0.142), (0.42, 0.158), (0.66, 0.148), (0.8, 0.112), (0.88, 0.108), (0.95, 0.122), (0.985, 0.118), (1.0, 0.075)]
+    return move([
+        lathe(shape, "red-grip", n, 6, 0.10, at=(0, 0, c)),
+        lathe([(p, r * 1.022) for p, r in shape[3:7]], "soft-grip", n, 3, 0.16, at=(0, 0, c)),
+        lathe([(-0.012, 0.05), (-0.006, 0.075), (0.02, 0.1)], "soft-grip", 32, at=(0, 0, c)),
+        lathe([(0.98, 0.066), (1.0, 0.074), (1.05, 0.066), (1.07, 0.036)], "chrome", 28, at=(0, 0, c)),
+        lathe([(1.05, 0.034), (L - 0.15, 0.034)], "chrome", 20, at=(0, 0, c)),
+        lathe([(L - 0.15, 0.034), (L - 0.09, 0.034), (L - 0.02, 0.012), (L, 0.005)] if cross else [(L - 0.15, 0.034), (L - 0.12, 0.03)], "dark-steel", 24, 4 if cross else 0, 0.3 if cross else 0, at=(0, 0, c)),
+        None if cross else plate(Polygon([(L - 0.14, 0.03), (L - 0.06, 0.05), (L, 0.05), (L, -0.05), (L - 0.06, -0.05), (L - 0.14, -0.03)]), 0.014, "dark-steel", c - 0.007, 0.002, 1),
+        move([logo(0.3, "white", c + 0.1615, 0.004, radius=0.1615)], 0.42)[0],
+    ], -L / 2)
 
 
 def pliers():
@@ -89,6 +154,7 @@ def pliers():
     return move([
         plate(half, 0.1, "dark-steel", 0.05, 0.02), plate(other, 0.1, "dark-steel", 0.055, 0.02),
         lathe([(0, 0.11), (0.03, 0.11), (0.045, 0.09)], "chrome", 32, axis="z", at=(0, 0, 0.15)), *grips,
+        *[plate(rect(0.36 + i * 0.035, -0.02, 0.372 + i * 0.035, 0.022), 0.012, "inside", 0.148, 0) for i in range(11)],
     ], 0.47)
 
 
@@ -108,7 +174,8 @@ def multimeter():
         lathe([(0.15, 0.05), (0.2, 0.062), (0.62, 0.05), (0.64, 0.03)], m, 20, axis="y", at=(s * 0.78, 0, 0.08)),
         lathe([(0.62, 0.016), (0.84, 0.016), (0.88, 0.004)], "chrome", 10, axis="y", at=(s * 0.78, 0, 0.08)),
     ]
-    return [body, face, screen, *digits, dial, knob, mark, *ticks, *ports, *lead(1, "red-grip"), *lead(-1, "rubber")]
+    face = [face, move([logo(0.42, "white", 0.35, 0.004)], 0, 0.71)[0]]
+    return [body, *face, screen, *digits, dial, knob, mark, *ticks, *ports, *lead(1, "red-grip"), *lead(-1, "rubber")]
 
 
 def probe():
