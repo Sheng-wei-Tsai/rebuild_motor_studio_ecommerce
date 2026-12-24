@@ -23,6 +23,8 @@ const sourceName: Record<JournalDraft["source"], string> = {
   line: "LINE 傳圖",
   shortcut: "iPhone 捷徑",
   admin: "後台上傳",
+  phone: "手機發文頁",
+  album: "共用資料夾",
 };
 
 async function api(method: string, body?: unknown) {

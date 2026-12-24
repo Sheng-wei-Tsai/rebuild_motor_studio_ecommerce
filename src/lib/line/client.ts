@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cleanBike, cleanText } from "@/lib/check/options";
 import { shopInfo } from "@/lib/data";
+import { photoDigest } from "@/lib/journal/blobs";
 import { sourceLabel, type JournalDraft } from "@/lib/journal/types";
 
 // ---------------------------------------------------------------------------
@@ -86,6 +87,19 @@ export function pushLineMessage(to: string, messages: LineMessage[], options: Li
   return postJson("/message/push", { to, messages: messages.slice(0, 5) }, options);
 }
 
+/** The "typing" dots, for the few seconds a post to Instagram takes. One-to-one chats only. Never throws. */
+export async function showWorking(userId: string, seconds: 5 | 10 | 20 | 30, options: LineApiOptions = {}): Promise<void> {
+  await postJson("/chat/loading/start", { chatId: userId, loadingSeconds: seconds }, options).catch(() => null);
+}
+
+/** Pushes to every configured owner. True when at least one got it. Never throws. */
+export async function notifyOwners(messages: LineMessage[], transport: LineTransport = quickFetch): Promise<boolean> {
+  if (!process.env.LINE_CHANNEL_ACCESS_TOKEN) return false;
+  const sent = await Promise.all(ownerLineUserIds().map((to) => pushLineMessage(to, messages, { transport }).then((r) => r.ok, () => false)));
+  return sent.includes(true);
+}
+const quickFetch: LineTransport = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(8000) });
+
 export async function fetchLineMessageContent(
   messageId: string,
   options: LineApiOptions = {},
@@ -120,7 +134,7 @@ function clip(value: string, max: number) {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
-function postbackButton(label: string, action: string, draftId: string, style: "primary" | "secondary" | "link", color?: string) {
+function postbackButton(label: string, action: string, draftId: string, style: "primary" | "secondary" | "link", color?: string, seen?: string) {
   return {
     type: "button",
     style,
@@ -129,14 +143,32 @@ function postbackButton(label: string, action: string, draftId: string, style: "
     action: {
       type: "postback",
       label,
-      data: `action=${action}&draftId=${encodeURIComponent(draftId)}`,
+      data: `action=${action}&draftId=${encodeURIComponent(draftId)}${seen ? `&seen=${seen}` : ""}`,
       displayText: label,
     },
   };
 }
 
-/** LINE Flex bubble previewing a journal draft with 4 one-tap actions. */
-export function buildDraftPreviewFlex(draft: JournalDraft, base: string = siteUrl()): LineMessage {
+/** Rows of three square photos, so plates and faces can be checked without leaving LINE. */
+export function photoGrid(photos: { publicUrl: string }[], base: string, max: number) {
+  const urls = photos.map((p) => absolute(p.publicUrl, base)).filter((u) => u.startsWith("https://")).slice(0, max);
+  const rows = [];
+  for (let i = 0; i < urls.length; i += 3)
+    rows.push({
+      type: "box",
+      layout: "horizontal",
+      spacing: "2px",
+      contents: [0, 1, 2].map((n) =>
+        urls[i + n] ? { type: "image", url: urls[i + n], aspectRatio: "1:1", aspectMode: "cover", size: "full", flex: 1 } : { type: "box", layout: "vertical", contents: [], flex: 1 },
+      ),
+    });
+  return rows;
+}
+
+/** LINE Flex bubble previewing a journal draft with one-tap actions. */
+export function buildDraftPreviewFlex(draft: JournalDraft, base: string = siteUrl(), options: { instagram?: boolean } = {}): LineMessage {
+  const seen = photoDigest(draft.photos);
+  const more = photoGrid(draft.photos.slice(1), base, 9);
   const photoCount = draft.photos.length;
   const cover = draft.photos[0] ? absolute(draft.photos[0].publicUrl, base) : null;
   const title = draft.title || "（尚未產生標題）";
@@ -190,8 +222,11 @@ export function buildDraftPreviewFlex(draft: JournalDraft, base: string = siteUr
             row("來源", sourceLabel(draft.source)),
             row("車款", draft.bikeModel),
             row("項目", draft.serviceTags.join("、")),
+            ...(draft.genuineParts.length ? [row("原廠零件", clip(draft.genuineParts.map((p) => (p.partNo ? `${p.name}（${p.partNo}）` : p.name)).join("、"), 200))] : []),
+            ...(draft.manualRef ? [row("依手冊", draft.manualRef.title)] : []),
           ],
         },
+        ...(more.length ? [{ type: "box", layout: "vertical", spacing: "2px", contents: more }] : []),
         { type: "separator" },
         { type: "text", text: clip(draft.summary || "（尚無摘要）", 160), size: "sm", wrap: true, color: "#25262a" },
         { type: "text", text: `IG：${igSnippet || "—"}`, size: "xs", wrap: true, color: "#55585d" },
@@ -210,8 +245,9 @@ export function buildDraftPreviewFlex(draft: JournalDraft, base: string = siteUr
       layout: "vertical",
       spacing: "sm",
       contents: [
-        postbackButton("✅ 發布到官網", "publish_web", draft.id, "primary", "#df161c"),
-        postbackButton("📣 發布官網＋排程 IG", "publish_all", draft.id, "primary", "#101113"),
+        postbackButton("✅ 發布到官網", "publish_web", draft.id, "primary", "#df161c", seen),
+        ...(options.instagram ? [postbackButton("📣 發布官網，也發 IG", "publish_all", draft.id, "primary", "#101113", seen)] : []),
+        ...(draft.source === "album" || draft.source === "shortcut" ? [postbackButton("✍️ 用 LINE 補一句說明", "adopt", draft.id, "secondary")] : []),
         postbackButton("✏️ 重新整理文案", "regenerate", draft.id, "secondary"),
         postbackButton("🗑️ 取消草稿", "cancel", draft.id, "link"),
         {

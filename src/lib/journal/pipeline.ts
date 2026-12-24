@@ -2,7 +2,8 @@
 // the admin quick upload. LINE uses the same store functions one image at a
 // time (see src/lib/line/webhook.ts).
 
-import { timingSafeEqual, createHash } from "node:crypto";
+import { timingSafeEqual, createHash, randomUUID } from "node:crypto";
+import { instagramReady } from "@/lib/instagram/account";
 import { ImagePrivacyError, MAX_PHOTO_BYTES } from "@/lib/journal/exif";
 import {
   addPhotoToDraft,
@@ -10,7 +11,11 @@ import {
   getOrCreateTodayDraft,
 } from "@/lib/journal/store";
 import { isIsoDate, JournalError, MAX_PHOTOS_PER_DRAFT, type JournalDraft, type JournalSource } from "@/lib/journal/types";
-import { buildDraftPreviewFlex, ownerLineUserIds, pushLineMessage, siteUrl, type LineTransport } from "@/lib/line/client";
+import { buildDraftPreviewFlex, notifyOwners, siteUrl, type LineTransport } from "@/lib/line/client";
+import { buildVehiclePreview } from "@/lib/line/vehicle-messages";
+import { vehicleKind } from "@/lib/vehicles/parse";
+import { addPhotoToVehicle, createVehicle } from "@/lib/vehicles/store";
+import type { Vehicle } from "@/lib/vehicles/types";
 
 export type IncomingPhoto = { filename?: string; mimeType: string; data: Buffer };
 
@@ -39,9 +44,10 @@ export async function ingestBatch(input: {
   });
   const rejected: IngestResult["rejected"] = [];
   let accepted = 0;
-  for (const photo of input.photos) {
+  const batch = { sentAt: Date.now(), setId: randomUUID() };
+  for (const [setIndex, photo] of input.photos.entries()) {
     try {
-      draft = (await addPhotoToDraft(draft.id, photo)).draft;
+      draft = (await addPhotoToDraft(draft.id, photo, { ...batch, setIndex })).draft;
       accepted++;
     } catch (error) {
       if (error instanceof ImagePrivacyError || error instanceof JournalError)
@@ -54,17 +60,30 @@ export async function ingestBatch(input: {
   return { draft, accepted, rejected };
 }
 
-/** Pushes the Flex preview to every configured owner. Never throws. */
-export async function notifyOwnersOfDraft(draft: JournalDraft, transport?: LineTransport): Promise<boolean> {
-  const owners = ownerLineUserIds();
-  if (!process.env.LINE_CHANNEL_ACCESS_TOKEN || owners.length === 0) return false;
-  try {
-    const message = buildDraftPreviewFlex(draft, siteUrl());
-    const results = await Promise.all(owners.map((to) => pushLineMessage(to, [message], { transport })));
-    return results.some((r) => r.ok);
-  } catch {
-    return false;
+/** 「二手車 …」 or 「新車 …」 with photos becomes a listing draft. null when the note is about a repair. */
+export async function ingestVehicle(input: { source: JournalSource; ownerRef: string; photos: IncomingPhoto[]; note?: string }) {
+  const kind = vehicleKind(input.note ?? "");
+  if (!kind) return null;
+  let vehicle = await createVehicle({ kind, source: input.source, ownerRef: input.ownerRef, text: input.note });
+  const rejected: IngestResult["rejected"] = [];
+  const batch = { sentAt: Date.now(), setId: randomUUID() };
+  for (const [setIndex, photo] of input.photos.entries()) {
+    try {
+      vehicle = (await addPhotoToVehicle(vehicle.id, photo, { ...batch, setIndex })).vehicle;
+    } catch (error) {
+      if (!(error instanceof ImagePrivacyError || error instanceof JournalError)) throw error;
+      rejected.push({ filename: photo.filename, reason: error.message });
+    }
   }
+  return { vehicle, rejected };
+}
+
+/** Pushes the preview card to every configured owner. Never throws. */
+export async function notifyOwnersOfDraft(draft: JournalDraft, transport?: LineTransport): Promise<boolean> {
+  return notifyOwners([buildDraftPreviewFlex(draft, siteUrl(), { instagram: instagramReady() })], transport);
+}
+export async function notifyOwnersOfVehicle(vehicle: Vehicle, transport?: LineTransport): Promise<boolean> {
+  return notifyOwners([buildVehiclePreview(vehicle, { instagram: instagramReady() })], transport);
 }
 
 /** Constant-time bearer check. Hashing first equalises lengths. */
