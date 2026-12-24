@@ -44,7 +44,7 @@ export function CatalogStrip({ brands, usedBikes }: CatalogStripProps) {
               className="display"
               style={{ fontSize: "clamp(2rem, 4.2vw, 3.4rem)", margin: "0.3rem 0 0.4rem" }}
             >
-              全品牌維修 · 二手好車
+              全品牌維修
             </h2>
             <div
               className="display-en"
@@ -105,7 +105,7 @@ export function CatalogStrip({ brands, usedBikes }: CatalogStripProps) {
             ))}
           </motion.div>
 
-          <div
+          {usedBikes.length > 0 && <><div
             style={{
               alignItems: "end",
               display: "flex",
@@ -123,7 +123,7 @@ export function CatalogStrip({ brands, usedBikes }: CatalogStripProps) {
                 二手好車
               </h3>
             </div>
-            <Link href="/used-bikes">All {usedBikes.length > 3 ? "" : ""}→</Link>
+            <Link href="/used-bikes">All →</Link>
           </div>
 
           <div className="grid grid-3">
@@ -132,7 +132,7 @@ export function CatalogStrip({ brands, usedBikes }: CatalogStripProps) {
                 <BikeCard bike={bike} />
               </motion.div>
             ))}
-          </div>
+          </div></>}
         </div>
       </div>
     </section>

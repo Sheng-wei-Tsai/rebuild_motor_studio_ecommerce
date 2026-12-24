@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { products } from "@/lib/data";
+import { products, shopInfo } from "@/lib/data";
 
 export function ProductGrid() {
   const [cart, setCart] = useState<Record<string, number>>({});
@@ -10,7 +10,7 @@ export function ProductGrid() {
   return (
     <div className="grid" style={{ gap: "1.25rem" }}>
       <div className="card" aria-live="polite" style={{ padding: "0.85rem 1rem" }}>
-        詢價清單：{cartCount} 件。正式付款流程需要決定庫存系統與金流。
+        詢價清單：{cartCount} 件。清單只留在此頁，請致電 <a href={shopInfo.telHref}>{shopInfo.phone}</a> 詢價。
       </div>
       <div className="grid grid-4">
         {products.map((product) => (
@@ -33,7 +33,7 @@ export function ProductGrid() {
             <span className="eyebrow">{product.brandCoverage}</span>
             <h2 style={{ fontFamily: "var(--f-serif)", fontSize: "1.1rem", margin: 0 }}>{product.nameCn}</h2>
             <span style={{ color: "var(--gray-oil)", fontFamily: "var(--f-condensed)", letterSpacing: "0.12em" }}>{product.nameEn}</span>
-            <div className="price">NT$ {product.price.toLocaleString()}</div>
+            <div className="price">現場報價</div>
             <button
               className="button"
               type="button"

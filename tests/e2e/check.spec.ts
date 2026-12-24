@@ -33,6 +33,8 @@ test("rider checks 六代勁戰 and carries it into a booking that is not submit
   await expect(result.getByText("建議盡快檢查")).toBeVisible();
   await expect(result.getByText("實際狀況與報價依現場拆檢為準")).toBeVisible();
   await expect(result.locator(".check-causes li")).toHaveCount(3);
+  await expect(result.locator('.check-cta a[href^="tel:"]')).toBeVisible();
+  await expect(result.locator('a[href="/line"], a[href*="line.me"]')).toHaveCount(0);
   await expect(result.getByText("10,000–19,999 km")).toBeVisible();
   const sources = result.getByRole("link", { name: /核對官方手冊/ });
   await expect(sources.first()).toBeVisible();

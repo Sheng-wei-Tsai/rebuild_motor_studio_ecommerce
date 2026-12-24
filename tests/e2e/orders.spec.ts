@@ -46,10 +46,7 @@ test("owner creates, rider approves, shop completes and LINE previews pickup", a
   await expect(page.locator("article")).toContainText("HFD-1002");
   await page.goto("/line");
   await expect(page.getByText(/有一份維修報價待確認/)).toBeVisible();
-  await page
-    .getByRole("navigation", { name: "LINE 圖文選單" })
-    .getByRole("link", { name: "我的工單" })
-    .click();
+  await page.getByRole("link", { name: /我的工單/ }).click();
   await expect(page.getByRole("button", { name: "同意報價" })).toBeDisabled();
   await page.getByRole("checkbox").check();
   await click("同意報價");

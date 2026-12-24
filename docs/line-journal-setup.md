@@ -18,6 +18,8 @@
 | `LINE_CHANNEL_SECRET` | 驗證 webhook 簽章 | `/api/line/webhook` 回 503 |
 | `LINE_CHANNEL_ACCESS_TOKEN` | 回覆、推播、下載照片、部署圖文選單 | 不回覆／不推播 |
 | `LINE_OWNER_USER_IDS` | 店家 LINE userId（逗號分隔） | 所有人都視為車主，不會建立草稿 |
+| `LINE_OFFICIAL_ACCOUNT_ID` | 官網「加入 LINE」按鈕，填已確認的官方帳號 ID（含 `@`） | 不顯示加好友按鈕，改為致電門市 |
+| `DEMO_PAGES_ENABLED`（選用） | 只有填 `true` 才在本機正式模式預覽模擬頁。Vercel Production 一律關閉 | 開發與測試開啟，其他環境回 404 |
 | `JOURNAL_SHORTCUT_TOKEN` | iPhone 捷徑上傳用 Bearer 權杖 | `/api/journal/shortcut-upload` 回 503 |
 | `JOURNAL_ADMIN_TOKEN` | `/admin/journal` 後台登入權杖 | 正式環境回 503；本機需按「示範登入」 |
 | `SUPABASE_URL`／`SUPABASE_SERVICE_ROLE_KEY` | 永久儲存（Postgres＋Storage） | 改用伺服器記憶體（重啟即清空，只適合本機） |
@@ -70,8 +72,9 @@ NEXT_PUBLIC_SITE_URL=https://你的網域 node scripts/deploy-line-rich-menu.mjs
 NEXT_PUBLIC_SITE_URL=https://你的網域 LINE_CHANNEL_ACCESS_TOKEN=... node scripts/deploy-line-rich-menu.mjs
 ```
 
-六格連結對應圖片上的文字（我的工單、預約進廠、維修現場、我的車庫、服務項目、聯絡門市）。
-「維修日誌 `/journal`」放在加入好友歡迎訊息與車主訊息的快速回覆按鈕中。若要把它放進選單，先改 `/line` 模擬器的格子並用 `scripts/export-rich-menu.mjs` 重新輸出圖片，再同步修改部署腳本的 `SLOTS`。正式部署會拒絕 `example.com`／`localhost` 等佔位網域。
+六格連結對應圖片上的文字：預約進廠 `/booking`、車況快篩 `/check`、維修日誌 `/journal`、保養指南 `/guide`、服務項目 `/services`、聯絡門市 `/contact`。
+要換格子時，先改 `src/app/line/LineMenu.tsx`，在本機執行 `npm run dev -- --hostname 127.0.0.1 --port 3134`，用 `node scripts/export-rich-menu.mjs` 重新輸出圖片與 JSON，再同步修改部署腳本的 `SLOTS`。
+`--dry-run` 會檢查六格不重疊、連結頁面存在，並拒絕模擬頁（正式環境為 404）。正式部署會拒絕 `example.com`／`localhost` 等佔位網域。
 
 ---
 

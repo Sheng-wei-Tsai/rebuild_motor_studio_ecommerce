@@ -6,8 +6,8 @@
 //     node scripts/deploy-line-rich-menu.mjs           # create, upload image, set default
 //
 // The six areas mirror the labels drawn in rich-menu.png (see
-// scripts/export-rich-menu.mjs). /journal is reachable from the welcome
-// message quick replies and site navigation.
+// scripts/export-rich-menu.mjs). Every link must be a live page. Simulated
+// pages (/orders, /garage, /workshop...) answer 404 in production.
 import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -17,10 +17,10 @@ const dryRun = process.argv.includes("--dry-run");
 const IMAGE = path.join(root, "public/line/rich-menu.png");
 
 const SLOTS = [
-  { label: "我的工單", path: "/orders" },
   { label: "預約進廠", path: "/booking" },
-  { label: "維修現場", path: "/workshop" },
-  { label: "我的車庫", path: "/garage" },
+  { label: "車況快篩", path: "/check" },
+  { label: "維修日誌", path: "/journal" },
+  { label: "保養指南", path: "/guide" },
   { label: "服務項目", path: "/services" },
   { label: "聯絡門市", path: "/contact" },
 ];
@@ -64,15 +64,21 @@ export function buildRichMenu(base) {
   };
 }
 
-function validate(menu) {
+async function validate(menu) {
   if (menu.areas.length !== 6) fail("Rich menu must have exactly 6 areas.");
   if (menu.chatBarText.length > 14) fail("chatBarText must be ≤ 14 characters.");
-  for (const area of menu.areas) {
+  for (const [i, area] of menu.areas.entries()) {
     const { x, y, width, height } = area.bounds;
     if (x + width > menu.size.width || y + height > menu.size.height) fail(`Area ${area.action.label} is out of bounds.`);
     if (area.action.label.length > 20) fail(`Label too long: ${area.action.label}`);
     const u = new URL(area.action.uri);
     if (u.protocol !== "https:") fail(`Area ${area.action.label} must link to https.`);
+    for (const { bounds: b, action } of menu.areas.slice(i + 1))
+      if (x < b.x + b.width && b.x < x + width && y < b.y + b.height && b.y < y + height)
+        fail(`Areas ${area.action.label} and ${action.label} overlap.`);
+    const source = await readFile(path.join(root, "src/app", u.pathname, "page.tsx"), "utf8").catch(() => null);
+    if (source === null) fail(`Area ${area.action.label} links to a missing page: ${u.pathname}`);
+    if (source.includes("requireDemo")) fail(`Area ${area.action.label} links to a simulated page: ${u.pathname}`);
   }
 }
 
@@ -89,7 +95,7 @@ async function call(url, init, token) {
 async function main() {
   const base = resolveSiteUrl();
   const menu = buildRichMenu(base);
-  validate(menu);
+  await validate(menu);
   const image = await stat(IMAGE).catch(() => null);
   if (!image) fail("public/line/rich-menu.png is missing.");
   if (image.size > 1024 * 1024) fail("rich-menu.png must be ≤ 1 MB.");

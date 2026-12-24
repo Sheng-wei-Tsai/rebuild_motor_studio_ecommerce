@@ -1,32 +1,45 @@
+import type { Metadata } from "next";
+import { connection } from "next/server";
 import Link from "next/link";
 import { WorkshopBoard } from "@/components/WorkshopBoard";
-export default function Owner() {
+import { demoEnabled } from "@/lib/demo-gate";
+
+export const metadata: Metadata = { title: "店主工作台", robots: { index: false } };
+
+// Real tools, each behind its own sign-in. Simulated tools are listed separately.
+const tools = [
+  ["/admin/journal", "維修日誌後台"],
+  ["/admin/marketing", "評論與免費流量"],
+  ["/admin/stock", "料號與本機庫存"],
+];
+const simulated = [
+  ["/admin/insights", "顧客行為分析"],
+  ["/admin/orders", "數位工單"],
+  ["/admin/materials", "材料庫存"],
+];
+
+export default async function Owner() {
+  await connection();
+  const demo = demoEnabled();
   return (
     <div className="hub container">
-      <div className="stamp">SHOP DESK　/　店主模擬版</div>
+      <div className="stamp">SHOP DESK{demo && "　/　店主模擬版"}</div>
       <div className="hubbar">
         <h1>店主工作台</h1>
         <div className="pills">
-          <Link href="/admin/insights" className="action">
-            顧客行為分析 →
-          </Link>
-          <Link href="/admin/orders" className="action">
-            數位工單 →
-          </Link>
-          <Link href="/admin/journal" className="action">
-            維修日誌後台 →
-          </Link>
-          <Link href="/admin/marketing" className="action">
-            評論與免費流量 →
-          </Link>
-          <Link href="/admin/stock" className="action">料號與本機庫存 →</Link>
-          <Link href="/admin/materials" className="action">
-            材料庫存 →
-          </Link>
+          {[...tools, ...(demo ? simulated : [])].map(([href, label]) => (
+            <Link key={href} href={href} className="action">{label} →</Link>
+          ))}
         </div>
       </div>
-      <p>工位由此伺服器的示範訪客共用，每 5 秒同步。請勿用於正式營運。</p>
-      <WorkshopBoard owner />
+      {demo ? (
+        <>
+          <p>工位由此伺服器的示範訪客共用，每 5 秒同步。請勿用於正式營運。</p>
+          <WorkshopBoard owner />
+        </>
+      ) : (
+        <p>選擇要使用的工具。各工具需分別登入或啟用。</p>
+      )}
     </div>
   );
 }

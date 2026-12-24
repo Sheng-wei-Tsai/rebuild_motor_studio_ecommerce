@@ -26,7 +26,6 @@ export function Footer() {
           平日 {shopInfo.hoursWeekday} · 週六 {shopInfo.hoursSaturday}
           <p><Link href="/guide">保養指南</Link></p>
           <p><Link href="/check">車款規格與症狀快篩</Link></p>
-          <p><Link href="/admin">店主工作台（模擬）</Link></p>
         </div>
       </div>
     </footer>

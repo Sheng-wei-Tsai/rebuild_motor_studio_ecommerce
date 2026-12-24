@@ -18,7 +18,6 @@ const STATIC_PAGES: { path: string; priority: number; changeFrequency: "daily" |
   { path: "/used-bikes", priority: 0.7, changeFrequency: "weekly" },
   { path: "/new", priority: 0.6, changeFrequency: "monthly" },
   { path: "/shop", priority: 0.6, changeFrequency: "monthly" },
-  { path: "/workshop", priority: 0.5, changeFrequency: "daily" },
   { path: "/about", priority: 0.6, changeFrequency: "monthly" },
   { path: "/contact", priority: 0.7, changeFrequency: "monthly" },
 ];
