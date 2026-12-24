@@ -16,7 +16,7 @@ function Still({ name, first }: { name: string; first?: boolean }) {
   // closed: the whole wall. open: only the tray, beside the sheet.
   const frame = first ? { width: 2400, height: 1000, sizes: "max(100vw, 1400px)" } : { width: 1462, height: 1125, sizes: "max(64vw, 760px)" };
   const { props: w } = getImageProps({ ...common, src: `/chest/${name}-wide.webp`, ...frame });
-  const { props: t } = getImageProps({ ...common, src: `/chest/${name}-tall.webp`, width: 1407, height: 1440, sizes: "(max-width: 480px) 140vw, 899px" });
+  const { props: t } = getImageProps({ ...common, src: `/chest/${name}-tall.webp`, width: 1407, height: 1440, sizes: "(max-width: 480px) 100vw, 899px" });
   return (
     <picture className="chest-still">
       <source media="(min-width: 900px)" srcSet={w.srcSet} sizes={w.sizes} width={w.width} height={w.height} />
