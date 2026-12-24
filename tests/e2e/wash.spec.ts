@@ -16,7 +16,7 @@ test("the carburettor can be sprayed clean from the keyboard", async ({ page }) 
   await target.focus();
   const before = await left(page);
   await page.keyboard.down("Space");
-  await expect.poll(() => left(page)).toBeLessThan(before - 0.02);
+  await expect.poll(() => left(page)).toBeLessThan(before - 0.08); // a hit in the middle, not on the rim
   await page.keyboard.up("Space");
 });
 

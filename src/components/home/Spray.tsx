@@ -83,8 +83,8 @@ export function Spray({ before, after, width, height }: Props) {
     };
 
     const size = () => {
-      if (!button.clientWidth) return; // not on the page yet: a width of 0 would turn the aim into NaN
       unit = button.clientWidth;
+      if (!unit) return;
       const dpr = Math.min(devicePixelRatio, 2);
       sprayer?.resize(unit * dpr);
       ratio = Math.min(dpr, 1.5);
@@ -171,6 +171,7 @@ export function Spray({ before, after, width, height }: Props) {
       const dt = Math.min(0.04, Math.max(0, now - last) / 1000 || 0.016); // the first frame may be stamped before last
       last = now;
       const tall = button.clientHeight / unit;
+      if (!tall) return void (frame = 0);
       for (const k of keys) {
         if (k === "ArrowLeft") aim.x -= dt * 0.55;
         if (k === "ArrowRight") aim.x += dt * 0.55;
@@ -223,7 +224,8 @@ export function Spray({ before, after, width, height }: Props) {
       else frame = 0;
     };
     const wake = () => {
-      if (!frame && sprayer) {
+      // without a width (not laid out yet) the limits of the part, and so the aim, would come out as 0 or NaN
+      if (!frame && sprayer && unit > 1 && button.clientWidth) {
         last = performance.now();
         frame = requestAnimationFrame(run);
       }
@@ -334,8 +336,8 @@ export function Spray({ before, after, width, height }: Props) {
       if (!sprayer) return setMode("still"); // no WebGL
       setMode("dirty");
       sizes.observe(button);
-      size();
-      wake();
+      const bench = box.closest(".wash")?.querySelector(".bench-can");
+      if (bench) sizes.observe(bench);
     };
     // both photos are already on the page; the can comes out when the visitor is near
     const watch = new IntersectionObserver(([entry]) => {
