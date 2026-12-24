@@ -2,6 +2,7 @@
 // Owner (LINE_OWNER_USER_IDS) photos/notes become journal drafts; every other
 // follower is a rider and only ever gets guidance links.
 
+import { getBookingStore } from "@/lib/booking/store";
 import { ImagePrivacyError } from "@/lib/journal/exif";
 import {
   appendNoteAndGeneratePreview,
@@ -17,6 +18,7 @@ import {
   upsertLineBinding,
 } from "@/lib/journal/store";
 import { JournalError, type JournalDraft } from "@/lib/journal/types";
+import { bookingActionReply, LINE_BOOKING_ACTIONS } from "@/lib/line/booking-messages";
 import {
   buildDraftPreviewFlex,
   fetchLineMessageContent,
@@ -109,7 +111,7 @@ async function handleEvent(event: LineEvent, deps: WebhookDeps) {
     await reply([
       {
         ...text(
-          "歡迎加入好發達車業 LINE！\n天母在地機車行，保養・維修・排氣定檢。\n\n預約進廠、看維修日誌、查工位候時或聯絡門市，請點下方選單。\n保養提醒與優惠訊息預設關閉，不會主動推播。",
+          "歡迎加入好發達車業 LINE！\n天母在地機車行，保養・維修・排氣定檢。\n\n預約進廠、看維修日誌或聯絡門市，請點下方選單。\n保養提醒與優惠訊息預設關閉，不會主動推播。",
         ),
         quickReply: riderQuickReply(base),
       },
@@ -133,7 +135,7 @@ async function handleEvent(event: LineEvent, deps: WebhookDeps) {
     if (!owner || !userId) {
       await reply([
         {
-          ...text("感謝傳訊給好發達車業！預約進廠、維修日誌、工位候時、門市聯絡，請點下方選單或電話 (02) 2873-5552。"),
+          ...text("感謝傳訊給好發達車業！預約進廠、維修日誌、門市聯絡，請點下方選單或電話 (02) 2873-5552。"),
           quickReply: riderQuickReply(base),
         },
       ]);
@@ -275,9 +277,28 @@ async function replyPublished(
   ]);
 }
 
+/** Never throws: this delivery will not be retried, so the shop must hear about a failure. */
+async function handleBookingPostback(params: URLSearchParams, base: string): Promise<string> {
+  const action = LINE_BOOKING_ACTIONS[params.get("action")!];
+  const id = params.get("id") ?? "";
+  const rev = Number(params.get("rev"));
+  if (!/^[0-9a-f-]{36}$/.test(id) || !Number.isInteger(rev)) return "找不到這筆預約，可能已清除。";
+  try {
+    const store = getBookingStore();
+    if (store) return bookingActionReply(await store.act(id, rev, action), action, base);
+  } catch {
+    console.error("booking postback failed");
+  }
+  return `這次操作沒有完成，請稍後再按一次，或到後台處理：\n${base}/admin/bookings`;
+}
+
 async function handleOwnerPostback(data: string, reply: (m: LineMessage[]) => Promise<void>, base: string) {
   const params = new URLSearchParams(data);
   const action = params.get("action") ?? "";
+  if (Object.hasOwn(LINE_BOOKING_ACTIONS, action)) {
+    await reply([text(await handleBookingPostback(params, base))]);
+    return;
+  }
   const draftId = params.get("draftId") ?? "";
   const draft = draftId ? await getDraft(draftId) : null;
   if (!draft) {

@@ -1,0 +1,14 @@
+.bk .panel {margin-top:22px;border-radius:8px}
+.bk-list {list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.bk-list>li {border:1px solid #e1e3e6;border-radius:8px;padding:18px;min-width:0;overflow-wrap:anywhere}
+.bk-list>li.alert {border-color:#e0a100;background:#fffaf0}
+.bk-list h3 {margin:0 0 6px;font-size:19px}
+.bk-list p {margin:6px 0}
+.bk-list .pills {justify-content:flex-start;margin:14px 0 0}
+.bk-tag {display:inline-block;font-size:12px;font-weight:800;padding:3px 8px;border-radius:3px;background:#e9eaec;color:var(--ink);margin-right:6px}
+.bk-tag.warn {background:#fff1c2;color:#6b4d00}
+.bk-week {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 0}
+.bk-week div {background:white;border:1px solid #e1e3e6;border-radius:8px;padding:14px}
+.bk-week dt {font-size:13px;color:#535b67}
+.bk-week dd {margin:4px 0 0;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.bk a.bk-tel {font-weight:800;color:var(--red);display:inline-block;padding:8px 0}
