@@ -93,7 +93,7 @@ export function ModelSheet({ model, facts, job, code, tools, close, allJobs }: {
               <div key={c.label + c.cond} className="mx-group" data-flag="">
                 <p className="mx-stale"><strong>{c.label}{c.cond ? `（${c.cond}）` : ""}：原廠手冊前後寫法不同</strong>不選哪一個，請看車上標示或問原廠。</p>
                 <dl>
-                  {c.readings.map((r) => <Value key={r.page} label={`第 ${r.page} 頁寫`} value={r.value} />)}
+                  {c.readings.map((r) => <Value key={r.page} label={`PDF 第 ${r.page} 頁寫`} value={r.value} />)}
                 </dl>
                 {c.readings.map((r) => <Cite key={r.page} source={sources.get(r.source)!} page={r.page} checkedOn={c.checkedOn} />)}
               </div>
@@ -114,10 +114,10 @@ export function ModelSheet({ model, facts, job, code, tools, close, allJobs }: {
         <section className="mx-job" aria-label="故障碼">
           <h3>故障碼</h3>
           <details open={Boolean(code)}>
-            <summary>{faults.length} 筆，依原廠 OBD 故障碼表</summary>
+            <summary>{faults.length} 筆，依原廠 OBD 故障碼表（PDF 頁碼）</summary>
             <table>
               <thead className="vh"><tr><th>代碼</th><th>檢查哪裡</th><th>頁</th></tr></thead>
-              <tbody>{faults.map((f) => <tr key={f.code + f.part + f.fault}><th scope="row">{f.code}</th><td><b>{f.part}</b>{f.fault}</td><td><a href={`${obd.url}#page=${f.at[model.id]}`} target="_blank" rel="noreferrer" aria-label={`${f.code} 原廠第 ${f.at[model.id]} 頁`}>第 {f.at[model.id]} 頁</a></td></tr>)}</tbody>
+              <tbody>{faults.map((f) => <tr key={f.code + f.part + f.fault}><th scope="row">{f.code}</th><td><b>{f.part}</b>{f.fault}</td><td><a href={`${obd.url}#page=${f.at[model.id]}`} target="_blank" rel="noreferrer" aria-label={`${f.code} 原廠 PDF 第 ${f.at[model.id]} 頁`}>第 {f.at[model.id]} 頁</a></td></tr>)}</tbody>
             </table>
             <p>這張表只說要檢查哪裡。拆裝與量測步驟在經銷商用的維修手冊。排除後要用診斷工具清除故障碼。</p>
             <Cite source={obd} checkedOn={faults[0].checkedOn} />
@@ -139,7 +139,7 @@ export function ModelSheet({ model, facts, job, code, tools, close, allJobs }: {
               {brand.phone ? <a href={`tel:${squash(brand.phone)}`}>原廠客服 {brand.phone}</a> : null}
               {brand.diagnostic.evidence.map((e) => {
                 const s = sources.get(e.source)!;
-                return <a key={e.source} href={`${s.url}${e.page && s.url.includes(".pdf") ? `#page=${e.page}` : ""}`} target="_blank" rel="noreferrer">依據：{e.label}{e.page ? ` 第 ${e.page} 頁` : ""}</a>;
+                return <a key={e.source} href={`${s.url}${e.page && s.url.includes(".pdf") ? `#page=${e.page}` : ""}`} target="_blank" rel="noreferrer">依據：{e.label}{e.page ? ` PDF 第 ${e.page} 頁` : ""}</a>;
               })}
             </div>
           </div>

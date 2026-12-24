@@ -202,7 +202,7 @@ function Desk({ data, refresh, logout, problem }: { data: ManualsData; refresh: 
                   {waiting.map((s) => <SourceReview key={`${s.id}${s.changedAt}`} id={s.id} tools={tools} />)}
                 </section>
               ) : null}
-              <p className="mx-lead">選品牌，或直接打車型和工作。每個數值都附原廠文件頁碼，沒有來源的不會出現。</p>
+              <p className="mx-lead">選品牌，或直接打車型和工作。每個數值都附原廠 PDF 的頁碼（和紙本印的頁碼可能不同），沒有來源的不會出現。</p>
               <ShopManuals tools={tools} />
             </>
           ) : null}
