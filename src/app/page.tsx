@@ -39,7 +39,7 @@ export default function HomePage() {
       <GoogleReviewsSection />
       <div className="container actions section">
         <Link className="action" href="/new">探索新車 →</Link>
-        <Link className="button" href="/used-bikes">瀏覽二手車</Link>
+        <Link className="button" href="/used-bikes">二手車與老偉士詢問</Link>
       </div>
     </>
   );

@@ -36,7 +36,6 @@ export type Product = {
   id: string;
   nameCn: string;
   nameEn: string;
-  price: number;
   brandCoverage: string;
   category: string;
 };
@@ -48,6 +47,7 @@ export type ShopInfo = {
   addressEn: string;
   phone: string;
   telHref: string;
+  /** Empty until the owner confirms it. LINE_OFFICIAL_ACCOUNT_ID takes precedence. */
   lineOfficialId: string;
   hoursWeekday: string;
   hoursSaturday: string;
@@ -74,12 +74,10 @@ export type NewBike = {
   type: NewBikeType;
   displacementCc: number;
   year: number;
-  priceTwd: number | null;
   imageUrl: string | null;
   frames360: string[] | null;
   officialPageUrl: string;
   tags: string[];
-  isHot?: boolean;
   flipImage?: boolean;
 };
 

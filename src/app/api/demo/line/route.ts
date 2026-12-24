@@ -1,4 +1,5 @@
 import { floor } from "@/lib/demo-floor";
+import { demoEnabled } from "@/lib/demo-gate";
 import { clearBays } from "@/lib/demo-operations";
 import { acceptsDemo } from "@/lib/demo-request";
 import { act, isRole, newSession, view, type Role, type Session } from "@/lib/desk";
@@ -16,6 +17,7 @@ const headers = { "Cache-Control": "private, no-store" };
 // Only synthetic accounts exist here. No real LINE token, user ID, database or
 // push endpoint. The requested role must have been granted by an explicit login.
 export async function POST(req: NextRequest) {
+  if (!demoEnabled()) return new Response(null, { status: 404 });
   if (!acceptsDemo(req)) return new Response(null, { status: 403 });
   const body = await req.json().catch(() => null);
   if (!body || typeof body.action !== "string")

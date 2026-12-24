@@ -27,16 +27,6 @@ export function NewBikeCard({ bike }: { bike: NewBike }) {
 
   return (
     <article className="card new-bike-card">
-      {bike.isHot && (
-        <div
-          className="new-bike-hot"
-          style={{ background: "var(--red)" }}
-          aria-label="Hot model"
-        >
-          HOT
-        </div>
-      )}
-
       <div className="new-bike-image">
         {bike.frames360?.length ? (
           <Viewer360 frames={bike.frames360} alt={`${bike.brand} ${bike.model} 360°`} />
@@ -74,11 +64,7 @@ export function NewBikeCard({ bike }: { bike: NewBike }) {
           {bike.nameCn} · {bike.displacementCc > 0 ? `${bike.displacementCc}cc` : "電動"} · {bike.year}
         </span>
 
-        {bike.priceTwd && (
-          <div style={{ fontFamily: "var(--f-mono)", fontSize: "0.9rem", marginTop: "0.5rem", color: "var(--ink)" }}>
-            NT$ {bike.priceTwd.toLocaleString()}
-          </div>
-        )}
+        <div style={{ fontSize: "0.9rem", marginTop: "0.5rem", color: "var(--ink)" }}>售價請洽門市</div>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", marginTop: "0.5rem" }}>
           {bike.tags.map((tag) => (

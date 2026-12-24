@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BikeArt } from "@/components/BikeArt";
-import { usedBikes } from "@/lib/data";
+import { shopInfo, usedBikes } from "@/lib/data";
 
 type BikePageProps = {
   params: Promise<{ id: string }>;
@@ -53,8 +53,8 @@ export default async function BikeDetailPage({ params }: BikePageProps) {
                 {bike.tags.map((tag) => <span className="chip" key={tag}>{tag}</span>)}
               </div>
               <div className="hero-actions">
-                <Link className="button button-red" href={`/booking?bike=${bike.id}`}>預約看車</Link>
-                <Link className="button button-line" href="/contact">LINE 詢問</Link>
+                <Link className="button button-red" href={`/booking?service=used-bike-trade&bike=${encodeURIComponent(bike.nameCn)}`}>預約看車</Link>
+                <a className="button button-ghost" href={shopInfo.telHref}>致電 {shopInfo.phone}</a>
               </div>
             </div>
           </div>
@@ -68,7 +68,7 @@ export default async function BikeDetailPage({ params }: BikePageProps) {
             ["里程", `${bike.mileageKm.toLocaleString()} km`],
             ["車況", `${bike.condition} 級`],
             ["品牌", bike.brand],
-            ["狀態", "Prototype inventory"],
+            ["狀態", "請來電確認是否在店"],
           ].map(([label, value]) => (
             <div className="card" key={label} style={{ padding: "1rem" }}>
               <div className="eyebrow">{label}</div>
