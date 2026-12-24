@@ -111,7 +111,8 @@
       to {transform:translate(var(--to-x),var(--to-y)) rotate(var(--to-r)) scale(var(--to-k));opacity:0}
     }
     @keyframes can-lands {0%,92% {opacity:0} 98%,to {opacity:1}}
-    @keyframes can-ready {0%,97.9% {visibility:hidden} 98%,to {visibility:visible}}
+    /* out of the mouse's way until the can is there, but always within reach of the Tab key */
+    @keyframes can-ready {0%,97.9% {pointer-events:none} 98%,to {pointer-events:auto}}
     /* someone at the keyboard is not kept waiting behind the bench */
     .walk-from + .wash:has(.wash-scene :focus-visible) :is(.bench-row,.bench-row img,.bench-can,.wash-scene,.spray-can,.spray-air,.spray-target) {animation-name:none}
     .walk-from + .wash:has(.wash-scene :focus-visible) > .walk-first {visibility:hidden}

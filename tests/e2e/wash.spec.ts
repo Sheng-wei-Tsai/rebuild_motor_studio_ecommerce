@@ -8,6 +8,12 @@ async function openBay(page: Page) {
   await page.goto("/");
   await spray(page).scrollIntoViewIfNeeded();
   await expect(spray(page)).toHaveAttribute("data-mode", "dirty");
+  // on to where the can has landed and the part can be sprayed
+  await expect.poll(() => page.evaluate(() => {
+    const ready = getComputedStyle(document.querySelector(".spray-target")!).pointerEvents === "auto";
+    if (!ready) scrollBy({ top: 120, behavior: "instant" });
+    return ready;
+  }), { intervals: [80] }).toBe(true);
 }
 
 test("the carburettor can be sprayed clean from the keyboard", async ({ page }) => {
@@ -18,6 +24,20 @@ test("the carburettor can be sprayed clean from the keyboard", async ({ page }) 
   await page.keyboard.down("Space");
   await expect.poll(() => left(page)).toBeLessThan(before - 0.08); // a hit in the middle, not on the rim
   await page.keyboard.up("Space");
+});
+
+test("the Tab key goes from the drawers to the carburettor, and what is focused is on screen", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('details[data-drawer="two-stroke-overhaul"] summary').focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator('details[data-drawer="errands"] summary')).toBeFocused();
+  await expect(page.locator('details[data-drawer="errands"] summary')).toBeInViewport();
+  await expect(spray(page)).toHaveAttribute("data-mode", /pair|dirty/);
+  await spray(page).scrollIntoViewIfNeeded();
+  await expect(spray(page)).toHaveAttribute("data-mode", "dirty");
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".spray-target")).toBeFocused();
+  await expect(page.locator(".spray-target")).toBeInViewport({ ratio: 0.5 });
 });
 
 test("one press cleans the whole carburettor, and another makes it dirty again", async ({ page }) => {
