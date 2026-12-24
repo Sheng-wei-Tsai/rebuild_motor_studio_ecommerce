@@ -23,7 +23,6 @@ export const shopPhotos = {
   exhaust: owner("191031-0002_orig", 720, 960, "師傅蹲在白色偉士牌後方安裝排氣管"),
   lift: owner("191031-0004_orig", 750, 674, "師傅在升降台前修車，前方停著客人的速克達"),
   shelves: owner("191104-0002_orig", 1100, 620, "店裡的零件架，放著機油、輪胎和一盒盒分類好的零件"),
-  plaque: owner("191104-0003_orig", 828, 1031, "玻璃上的牌子：機車排氣檢驗站，好發達車業辦理"),
   door: owner("191104-0005_orig", 800, 800, "從店內往街上看，師傅站在一台機車旁"),
   // Cropped from 191104-0006 to leave out a customer's plate.
   bay: owner("191104-0006_crop", 530, 800, "工作區：排氣檢驗設備、工具櫃和牆上的六角招牌"),

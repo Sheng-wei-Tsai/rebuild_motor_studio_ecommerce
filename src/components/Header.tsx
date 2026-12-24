@@ -6,12 +6,6 @@ import { hours } from "@/lib/hours";
 export function Header() {
   return (
     <>
-      <header className="site-header">
-        <div className="container site-header-inner">
-          <Logo />
-          <NavClient />
-        </div>
-      </header>
       <section className="shop-band" aria-label="營業時間與電話">
         <div className="container">
           <ul>
@@ -21,6 +15,12 @@ export function Header() {
           <a href={shopInfo.telHref} aria-label={`致電門市 ${shopInfo.phone}`}>{shopInfo.phone}</a>
         </div>
       </section>
+      <header className="site-header">
+        <div className="container site-header-inner">
+          <Logo />
+          <NavClient />
+        </div>
+      </header>
     </>
   );
 }

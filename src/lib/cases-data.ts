@@ -79,7 +79,7 @@ export const cases: Case[] = [
       "/cases/vespa-gts300-major-service/17.jpg",
       "/cases/vespa-gts300-major-service/18.jpg",
     ],
-    featured: ["12", "07", "08"].map((n) => `/cases/vespa-gts300-major-service/${n}.jpg`),
+    featured: ["04", "08", "10"].map((n) => `/cases/vespa-gts300-major-service/${n}.jpg`),
     relatedServiceId: "vespa-specialist",
   },
   {

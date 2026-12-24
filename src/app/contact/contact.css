@@ -3,15 +3,10 @@
 .contact .button-row {margin-top:18px}
 .contact h2 {font-size:1.25rem}
 .contact .hours-table {margin:4px 0 22px;font-size:1.1875rem}
-.contact-phone {display:inline-flex;align-items:center;min-height:56px;color:var(--sign);font-family:var(--round);font-weight:700;font-size:clamp(2rem,1.6rem + 1.6vw,2.75rem);line-height:1.2;text-decoration:none;font-variant-numeric:tabular-nums}
+.contact-phone {display:inline-flex;align-items:center;min-height:56px;color:var(--sign);font-family:var(--head);font-weight:700;font-size:clamp(2rem,1.6rem + 1.6vw,2.75rem);line-height:1.2;text-decoration:none;font-variant-numeric:tabular-nums}
 .contact-phone:hover {text-decoration:underline;text-decoration-thickness:3px}
 .contact .note {margin-top:8px;max-width:28em}
-.contact-photos {display:flex;gap:10px;align-items:flex-start}
-.contact-photos > :first-child {flex:1.2 1 0}
-.contact-photos > :last-child {flex:1 1 0}
 @media (min-width:900px) {
   .contact {grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:48px clamp(48px,7vw,104px)}
   .contact-photos {grid-column:2;grid-row:1/3}
-  .contact-photos {gap:24px}
-  .contact-photos > :last-child {margin-top:72px}
 }

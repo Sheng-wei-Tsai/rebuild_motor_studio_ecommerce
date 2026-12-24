@@ -2,7 +2,7 @@
 .greviews-bar {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px 48px}
 .greviews-bar > div:first-child {min-width:0;flex:1 1 20em;max-width:40em}
 .greviews-bar p {margin-top:8px;color:var(--text-2)}
-.greviews-score b {color:var(--text);font-family:var(--round);font-size:1.625rem;margin-right:6px}
+.greviews-score b {color:var(--text);font-family:var(--head);font-size:1.625rem;margin-right:6px}
 .greviews-list {columns:3 300px;column-gap:40px;margin:30px 0 0;padding:0;list-style:none}
 .greview {break-inside:avoid;margin-bottom:28px;padding-top:18px;border-top:1px solid var(--rule);overflow-wrap:anywhere}
 .greview header {display:flex;align-items:center;gap:12px}
