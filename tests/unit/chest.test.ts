@@ -11,15 +11,13 @@ describe("tool chest", () => {
     expect(chestDrawers.flatMap((d) => d.services.map((s) => s.id)).sort()).toEqual(services.map((s) => s.id).sort());
   });
 
-  it("paints the same names and times on the model as the site states", () => {
+  it("paints the same names on the model as the site states, and no times", () => {
     expect(model.drawers.map((d) => d.id)).toEqual(chestDrawers.map((d) => d.id));
     for (const [i, drawer] of chestDrawers.entries()) {
       const front = model.drawers[i];
       expect(front.label).toBe(drawer.name);
-      if (drawer.services.length === 1) {
-        expect(drawer.name).toBe(drawer.services[0].plainName);
-        expect(front.time).toBe(drawer.services[0].duration);
-      } else expect(front.time).toBeFalsy();
+      if (drawer.services.length === 1) expect(drawer.name).toBe(drawer.services[0].plainName);
+      expect(front).not.toHaveProperty("time");
     }
   });
 
@@ -44,7 +42,7 @@ describe("tool chest", () => {
       expect(value("row-y"), layout).toBeCloseTo(place.foot, 3);
       expect(value("zoom"), layout).toBe(place.zoom);
       expect(Number(roots[i].match(/--can-hero: calc\(var\(--stage-h\) \* ([.\d]+)\)/)![1]), layout).toBeCloseTo(place.can, 3);
-      for (const name of ["row", "row-taken"]) expect(existsSync(`public/chest/${name}-${layout}.webp`), name).toBe(true);
+      for (const name of ["row", "row-taken", "row-can"]) expect(existsSync(`public/chest/${name}-${layout}.webp`), name).toBe(true);
     }
   });
 

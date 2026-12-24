@@ -69,6 +69,8 @@ test.describe("live scene", () => {
 test("the drawers work from the keyboard", async ({ page }) => {
   await page.goto("/");
   await expect(stage(page)).toHaveAttribute("data-mode", "still");
+  // a closed drawer says what it is, not how long it takes
+  for (const text of await page.locator("details[data-drawer] summary").allInnerTexts()) expect(text).not.toMatch(/\d|分鐘|依/);
   await front(page, "emission-test").focus();
   await page.keyboard.press("Enter");
   await expect(drawer(page, "emission-test")).toHaveAttribute("open");
