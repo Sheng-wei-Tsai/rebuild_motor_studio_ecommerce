@@ -2,11 +2,12 @@ import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import { ChestStage } from "@/components/chest/ChestStage";
 import { GoogleReviewsSection } from "@/components/GoogleReviewsSection";
+import { CarburetorBay } from "@/components/home/CarburetorBay";
 import { WrenchBench } from "@/components/home/Instruments";
-import { Wipe } from "@/components/home/Wipe";
 import { Lettering } from "@/components/Lettering";
 import { TrackedLink } from "@/components/marketing/TrackedLink";
 import { ShopPhoto } from "@/components/Photos";
+import { Stockroom } from "@/components/stockroom/Stockroom";
 import { cases } from "@/lib/cases-data";
 import { shopInfo } from "@/lib/data";
 import { directionsUrl } from "@/lib/hours";
@@ -69,18 +70,8 @@ export default function HomePage() {
         <ChestStage />
       </section>
 
-      <section className="enamel carburetor" aria-labelledby="carburetor">
-        <div className="container">
-          <div className="carburetor-text">
-            <h2 id="carburetor"><span className="phrase">閒置五年的</span><span className="phrase">化油器</span></h2>
-            <p>長期停放，油道堵塞，浮筒室積滿油垢。完整拆解後超音波清洗，更換油嘴與浮筒針，重新調整混合比，恢復正常怠速。</p>
-            <p className="wipe-hint">用手指或滑鼠把它擦乾淨。</p>
-            <p><Link className="text-link" href={`/cases?work=${carburetor.id}`}>看這台車的 {carburetor.images.length} 張照片</Link></p>
-            <p className="fine">兩張都是本店的施工照片，只轉正角度並去除背景。</p>
-          </div>
-          <Wipe before={`/cases/${carburetor.id}/bowl-before.webp`} after={`/cases/${carburetor.id}/bowl-after.webp`} width={550} height={538} />
-        </div>
-      </section>
+      <CarburetorBay />
+      <Stockroom />
 
       <section className="precision" aria-labelledby="precision">
         <div className="container precision-head">

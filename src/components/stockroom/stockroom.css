@@ -1,0 +1,119 @@
+/*
+  The stockroom. The shelf is one tile seen front-on, without perspective (scripts/stockroom/build.py), so everything on
+  it is placed in percentages of the tile and a bin slides out by moving straight down.
+*/
+.stockroom {padding-block:clamp(56px,7vw,112px)}
+.stock-head {display:grid;gap:28px clamp(32px,5vw,80px)}
+.stock-head p {margin-top:20px;max-width:26em;font-size:1.125rem}
+.stock-head .photo {margin-inline:calc(-1 * var(--gutter))}
+.stock-head .photo img {max-width:1100px}
+
+.rack-and-counter {margin-top:clamp(36px,5vw,72px)}
+.rack {min-width:0;margin:0 calc(-1 * var(--gutter));padding:0;border:0;background:#17191b;filter:drop-shadow(0 26px 30px #0006)}
+.shelf {position:relative;aspect-ratio:9.7/2.6683;background:url(/stockroom/shelf.webp) 0 0/100% 100%}
+/* one lamp over the whole unit: lower shelves stand a little further from it */
+.shelf::before {content:"";position:absolute;inset:0;background:#0a0c0e;opacity:calc((var(--row,1) - 1) * .07);pointer-events:none}
+.shelf:nth-of-type(2) {--row:2}
+.shelf:nth-of-type(3) {--row:3}
+.shelf:nth-of-type(4) {--row:4}
+.shelf-name {position:absolute;left:5.6%;bottom:1.6%;display:flex;align-items:center;gap:.4em;height:16.4%;color:#25272a;font-size:clamp(.75rem,1.35vw,1.1875rem);font-weight:700;line-height:1;letter-spacing:.01em}
+.bin {position:absolute;left:calc(6.8% + var(--k) * 21.24%);bottom:15.26%;width:22.68%;height:82.2%;cursor:pointer}
+.bin-body {position:absolute;inset:0;display:block;transition:transform var(--slow) var(--glide)}
+.bin img {position:absolute;inset:0;display:block;width:100%;height:100%;-webkit-user-drag:none}
+.bin .bin-part {inset:auto;left:19%;bottom:19%;width:62%;height:auto;transition:transform var(--slow) var(--glide)}
+.bin .bin-part-left {left:3%;bottom:27%;width:56%;filter:brightness(.55)}
+.bin .bin-part-right {left:41%;bottom:27%;width:56%;filter:brightness(.55)}
+.bin-card {position:absolute;left:12.7%;bottom:13.4%;display:grid;align-content:center;justify-items:center;width:74.5%;height:27.3%;overflow:hidden;color:#17181a;line-height:1.15;text-align:center;white-space:nowrap}
+.bin-card b {font-size:clamp(.75rem,1.5vw,1.1875rem);letter-spacing:.01em}
+.bin-card small {display:none}
+.bin:hover .bin-body {transform:translateY(5%)}
+.bin[data-open] {z-index:3}
+.bin[data-open] .bin-body {transform:translateY(20.95%) scale(1.04);filter:drop-shadow(0 16px 12px #0009)}
+.bin[data-open] .bin-part-out {transform:translateY(-46%) scale(1.42);filter:drop-shadow(0 14px 8px #0008)}
+.bin:has(:focus-visible) .bin-card {outline:3px solid #17181a;outline-offset:1px;box-shadow:0 0 0 7px #fff}
+
+/* The counter: the part and its slip. On a phone it stays at the foot of the screen while the shelves pass. */
+.counter {position:sticky;z-index:5;bottom:0;display:grid;grid-template-columns:minmax(96px,30%) 1fr;gap:0 16px;align-items:center;margin-inline:calc(-1 * var(--gutter));padding:12px var(--gutter) max(12px,env(safe-area-inset-bottom));box-shadow:0 -12px 26px #0007}
+.counter-part img {display:block;width:100%;height:auto;filter:drop-shadow(0 12px 9px #0000004d)}
+.counter-maker {font-size:.9375rem;font-weight:700}
+.counter h3 {font-family:var(--body);font-size:1.0625rem;font-weight:700;line-height:1.4;letter-spacing:0}
+.counter-number {font-size:1.75rem;line-height:1.25}
+.counter dl {display:flex;flex-wrap:wrap;gap:0 14px;margin:2px 0 0;font-size:.875rem;line-height:1.6}
+.counter dl div {display:flex;gap:.5em}
+.counter dt {color:var(--fg-2)}
+.counter dd {margin:0}
+.counter dd a {display:inline-block;padding-block:4px;font-weight:600}
+@media (max-width:899px) {.counter dl div:first-child {display:none}}
+@media (prefers-reduced-motion:no-preference) {
+  .counter-part {animation:land .5s var(--glide)}
+  @keyframes land {from {transform:translateY(-26px) scale(1.08);opacity:0}}
+}
+
+.stock-list {margin-top:22px}
+.stock-list summary {display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.28em;cursor:pointer}
+.stock-list summary::-webkit-details-marker {display:none}
+.stock-table {overflow-x:auto}
+.stock-table table {width:100%;min-width:720px;border-collapse:collapse;font-size:1rem;line-height:1.5}
+.stock-table :is(th,td) {padding:10px 18px 10px 0;border-bottom:1px solid var(--line-c);text-align:left;vertical-align:top}
+.stock-table th {font-weight:700}
+
+/* Tyres: the same shelving with one tall opening */
+.tyres {margin-top:clamp(52px,7vw,112px)}
+.tyres-head h3 {font-size:clamp(1.9rem,1.5rem + 1.5vw,2.9rem)}
+.tyres-head p {margin-top:14px;max-width:34em}
+.tyre-bays {display:grid;gap:34px;margin-top:clamp(28px,3.4vw,48px)}
+.bay-shelf {position:relative;aspect-ratio:9.7/6.307;margin-inline:calc(-1 * var(--gutter));background:url(/stockroom/bay.webp) 0 0/100% 100%;filter:drop-shadow(0 26px 30px #0006)}
+.tyre {position:absolute;left:calc(7.2% + var(--k) * 28.4%);bottom:9%;width:28.8%;aspect-ratio:494/1026}
+.tyre::before {content:"";position:absolute;left:12%;right:8%;bottom:-1%;height:7%;border-radius:50%;background:radial-gradient(#000c,#0000 70%)}
+.tyre img {position:absolute;inset:0;display:block;width:100%;height:100%}
+.tyre::after {content:"";position:absolute;inset:0;opacity:0;background:var(--film);mask:var(--tyre) 0 0/100% 100%;mix-blend-mode:var(--mix,screen);transition:opacity .5s}
+.tyres[data-now] .tyre::after {opacity:1}
+/* what the line below says, on the rubber: the two bays differ */
+.tyres[data-now=cold] {--film:linear-gradient(#5f8fc41f,#2d5a8f2e)}
+.tyres[data-now=cold] .tyre-bay-track {--film:linear-gradient(#7fb0e685,#2d5f9c99)}
+.tyres[data-now=warm] {--film:radial-gradient(50% 42% at 62% 58%,#ff7a2e8f,#c22f0f4d 55%,#0000)}
+.tyres[data-now=warm] .tyre-bay-track {--film:radial-gradient(60% 52% at 62% 56%,#ff8a3de0,#d2340f8c 60%,#0000)}
+.tyres[data-now=wet] {--film:linear-gradient(100deg,#0000 30%,#b9d6ea2e 46%,#0000 60%)}
+.tyres[data-now=wet] .tyre-bay-track {--film:linear-gradient(100deg,#b9d6ea14 20%,#dcecf766 42%,#b9d6ea26 58%,#dcecf73d 70%,#b9d6ea14 88%),linear-gradient(#0000 60%,#b9d6ea59)}
+.tyres[data-now=wear] {--film:linear-gradient(90deg,#0000 52%,#d8d4c82e 60% 68%,#0000 78%)}
+.tyres[data-now=wear] .tyre-bay-track {--film:linear-gradient(90deg,#0000 38%,#d8d4c88c 54% 72%,#0000 88%)}
+.bay-shelf h4 {position:absolute;left:7.2%;bottom:.9%;display:flex;align-items:center;height:6.9%;margin:0;color:#25272a;font:700 clamp(.8125rem,1.35vw,1.1875rem)/1 var(--body);letter-spacing:.04em}
+.tyre-bay ul {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0 0;padding:0;list-style:none;font-size:.875rem;line-height:1.5}
+.tyre-bay li {color:var(--fg-2)}
+.tyre-bay li span {display:inline-block}
+.tyre-bay li a {display:block;padding-block:3px;color:var(--fg);font-size:1rem;font-weight:700;line-height:1.35}
+.tyre-hint {margin-top:clamp(28px,3.4vw,48px)}
+.tyre-lines {margin-top:14px;border-bottom:1px solid var(--line-c)}
+.tyre-lines section {display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;padding-block:16px 18px;border-top:1px solid var(--line-c)}
+.tyre-lines h4 {margin:0;font:inherit}
+.tyre-lines :is(h4,small) {grid-column:1/-1}
+.tyre-lines button {position:relative;min-height:44px;padding:0;border:0;border-bottom:4px solid var(--line-c);background:none;font-weight:700;font-size:1.1875rem;text-align:left;cursor:pointer}
+.tyre-lines button:hover {border-bottom-color:var(--fg)}
+.tyre-lines button[aria-pressed=true] {border-bottom-color:var(--sign)}
+.tyre-lines b {display:block;font-size:.9375rem}
+.tyre-lines small {color:var(--fg-2);font-size:.875rem;line-height:1.7}
+.tyre-stock {margin-top:20px;font-size:1.1875rem;font-weight:700}
+.stockroom .fine {margin-top:30px;max-width:52em;color:var(--fg-2);font-size:.9375rem}
+.stock-call {margin-top:20px}
+
+@media (min-width:900px) {
+  .stock-head {grid-template-columns:minmax(0,1fr) minmax(0,640px);align-items:center}
+  .stock-head .photo {margin:0;box-shadow:0 22px 40px #0006}
+  .rack-and-counter {display:grid;grid-template-columns:minmax(0,2.15fr) minmax(280px,1fr);gap:clamp(24px,3vw,48px);align-items:start}
+  .rack {margin:0}
+  .bin-card small {display:block;font-size:clamp(.75rem,1vw,.875rem)}
+  .counter {position:sticky;top:120px;bottom:auto;display:block;margin:0;padding:18px 28px 28px;box-shadow:0 24px 44px #0007}
+  .counter-part img {width:min(100%,300px);margin-inline:auto}
+  .counter h3 {margin-top:2px;font-size:1.25rem}
+  .counter-number {margin-top:4px;font-size:2.75rem}
+  .counter dl {display:grid;gap:6px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line-c);font-size:1rem}
+  .tyre-bays {grid-template-columns:1fr 1fr;gap:clamp(20px,2.4vw,36px)}
+  .bay-shelf {margin:0}
+  .tyre-bay ul {padding-inline:7.2%;font-size:.9375rem}
+  .tyre-lines section {grid-template-columns:minmax(170px,.62fr) 1fr 1fr}
+  .tyre-lines h4 {grid-column:1}
+  .tyre-lines small {grid-column:2/-1}
+  .tyre-lines section {column-gap:32px}
+  .tyres-head {display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,2.4vw,36px);align-items:end}
+  .tyres-head p {margin:0}
+}
