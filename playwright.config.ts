@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// Set PW_PORT to run suites from several worktrees at once.
+const url = `http://127.0.0.1:${process.env.PW_PORT ?? 3107}`;
+
 export default defineConfig({
   // Order and workshop scenarios share one in-memory shop.
   workers: 1,
@@ -9,12 +12,12 @@ export default defineConfig({
     timeout: 12_000,
   },
   use: {
-    baseURL: "http://127.0.0.1:3107",
+    baseURL: url,
     trace: "on-first-retry",
   },
   webServer: {
     command: "python3 scripts/hfd-test-server.py",
-    url: "http://127.0.0.1:3107",
+    url,
     reuseExistingServer: false,
     timeout: 120_000,
   },

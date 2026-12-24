@@ -3,7 +3,8 @@ import { defineConfig } from "@playwright/test";
 
 // Pass the same ephemeral credential to next start and the Playwright workers.
 const credential = process.env.PW_LAUNCH_ADMIN ??= randomBytes(32).toString("hex");
-const servers = [3117, 3118].map((port, i) => ({
+const base = Number(process.env.PW_PROD_PORT ?? 3117);
+const servers = [base, base + 1].map((port, i) => ({
   command: `npm run start -- --hostname 127.0.0.1 --port ${port}`,
   url: `http://127.0.0.1:${port}/`,
   reuseExistingServer: false,
