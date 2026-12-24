@@ -4,7 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Title } from "@/components/Title";
+import { DayStamp } from "@/components/journal/DayStamp";
 import { JournalCta } from "@/components/journal/JournalCta";
+import { JournalUnavailable } from "@/components/journal/JournalUnavailable";
 import { JournalMarkdown } from "@/components/journal/JournalMarkdown";
 import { relatedGuides } from "@/lib/guides";
 import { getPublishedPostBySlug } from "@/lib/journal/store";
@@ -49,11 +51,7 @@ export default async function JournalPost({ params }: Props) {
   const { slug } = await params;
   const post = await readPost(slug);
   if (post === undefined) return (
-    <section className="container page-head">
-      <h1>日誌暫時無法讀取</h1>
-      <p>請稍後再試。需要安排維修嗎？</p>
-      <div className="button-row"><Link className="button" href="/booking">預約進廠</Link></div>
-    </section>
+    <JournalUnavailable />
   );
   if (!post) notFound();
   const base = siteUrl();
@@ -82,16 +80,15 @@ export default async function JournalPost({ params }: Props) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />
-      <article className="container journal-post">
+      <article className="lacquer journal-post">
+        <div className="container">
         <header>
           <Link className="text-link" href="/journal">回維修日誌</Link>
+          <DayStamp date={post.batchDate} />
           <h1><Title>{post.title}</Title></h1>
-          <p className="note">
-            <time dateTime={post.batchDate}>{post.batchDate}</time>
-            {post.bikeModel ? `，${post.bikeModel}` : ""}，{post.photos.length} 張照片
-          </p>
+          <p className="journal-facts">{[post.bikeModel, `${post.photos.length} 張照片`].filter(Boolean).join("、")}</p>
         </header>
-        <div className="journal-notes">
+        <div className="journal-notes pad enamel">
           <p className="journal-summary">{post.summary}</p>
           <JournalMarkdown source={post.bodyMarkdown} />
           {post.serviceTags.length > 0 && (
@@ -116,7 +113,7 @@ export default async function JournalPost({ params }: Props) {
               </ul>
             </aside>
           )}
-          <p className="note">照片已移除 GPS 與拍攝資訊，並於發布前確認未露出車牌與人臉。</p>
+          <p className="journal-facts">照片已移除 GPS 與拍攝資訊，並於發布前確認未露出車牌與人臉。</p>
         </div>
         <div className="journal-photos">
           {post.photos.map((photo, i) => (
@@ -131,6 +128,7 @@ export default async function JournalPost({ params }: Props) {
               />
             </figure>
           ))}
+        </div>
         </div>
       </article>
       <JournalCta />

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Title } from "@/components/Title";
+import { LetteredHeading } from "@/components/Lettering";
 import { JournalCta } from "@/components/journal/JournalCta";
 import { GUIDES, GUIDE_CATEGORIES } from "@/lib/guides";
 import "./guide.css";
@@ -26,18 +27,23 @@ export default async function GuideIndex({ searchParams }: { searchParams: Promi
   const active = GUIDE_CATEGORIES.find((c) => c === category);
   return (
     <>
-      <section className="container page-head">
-        <h1>天母騎士的保養指南</h1>
-        <p>什麼時候該檢查、該看哪裡、料號怎麼對。車款規格取自台灣官方手冊，每一筆都附出處。</p>
-        <p>不確定哪裡有問題，先用<Link href="/check">車況快篩</Link>。</p>
+      <section className="wall guide-top">
+        <div className="container">
+          <LetteredHeading id="guide" text="天母騎士的保養指南" />
+          <div>
+            <p>什麼時候該檢查、該看哪裡、料號怎麼對。車款規格取自台灣官方手冊，每一筆都附出處。</p>
+            <p>不確定哪裡有問題，先用<Link href="/check">車況快篩</Link>。</p>
+          </div>
+        </div>
       </section>
-      <section className="container guide-index">
+      <section className="enamel guide-index">
+        <div className="container">
         <nav className="pick-links" aria-label="依主題篩選">
-          <Link href="/guide" aria-current={!active ? "page" : undefined}>
+          <Link href="/guide" scroll={false} aria-current={!active ? "page" : undefined}>
             全部
           </Link>
           {GUIDE_CATEGORIES.map((c) => (
-            <Link key={c} href={`/guide?category=${encodeURIComponent(c)}`} aria-current={active === c ? "page" : undefined}>
+            <Link key={c} href={`/guide?category=${encodeURIComponent(c)}`} scroll={false} aria-current={active === c ? "page" : undefined}>
               {c}
             </Link>
           ))}
@@ -53,7 +59,7 @@ export default async function GuideIndex({ searchParams }: { searchParams: Promi
                     <span>
                       <b><Title>{g.title.replace("｜", "：")}</Title></b>
                       <span>{g.description}</span>
-                      {g.parts ? <span className="note">附台灣官方料號</span> : null}
+                      {g.parts ? <span className="guide-has-parts">附台灣官方料號</span> : null}
                     </span>
                   </Link>
                 </li>
@@ -61,6 +67,7 @@ export default async function GuideIndex({ searchParams }: { searchParams: Promi
             </ul>
           </section>
         ))}
+        </div>
       </section>
       <JournalCta />
     </>

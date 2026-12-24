@@ -5,12 +5,10 @@
   --wall: #5b6167; /* the painted workshop wall */
   --wall-deep: #43484d;
   --lacquer: #0d0e10; /* the drawer cabinets */
-  --lacquer-lit: #1d1f22;
   --enamel: #f4f2ec; /* job sheets, forms, anything read at length */
   --enamel-deep: #e5e2d8;
   --chalk: #fbfaf6;
   --ink: #17181a;
-  --steel: #b4b8bc;
   --head: var(--font-heading), "Lubrifont fallback", sans-serif;
   --body: "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif;
   --gutter: clamp(18px, 4vw, 56px);
@@ -52,7 +50,6 @@ img,svg {max-width:100%}
 .lacquer {--fg:var(--chalk);--fg-2:#bfc2c5;--line-c:#ffffff26;--focus:#fff;background:var(--lacquer);color:var(--fg)}
 .enamel {--fg:var(--ink);--fg-2:#4a4d52;--line-c:#17181a2b;--focus:var(--ink);background:var(--enamel);color:var(--fg)}
 .steel {--fg:var(--ink);--fg-2:#33363a;--line-c:#17181a40;--focus:var(--ink);background:url(/assets/steel.webp),linear-gradient(100deg,#9ba0a4,#d3d5d7 22%,#aeb2b6 47%,#dcdedf 68%,#a3a8ac);color:var(--fg)}
-.fg-2 {color:var(--fg-2)}
 
 /* Large titles cut like the sign: an SVG for the eye, plain text for everyone else. */
 .lettering {display:block;width:100%;height:auto}
@@ -90,7 +87,17 @@ img,svg {max-width:100%}
 .pick-links a:hover {border-bottom-color:var(--line-c)}
 .pick-links a[aria-current] {color:var(--fg);border-bottom-color:var(--sign)}
 
-.block {padding-block:clamp(56px,8vw,120px)}
+/* Paper on a clipboard: anything the visitor fills in or ticks off. */
+.pad {position:relative;padding:48px clamp(18px,3vw,40px) 30px;box-shadow:0 26px 50px #000000a6}
+.pad::before {content:"";position:absolute;left:50%;top:-14px;width:min(210px,60%);height:34px;translate:-50% 0;border-radius:4px;background:var(--pull);box-shadow:0 5px 9px #0009}
+/* A box ticked by hand, a little over its edge. */
+.tick {appearance:none;flex:none;position:relative;width:26px;height:26px;margin:0;border:2px solid var(--ink);border-radius:3px;background:#fff;cursor:pointer}
+.tick::after {content:"";position:absolute;left:5px;top:-9px;width:12px;height:25px;border:solid var(--sign);border-width:0 5px 5px 0;transform:rotate(42deg) scale(0);transform-origin:40% 80%;transition:transform .22s cubic-bezier(.3,1.7,.5,1)}
+.tick:checked::after {transform:rotate(42deg)}
+
+/* The bench at the end of the reading pages: call or book. */
+.closing .container {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px 56px;padding-block:clamp(40px,5vw,76px)}
+.closing p {margin-top:6px;max-width:34em}
 .page-head {padding-block:clamp(36px,5.5vw,84px) clamp(30px,4vw,60px)}
 
 .field {display:grid;gap:6px;font-weight:600;min-width:0}

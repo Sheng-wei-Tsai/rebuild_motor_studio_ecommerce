@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LetteredHeading } from "@/components/Lettering";
 import { shopInfo } from "@/lib/data";
 import { siteUrl } from "@/lib/line/client";
 import { AREAS_SERVED } from "@/lib/seo";
@@ -67,17 +68,19 @@ export default function CheckPage() {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }}
         />
       ))}
-      <section className="container page-head">
-        <h1>車款規格與症狀快篩</h1>
-        <p>免登入。選車款、里程與症狀，就能看到台灣原廠手冊的耗材規格，以及師傅會先檢查的地方。</p>
-      </section>
-      <section className="container check-page">
+      <section className="lacquer check-page">
+        <div className="container">
+          <header className="check-head">
+            <LetteredHeading id="check" text="車款規格與症狀快篩" />
+            <p>免登入。選車款、里程與症狀，就能看到台灣原廠手冊的耗材規格，以及師傅會先檢查的地方。</p>
+          </header>
           <noscript>
             <p>
               快篩需要開啟 JavaScript。也可以直接來電 <a href={shopInfo.telHref}>{shopInfo.phone}</a>。
             </p>
           </noscript>
           <CheckClient />
+        </div>
       </section>
     </>
   );

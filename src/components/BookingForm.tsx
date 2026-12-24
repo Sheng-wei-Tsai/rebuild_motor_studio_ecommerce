@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -8,6 +9,7 @@ import { STATUS_LABELS, slotLabel, type BookingDay, type BookingFieldErrors } fr
 import type { LinkBooking } from "@/lib/booking/http";
 import { newBookingToken } from "@/lib/booking/token";
 import { LIMITS } from "@/lib/check/options";
+import { chestDrawers } from "@/lib/chest";
 import { brands, services, shopInfo } from "@/lib/data";
 
 type Prefill = { bike: string; note: string; brandId: string };
@@ -87,7 +89,7 @@ function Received({ booking, token }: { booking: LinkBooking; token: string }) {
     }
   }
   return (
-    <div className="booking-card">
+    <div className="booking-card pad enamel">
       <div className="booking-state" role="status">
         <h2>{STATUS_LABELS[booking.status]}</h2>
         {"ref" in booking && <p>{slotLabel(booking.date, booking.time)} · {booking.service} · 編號 {booking.ref}</p>}
@@ -115,6 +117,10 @@ export function BookingForm({ days, firstDate, online, initial, prefill }: Props
   const token = useRef("");
   const fields = useRef<HTMLFieldSetElement>(null);
   const selected = services.find(s => s.id === initial);
+  const [serviceId, setServiceId] = useState(selected?.id);
+  // The matching drawer of the shop's chest slides out as soon as a service is chosen.
+  const service = services.find(s => s.id === serviceId);
+  const drawer = chestDrawers.find(d => d.services.some(s => s.id === serviceId));
   const brand = brands.find(b => b.id === prefill?.brandId)?.nameCn;
 
   const summarize = (values: Map<string, string>) =>
@@ -172,16 +178,22 @@ export function BookingForm({ days, firstDate, online, initial, prefill }: Props
   if (done) return <Received {...done} />;
 
   return (
-    <fieldset ref={fields} className="booking-form"
+    <fieldset ref={fields} className="booking-form pad enamel"
       aria-label={online ? "線上預約需求" : "電話預約需求"} onChange={() => { setSummary(""); setProblem(""); }}>
       {(prefill?.bike || prefill?.note) && <p className="booking-hint">已帶入車況快篩的內容，請確認或修改。這裡不會自動送出。</p>}
       <h2>車子和要做的事</h2>
       <label className="field">服務項目
-        <select name="service" defaultValue={selected?.id ?? ""} required>
+        <select name="service" defaultValue={selected?.id ?? ""} required onChange={(e) => setServiceId(e.target.value)}>
           <option disabled value="">請選擇服務</option>
           {services.map(s => <option key={s.id} value={s.id}>{s.plainName}</option>)}
         </select>
       </label>
+      {drawer && service && (
+        <div className="booking-drawer lacquer">
+          <Image key={drawer.id} src={`/chest/open-${drawer.id}-wide.webp`} alt="" width={1462} height={1125} sizes="320px" loading="eager" />
+          <p><span className="figures">{service.duration}</span>{service.price}，檢查車況後說明費用。</p>
+        </div>
+      )}
       <div className="field-pair">
         <label className="field">品牌
           <select name="brand" defaultValue={brand ?? ""} required>
@@ -197,7 +209,7 @@ export function BookingForm({ days, firstDate, online, initial, prefill }: Props
       <label className="field">症狀或備註（選填）
         <textarea name="note" autoComplete="off" defaultValue={prefill?.note} maxLength={LIMITS.bookingNote} placeholder="例如起步會抖" />
       </label>
-      <p className="note">車型和備註請勿填寫車牌、電話或個資。</p>
+      <p className="booking-note">車型和備註請勿填寫車牌、電話或個資。</p>
       <h2>哪天方便</h2>
       <SlotPicker days={days} firstDate={firstDate} />
       {online ? <>
@@ -212,7 +224,7 @@ export function BookingForm({ days, firstDate, online, initial, prefill }: Props
         </div>
         <Notice days={online.retentionDays} />
         <label className="booking-consent">
-          <input name="consent" type="checkbox" required />
+          <input className="tick" name="consent" type="checkbox" required />
           <span>我已閱讀並同意上述個人資料蒐集告知</span>
         </label>
         <button className="button" type="button" disabled={busy} onClick={submit}>{busy ? "送出中…" : "送出預約需求"}</button>

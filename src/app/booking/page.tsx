@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { BookingForm } from "@/components/BookingForm";
 import { HoursTable } from "@/components/HoursTable";
+import { LetteredHeading } from "@/components/Lettering";
 import { TrackedLink } from "@/components/marketing/TrackedLink";
 import { shopInfo } from "@/lib/data";
 import { bookingDays, defaultDay, openDays, taipeiDay } from "@/lib/booking";
@@ -37,15 +38,16 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
   const phone = <TrackedLink event="booking_click" href={shopInfo.telHref}>{shopInfo.phone}</TrackedLink>;
 
   return (
-    <div className="container booking">
-      <div className="page-head">
-        <h1>預約進廠</h1>
+    <div className="wall booking">
+      <div className="container">
+      <header className="booking-head">
+        <LetteredHeading id="booking" text="預約進廠" />
         <p>
           {online
             ? <>送出後由門市確認時段，收到確認才算約好。急件請直接致電 {phone}。</>
             : <>先在這裡整理需求，再致電 {phone} 確認。選項僅供討論，資料只留在此頁。</>}
         </p>
-      </div>
+      </header>
       <BookingForm key={JSON.stringify([service, prefill])} initial={service} prefill={prefill}
         days={days} firstDate={defaultDay(days).isoDate} online={online && { retentionDays: online.retentionDays }} />
       <aside className="booking-side">
@@ -55,6 +57,7 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
         <p>{shopInfo.addressCn}</p>
         <p><a className="text-link" href={directionsUrl} target="_blank" rel="noopener noreferrer">開 Google 地圖導航</a></p>
       </aside>
+      </div>
     </div>
   );
 }

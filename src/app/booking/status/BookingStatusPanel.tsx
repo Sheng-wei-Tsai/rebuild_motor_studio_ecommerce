@@ -90,10 +90,10 @@ export function BookingStatusPanel() {
   const phone = <a className="button button-plain" href={shopInfo.telHref}>致電 {shopInfo.phone}</a>;
   const refresh = <button className="button button-plain" type="button" disabled={busy} onClick={load}>重新整理狀態</button>;
 
-  if (state.is === "loading") return <p role="status">讀取中…</p>;
+  if (state.is === "loading") return <div className="booking-card pad enamel"><p role="status">讀取中…</p></div>;
   if (state.is !== "ready")
     return (
-      <div className="booking-card">
+      <div className="booking-card pad enamel">
         <p role="status">
           {state.is === "missing" ? "這條連結無效或已過期。請確認網址完整，或致電門市查詢。" : "暫時讀不到預約狀態，您的預約沒有因此改變。請稍後再試，或致電門市。"}
         </p>
@@ -103,7 +103,7 @@ export function BookingStatusPanel() {
 
   const { booking, canChange, days } = state;
   return (
-    <div className="booking-card">
+    <div className="booking-card pad enamel">
       <div className="booking-state" role="status">
         <h2>{STATUS_LABELS[booking.status]}</h2>
         {"ref" in booking && (

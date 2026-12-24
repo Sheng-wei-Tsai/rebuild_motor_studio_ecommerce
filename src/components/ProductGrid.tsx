@@ -11,13 +11,13 @@ export function ProductGrid() {
   const names = products.filter((p) => picked.includes(p.id)).map((p) => p.nameCn);
 
   return (
-    <div className="parts enamel">
+    <div className="parts pad enamel">
       {categories.map((category) => (
         <fieldset key={category}>
           <legend>{category}</legend>
           {products.filter((p) => p.category === category).map((p) => (
             <label key={p.id}>
-              <input type="checkbox" checked={picked.includes(p.id)}
+              <input className="tick" type="checkbox" checked={picked.includes(p.id)}
                 onChange={(e) => setPicked(e.target.checked ? [...picked, p.id] : picked.filter((id) => id !== p.id))} />
               <span>{p.nameCn}</span>
               <small>{p.brandCoverage === "ALL" ? "" : `${p.brandCoverage} 適用，`}現場報價</small>

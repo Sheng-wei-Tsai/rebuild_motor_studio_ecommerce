@@ -64,7 +64,6 @@
 @media (max-width:899px) {
   .stage .chest {background:none}
   .chest-still,.chest canvas {-webkit-mask:linear-gradient(#0000,#000 13%);mask:linear-gradient(#0000,#000 13%)}
-  .stage-lead {display:none}
 }
 
 @media (min-width:900px) {
