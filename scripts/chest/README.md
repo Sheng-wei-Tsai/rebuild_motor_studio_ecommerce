@@ -14,7 +14,8 @@ Blender's Python: `uv pip install --target /tmp/pylib shapely fonttools`.
    and the bolts; `machines.py`, with the same options, the two machines. Save them as WebP in `public/tools`.
 5. `node scripts/chest/stills.mjs http://localhost:3000 /tmp/stills` photographs the live scene for the pictures used before it
    loads and wherever it is not shown. Take them again after any change to the model, the light or the camera, or the page will
-   jump when the scene appears. Save as WebP: closed-wide 2400x1000, open-wide 1463x1125, tall 1407x1440.
+   jump when the scene appears. Save as WebP: closed-wide 2400x1000, open-wide 1463x1125, tall 1407x1440, but closed-tall 1200x1228 at quality 72, because it is the first picture on a phone
+   and every kilobyte delays it.
 
 ## What the shapes were taken from
 
