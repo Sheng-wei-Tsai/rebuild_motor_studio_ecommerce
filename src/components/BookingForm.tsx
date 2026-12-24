@@ -1,35 +1,179 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { TrackedLink } from "@/components/marketing/TrackedLink";
-import { brands, serviceTimes, services, shopInfo } from "@/lib/data";
-import type { BookingSlot } from "@/lib/booking";
+import { STATUS_LABELS, slotLabel, type BookingDay, type BookingFieldErrors } from "@/lib/booking";
+import type { LinkBooking } from "@/lib/booking/http";
+import { newBookingToken } from "@/lib/booking/token";
 import { LIMITS } from "@/lib/check/options";
+import { brands, services, shopInfo } from "@/lib/data";
 
 type Prefill = { bike: string; note: string; brandId: string };
+type Props = {
+  days: BookingDay[];
+  firstDate: string;
+  /** Null: the shop takes bookings by phone only. */
+  online: { retentionDays: number } | null;
+  initial?: string;
+  prefill?: Prefill;
+};
 
-export function BookingForm({ slots, initial, prefill }: { slots: BookingSlot[]; initial?: string; prefill?: Prefill }) {
+const PhoneLink = () => <TrackedLink className="button" event="booking_click" href={shopInfo.telHref}>致電 {shopInfo.phone}</TrackedLink>;
+
+/** Date and time selects; the times follow the chosen date. */
+export function SlotPicker({ days, firstDate }: { days: BookingDay[]; firstDate: string }) {
+  const [date, setDate] = useState(firstDate);
+  const [time, setTime] = useState("");
+  const day = days.find((d) => d.isoDate === date) ?? days.find((d) => d.isoDate === firstDate) ?? days[0];
+  const times = day?.times ?? [];
+  return (
+    <div className="grid grid-2">
+      <label className="field">希望日期
+        <select name="date" required value={day?.isoDate} onChange={(e) => setDate(e.target.value)}>
+          {days.map((d) => <option key={d.isoDate} value={d.isoDate}>{d.label}</option>)}
+        </select>
+      </label>
+      <label className="field">希望時段
+        <select name="time" required value={times.includes(time) ? time : ""} onChange={(e) => setTime(e.target.value)}>
+          <option disabled value="">請選擇時段</option>
+          {times.map((t) => <option key={t}>{t}</option>)}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+/** Values of every named field, or null after pointing at the first invalid one. */
+export function readFields(fieldset: HTMLFieldSetElement | null) {
+  if (!fieldset) return null;
+  const values = new Map<string, string>();
+  for (const field of Array.from(fieldset.elements)) {
+    if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement) {
+      if (!field.reportValidity()) return null;
+      values.set(field.name, field.value.trim());
+    }
+  }
+  return values;
+}
+
+function Notice({ days }: { days: number }) {
+  return (
+    <details>
+      <summary>個人資料蒐集告知</summary>
+      <ul style={{ lineHeight: 1.7, paddingLeft: "1.2rem" }}>
+        <li>蒐集者：{shopInfo.nameCn}（{shopInfo.addressCn}）。</li>
+        <li>目的：安排與聯絡這次預約。不用於行銷。</li>
+        <li>項目：稱呼、電話、車款、服務、時段與您填的備註。請勿填寫車牌。</li>
+        <li>使用方式：只有門市人員登入後台後看得到。資料存放於網站使用的雲端主機與資料庫，可能位於台灣境外。</li>
+        <li>期間：完工、取消或預約日過後 {days} 天，系統會清除稱呼、電話、車款與備註。</li>
+        <li>您可以致電 {shopInfo.phone} 要求查詢、複製、更正、停止使用或刪除。</li>
+        <li>不提供時無法線上預約，仍可直接致電。</li>
+      </ul>
+    </details>
+  );
+}
+
+function Received({ booking, token }: { booking: LinkBooking; token: string }) {
+  const [copied, setCopied] = useState("");
+  const path = `/booking/status#${token}`;
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(location.origin + path);
+      setCopied("已複製連結");
+    } catch {
+      setCopied("無法自動複製，請打開連結後從網址列複製");
+    }
+  }
+  return (
+    <div className="card grid" style={{ padding: "1.5rem", minWidth: 0 }}>
+      <div role="status">
+        <h2 style={{ margin: 0 }}>{STATUS_LABELS[booking.status]}</h2>
+        {"ref" in booking && <p style={{ margin: "0.6rem 0 0" }}>{slotLabel(booking.date, booking.time)} · {booking.service} · 編號 {booking.ref}</p>}
+      </div>
+      <p style={{ margin: 0 }}>
+        這還不是確定的預約。門市確認後，狀態會更新在您的專屬連結，我們不會另外傳簡訊，請記得回來查看。
+      </p>
+      <p style={{ margin: 0 }}><strong>請先存下連結。</strong>查詢、改期和取消都靠它，遺失後只能致電處理。拿到連結的人都能更改這筆預約，請勿轉傳。</p>
+      <div className="grid grid-2">
+        <Link className="button button-red" href={path} prefetch={false}>查看、改期或取消</Link>
+        <button className="button button-ghost" type="button" onClick={copy}>複製連結</button>
+      </div>
+      <span aria-live="polite">{copied}</span>
+    </div>
+  );
+}
+
+export function BookingForm({ days, firstDate, online, initial, prefill }: Props) {
+  const router = useRouter();
   const [summary, setSummary] = useState("");
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ booking: LinkBooking; token: string } | null>(null);
+  // Kept across retries, so pressing send again can never make a second booking.
+  const token = useRef("");
+  const fields = useRef<HTMLFieldSetElement>(null);
   const selected = services.find(s => s.id === initial);
   const brand = brands.find(b => b.id === prefill?.brandId)?.nameCn;
-  const fields = useRef<HTMLFieldSetElement>(null);
+
+  const summarize = (values: Map<string, string>) =>
+    ["date", "time", "brand", "model"].map(key => values.get(key))
+      .concat(services.find(s => s.id === values.get("service"))?.nameCn, values.get("note")).filter(Boolean).join(" · ");
 
   function preview() {
-    if (!fields.current) return;
-    const values = new Map<string, string>();
-    for (const field of Array.from(fields.current.elements)) {
-      if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement) {
-        if (!field.reportValidity()) return;
-        values.set(field.name, field.value.trim());
-      }
-    }
-    const service = services.find(s => s.id === values.get("service"));
-    setSummary(["date", "time", "brand", "model"].map(key => values.get(key)).concat(service?.nameCn, values.get("note")).filter(Boolean).join(" · "));
+    const values = readFields(fields.current);
+    if (values) setSummary(summarize(values));
   }
+
+  async function submit() {
+    const values = readFields(fields.current);
+    if (!values || busy) return;
+    token.current ||= newBookingToken();
+    setBusy(true);
+    setProblem("");
+    setSummary("");
+    let status = 0;
+    let data: { ok?: boolean; error?: string; booking?: LinkBooking; fieldErrors?: BookingFieldErrors } = {};
+    try {
+      const response = await fetch("/api/booking", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          token: token.current,
+          serviceId: values.get("service"),
+          brandId: brands.find(b => b.nameCn === values.get("brand"))?.id ?? "other",
+          model: values.get("model"),
+          note: values.get("note"),
+          date: values.get("date"),
+          time: values.get("time"),
+          name: values.get("name"),
+          phone: values.get("phone"),
+          consent: true,
+        }),
+        signal: AbortSignal.timeout(20_000),
+      });
+      status = response.status;
+      data = await response.json();
+    } catch {
+      // No usable answer: treated as not received below.
+    }
+    setBusy(false);
+    if (data.ok && data.booking) return setDone({ booking: data.booking, token: token.current });
+    if (data.fieldErrors) setProblem(Object.values(data.fieldErrors).join("、"));
+    else if (data.error === "slot_full") setProblem("這個時段剛被約滿，請改選其他時段。");
+    else {
+      setProblem(status === 429 ? "送出次數過多，請稍後再試，或直接致電。" : "沒有收到系統確認，這筆需求還不算送出。可以再按一次送出（不會重複），或直接致電。");
+      setSummary(summarize(values));
+    }
+    if (data.fieldErrors || data.error === "slot_full") router.refresh();
+  }
+
+  if (done) return <Received {...done} />;
 
   return (
     <fieldset ref={fields} className="card grid" style={{ padding: "1.5rem", minWidth: 0, margin: 0 }}
-      aria-label="電話預約需求" onChange={() => setSummary("")}>
+      aria-label={online ? "線上預約需求" : "電話預約需求"} onChange={() => { setSummary(""); setProblem(""); }}>
       {(prefill?.bike || prefill?.note) && <p style={{ margin: 0 }}>已帶入車況快篩的內容，請確認或修改。這裡不會自動送出。</p>}
       <div className="grid grid-2">
         <label className="field">服務項目
@@ -52,24 +196,28 @@ export function BookingForm({ slots, initial, prefill }: { slots: BookingSlot[];
       <label className="field">症狀或備註（選填）
         <textarea name="note" autoComplete="off" defaultValue={prefill?.note} maxLength={LIMITS.bookingNote} placeholder="例如起步會抖，請勿填寫車牌、電話或個資" />
       </label>
-      <div className="grid grid-2">
-        <label className="field">希望日期
-          <select name="date" required>
-            {slots.map(s => <option key={s.isoDate} value={s.isoDate}>{s.label}</option>)}
-          </select>
+      <SlotPicker days={days} firstDate={firstDate} />
+      {online ? <>
+        <div className="grid grid-2">
+          <label className="field">稱呼
+            <input name="name" autoComplete="name" required maxLength={30} pattern=".*\S.*" placeholder="例如陳先生" />
+          </label>
+          <label className="field">聯絡電話
+            <input name="phone" type="tel" autoComplete="tel" required minLength={8} maxLength={24} placeholder="門市確認時段用" />
+          </label>
+        </div>
+        <Notice days={online.retentionDays} />
+        <label style={{ display: "flex", gap: "0.7rem", alignItems: "center", minHeight: 44 }}>
+          <input name="consent" type="checkbox" required style={{ width: 22, height: 22, flex: "none", accentColor: "var(--red)" }} />
+          <span>我已閱讀並同意上述個人資料蒐集告知</span>
         </label>
-        <label className="field">希望時段
-          <select name="time" defaultValue="" required>
-            <option disabled value="">請選擇時段</option>
-            {serviceTimes.map(t => <option key={t}>{t}</option>)}
-          </select>
-        </label>
-      </div>
-      <button className="button button-red" type="button" onClick={preview}>整理預約需求</button>
+        <button className="button button-red" type="button" disabled={busy} onClick={submit}>{busy ? "送出中…" : "送出預約需求"}</button>
+      </> : <button className="button button-red" type="button" onClick={preview}>整理預約需求</button>}
+      {problem && <p className="error" role="alert" style={{ margin: 0 }}>{problem}</p>}
       {summary && <div role="status">
         <strong>{summary}</strong>
         <p>尚未送出預約。請致電告知以上需求，由門市確認時間。</p>
-        <TrackedLink className="button" event="booking_click" href={shopInfo.telHref}>致電 {shopInfo.phone}</TrackedLink>
+        <PhoneLink />
       </div>}
     </fieldset>
   );

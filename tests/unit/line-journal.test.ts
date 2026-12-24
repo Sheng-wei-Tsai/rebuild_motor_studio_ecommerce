@@ -317,6 +317,23 @@ describe("LINE webhook", () => {
     expect((await getLineBinding(RIDER))?.unfollowedAt).toBeTruthy();
   });
 
+  it("no longer offers bay waiting times in its own wording", async () => {
+    const { transport, replies } = mockTransport();
+    const rider = { type: "user", userId: RIDER };
+    await handleLineWebhook(
+      webhookRequest([
+        event({ type: "follow", source: rider }),
+        event({ type: "message", source: rider, message: { id: "210", type: "text", text: "你好" } }),
+      ]),
+      { transport },
+    );
+    expect(replies()).toHaveLength(2);
+    for (const [message] of replies()) {
+      expect(String(message.text)).toContain("預約進廠");
+      expect(String(message.text)).not.toContain("候時");
+    }
+  });
+
   it("deduplicates replayed webhookEventIds", async () => {
     const { transport, replies } = mockTransport();
     const e = event({ type: "message", source: { type: "user", userId: OWNER }, message: { id: "100", type: "image" } });
