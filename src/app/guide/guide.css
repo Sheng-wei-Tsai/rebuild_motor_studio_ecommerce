@@ -43,7 +43,7 @@
 .guide-checklist {margin:0}
 .guide-checklist div {position:relative;padding:14px 0 14px 42px;border-top:1px solid var(--line-c)}
 .guide-checklist div::before {content:"";position:absolute;left:0;top:19px;width:21px;height:21px;border:2px solid var(--ink);border-radius:3px}
-.guide-checklist dt {font-family:var(--head);font-size:1.4375rem;line-height:1.4;letter-spacing:.02em}
+.guide-checklist dt {font-family:var(--body);font-weight:700;font-size:1.0625rem;line-height:1.4;letter-spacing:.02em}
 .guide-checklist dd {margin:0}
 .guide-body .guide-disclaimer {margin-bottom:18px;font-weight:600;max-width:46em}
 .guide-parts {width:100%;border-collapse:collapse;font-size:1rem;line-height:1.6}

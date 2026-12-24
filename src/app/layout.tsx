@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { WDXL_Lubrifont_TC } from "next/font/google";
+import { Barlow_Condensed, WDXL_Lubrifont_TC } from "next/font/google";
 import "./globals.css";
 import "./workspace.css";
 import { Footer } from "@/components/Footer";
@@ -13,6 +13,8 @@ import { buildLocalBusinessSchema } from "@/lib/seo";
 // Headings, labels and figures only: body text uses the reader's own Chinese font.
 // Its many small files load on demand.
 const heading = WDXL_Lubrifont_TC({ weight: "400", subsets: ["latin"], preload: false, adjustFontFallback: false, variable: "--font-heading" });
+// Its 7 reads as a 1, which would send callers to the wrong number. Figures and Latin letters come from here instead.
+const figures = Barlow_Condensed({ weight: "600", subsets: ["latin"], variable: "--font-figures" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
@@ -34,7 +36,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   const schema = buildLocalBusinessSchema();
 
   return (
-    <html lang="zh-Hant" className={heading.variable} data-scroll-behavior="smooth">
+    <html lang="zh-Hant" className={`${heading.variable} ${figures.variable}`} data-scroll-behavior="smooth">
       <body>
         <script
           type="application/ld+json"
