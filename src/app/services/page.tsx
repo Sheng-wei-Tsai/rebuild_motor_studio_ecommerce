@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { opened } from "@/components/chest/pictures";
 import { LetteredHeading } from "@/components/Lettering";
 import { ShopPhoto } from "@/components/Photos";
 import { Stockroom } from "@/components/stockroom/Stockroom";
@@ -38,7 +39,7 @@ export default function ServicesPage() {
           const extra = photos[d.id];
           return (
             <section key={d.id} id={d.id} className={extra ? "tray has-photo" : "tray"} aria-labelledby={`${d.id}-name`}>
-              <Image className="tray-picture" src={`/chest/open-${d.id}-wide.webp`} alt="" width={1462} height={1125}
+              <Image className="tray-picture" src={opened[d.id as keyof typeof opened].wide} alt=""
                 sizes="(max-width: 899px) 100vw, 52vw" loading={i ? "lazy" : "eager"} />
               <div className="tray-text">
                 <h2 id={`${d.id}-name`}>{d.name}</h2>

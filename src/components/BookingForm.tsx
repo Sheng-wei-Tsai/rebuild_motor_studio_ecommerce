@@ -11,6 +11,7 @@ import { newBookingToken } from "@/lib/booking/token";
 import { LIMITS } from "@/lib/check/options";
 import { chestDrawers } from "@/lib/chest";
 import { brands, services, shopInfo } from "@/lib/data";
+import { opened } from "@/components/chest/pictures";
 
 type Prefill = { bike: string; note: string; brandId: string };
 type Props = {
@@ -190,7 +191,7 @@ export function BookingForm({ days, firstDate, online, initial, prefill }: Props
       </label>
       {drawer && service && (
         <div className="booking-drawer lacquer">
-          <Image key={drawer.id} src={`/chest/open-${drawer.id}-wide.webp`} alt="" width={1462} height={1125} sizes="320px" loading="eager" />
+          <Image key={drawer.id} src={opened[drawer.id as keyof typeof opened].wide} alt="" sizes="320px" loading="eager" />
           <p><span className="figures">{service.duration}</span>{service.price}，檢查車況後說明費用。</p>
         </div>
       )}
