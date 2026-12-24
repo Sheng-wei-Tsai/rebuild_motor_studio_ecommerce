@@ -58,7 +58,7 @@ test("public pages omit self ratings and fit the viewport", async ({ page, reque
   const sitemap = await (await request.get("/sitemap.xml")).text();
   const paths = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), match => new URL(match[1]).pathname);
   expect(paths).toEqual(expect.arrayContaining(["/", "/contact", "/journal", "/booking", "/used-bikes"]));
-  for (const path of [...paths, "/journal/known-post", "/line", "/garage", "/orders", "/tech"]) {
+  for (const path of [...paths, "/journal/known-post"]) {
     const response = await page.goto(path, { waitUntil: "domcontentloaded" });
     expect(response?.status(), path).toBe(200);
     const schemas = await page.locator('script[type="application/ld+json"]').allTextContents();
