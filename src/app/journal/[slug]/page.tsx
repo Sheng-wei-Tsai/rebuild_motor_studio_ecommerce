@@ -1,15 +1,12 @@
 import type { Metadata } from "next";
 import { cache } from "react";
-import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Title } from "@/components/Title";
-import { DayStamp } from "@/components/journal/DayStamp";
+import { JournalArticle } from "@/components/journal/JournalArticle";
 import { JournalCta } from "@/components/journal/JournalCta";
 import { JournalUnavailable } from "@/components/journal/JournalUnavailable";
-import { JournalMarkdown } from "@/components/journal/JournalMarkdown";
+import { brandOf } from "@/components/journal/view";
 import { relatedGuides } from "@/lib/guides";
-import { getPublishedPostBySlug } from "@/lib/journal/store";
+import { getPublishedPostBySlug, listPublishedPosts } from "@/lib/journal/store";
 import { siteUrl } from "@/lib/line/client";
 import { buildLocalBusinessSchema } from "@/lib/seo";
 import "../journal.css";
@@ -62,6 +59,11 @@ export default async function JournalPost({ params }: Props) {
     url: base,
   };
   const guides = relatedGuides(post);
+  // The same make first, then the newest. The article stands without them.
+  const brand = brandOf(post.bikeModel);
+  const others = (await listPublishedPosts().catch(() => [])).filter((p) => p.id !== post.id);
+  const alike = (p: (typeof others)[number]) => Number(Boolean(brand) && brandOf(p.bikeModel) === brand);
+  const more = others.sort((a, b) => alike(b) - alike(a)).slice(0, 3);
   const schema = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
@@ -80,57 +82,7 @@ export default async function JournalPost({ params }: Props) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />
-      <article className="lacquer journal-post">
-        <div className="container">
-        <header>
-          <Link className="text-link" href="/journal">回維修日誌</Link>
-          <DayStamp date={post.batchDate} />
-          <h1><Title>{post.title}</Title></h1>
-          <p className="journal-facts">{[post.bikeModel, `${post.photos.length} 張照片`].filter(Boolean).join("、")}</p>
-        </header>
-        <div className="journal-notes pad enamel">
-          <p className="journal-summary">{post.summary}</p>
-          <JournalMarkdown source={post.bodyMarkdown} />
-          {post.serviceTags.length > 0 && (
-            <p className="journal-tags">
-              <span>施工項目</span>
-              {post.serviceTags.map((t) => (
-                <Link key={t} href={`/journal?tag=${encodeURIComponent(t)}`}>
-                  {t}
-                </Link>
-              ))}
-            </p>
-          )}
-          {guides.length > 0 && (
-            <aside className="journal-guides" aria-labelledby="journal-guides-title">
-              <h2 id="journal-guides-title">相關天母保養指南</h2>
-              <ul>
-                {guides.map((g) => (
-                  <li key={g.slug}>
-                    <Link href={`/guide/${g.slug}`}>{g.title}</Link>
-                  </li>
-                ))}
-              </ul>
-            </aside>
-          )}
-          <p className="journal-facts">照片已移除 GPS 與拍攝資訊，並於發布前確認未露出車牌與人臉。</p>
-        </div>
-        <div className="journal-photos">
-          {post.photos.map((photo, i) => (
-            <figure key={photo.id} className="journal-figure">
-              <Image
-                src={photo.publicUrl}
-                alt={`${post.title} 施工照片 ${i + 1}`}
-                width={photo.width ?? 800}
-                height={photo.height ?? 600}
-                unoptimized
-                loading={i === 0 ? "eager" : undefined}
-              />
-            </figure>
-          ))}
-        </div>
-        </div>
-      </article>
+      <JournalArticle post={post} guides={guides} more={more} />
       <JournalCta />
     </>
   );
