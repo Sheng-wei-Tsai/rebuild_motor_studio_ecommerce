@@ -23,6 +23,7 @@
 .new-bike-image:hover img:not(.flip) {transform:scale(1.05)}
 .new-bike h3 {margin-top:12px;font-size:1.625rem}
 .new-bike p {color:var(--fg-2);font-size:1rem}
+.new-bike-here {display:flex}
 .viewer360 {position:relative;height:100%;cursor:grab;touch-action:pan-y;user-select:none}
 .viewer360:active {cursor:grabbing}
 .viewer360 span {position:absolute;right:0;bottom:-4px;color:var(--fg-2);font-size:.8125rem;pointer-events:none}

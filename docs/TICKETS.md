@@ -95,28 +95,28 @@
 
 ---
 
-### Ticket #P7-4 — Stage C：Instagram Graph API 自動同步發文（待外部權杖就緒）
+### Ticket #P7-4 — Stage C：Instagram 自動同步發文（程式完成，待店主帳號）
 - **Phase**: `Phase 7` (`Stage C`)
-- **Status**: `blocked-on-credentials`
+- **Status**: `code-complete`，以模擬伺服器測試，尚未連過真正的 Instagram
 - **仍缺（店主提供）**:
-  - [ ] Instagram 專業帳號，並連結 Facebook 粉絲專頁
-  - [ ] Meta App，且 `instagram_content_publish` 權限通過審核
-  - [ ] IG user ID 與長效 access token（只放 Vercel Production）
-  - [ ] `CRON_SECRET`（排程端點驗證，只放 Vercel Production）
-  - [ ] Supabase 恢復、migration 002 與公開 `journal-photos` bucket 就緒（IG 需抓取公開圖片網址）
-- **現況**: 只有 `ig_*` 欄位與 `pending` 狀態，發布程式尚未開發。期間用後台「複製 IG 文案」手動發文
+  - [ ] Instagram 專業帳號（商業或創作者）
+  - [ ] Meta 開發者 App 產生的長效權杖，含 `instagram_business_basic`、`instagram_business_content_publish`（只放 Vercel Production）
+  - [ ] `CRON_SECRET`（只放 Vercel Production）
+  - [ ] Supabase 恢復，migration 002、006 與公開 `journal-photos` bucket 就緒，正式 https 網址
+- **更正**: 只發自己的帳號用 Standard Access 即可，**不需要** App 審核，也**不需要** Facebook 粉絲專頁。原本列的 `instagram_content_publish` 是舊的 Facebook 登入權限名稱
+- **現況**: `src/lib/instagram/` 已接上日誌、二手車與新車。設定步驟見 `docs/line-journal-setup.md` 第 5 節
 - **Owner**: `agent:claude`
 - **Branch**: `orca/p7-ig-autopublish`
 - **Why**: 把 Phase 6 已預留的 `journal_drafts.ig_status = 'pending'` 真正接通 Instagram Graph API，完成「老闆傳一次照 → 官網維修日誌＋IG 單圖／輪播自動上架」。
 - **Owned files**:
   - `src/lib/instagram/client.ts`（單圖 `/{ig-user-id}/media` 與輪播 `CAROUSEL` 建立＋`/media_publish`，含重試與錯誤寫回 `ig_status='failed'`）
-  - `src/app/api/cron/publish-instagram/route.ts`（驗證 `CRON_SECRET`，掃描 `ig_status = 'pending'` 且 `status = 'published'` 且 `plate_checked = true` 的文章並發布）
+  - `src/app/api/cron/sync/route.ts`（驗證 `CRON_SECRET`，掃描 `ig_status = 'pending'` 且 `status = 'published'` 且 `plate_checked = true` 的文章並發布）
   - `src/lib/line/webhook.ts`（`publish_all` 改為即時或排程呼叫 IG publisher 並回報貼文連結）
   - `docs/line-journal-setup.md`（補齊 Meta App 與 Vercel Cron 設定步驟）
   - `tests/unit/instagram.test.ts`
 - **Done when**:
-  - [ ] 未設定 IG 權杖時安全降級不影響官網發布
-  - [ ] Mock Graph API 單圖與多圖輪播流程單元測試全過、不重複發文（檢查 `ig_media_id` 冪等）
+  - [x] 未設定 IG 權杖時安全降級不影響官網發布
+  - [x] Mock Graph API 單圖與多圖輪播流程單元測試全過、不重複發文（檢查 `ig_media_id` 冪等）
 
 ---
 

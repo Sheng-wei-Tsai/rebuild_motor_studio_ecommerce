@@ -6,7 +6,9 @@ import {
   bearerMatches,
   decodeBase64Photo,
   ingestBatch,
+  ingestVehicle,
   notifyOwnersOfDraft,
+  notifyOwnersOfVehicle,
   type IncomingPhoto,
 } from "@/lib/journal/pipeline";
 import { JournalError } from "@/lib/journal/types";
@@ -108,7 +110,22 @@ export async function handleShortcutUpload(
   if (parsed.photos.length === 0 && !parsed.note)
     return json({ ok: false, error: "請至少附一張照片（photos）或一段說明（note）。", invalid: parsed.invalid }, 400);
 
+  const unreadable = parsed.invalid.map((filename) => ({ filename, reason: "base64 無法解析或超過 10 MB" }));
   try {
+    const listing = await ingestVehicle({ source: "shortcut", ownerRef: SHORTCUT_OWNER_REF, photos: parsed.photos, note: parsed.note });
+    if (listing) {
+      const { vehicle, rejected } = listing;
+      return json({
+        ok: true,
+        vehicleId: vehicle.id,
+        photoCount: vehicle.photos.length,
+        status: vehicle.status,
+        title: vehicle.name,
+        previewUrl: `${siteUrl()}/admin/vehicles?id=${vehicle.id}`,
+        lineNotified: await notifyOwnersOfVehicle(vehicle, deps.transport),
+        rejected: [...rejected, ...unreadable],
+      });
+    }
     const result = await ingestBatch({
       source: "shortcut",
       ownerRef: SHORTCUT_OWNER_REF,
@@ -129,7 +146,7 @@ export async function handleShortcutUpload(
       title: result.draft.title,
       previewUrl: `${siteUrl()}/admin/journal?draft=${encodeURIComponent(result.draft.id)}`,
       lineNotified,
-      rejected: [...result.rejected, ...parsed.invalid.map((filename) => ({ filename, reason: "base64 無法解析或超過 10 MB" }))],
+      rejected: [...result.rejected, ...unreadable],
     });
   } catch (error) {
     if (error instanceof JournalError) return json({ ok: false, error: error.message }, 400);

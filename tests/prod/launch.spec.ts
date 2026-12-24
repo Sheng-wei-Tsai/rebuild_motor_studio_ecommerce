@@ -68,3 +68,29 @@ test("public pages omit self ratings and fit the viewport", async ({ page, reque
     await checkWidth(page);
   }
 });
+
+test("posting stays shut to strangers and says so when the database is away", async ({ page, request }) => {
+  const base = Number(process.env.PW_PROD_PORT ?? 3117);
+  for (const path of ["/api/admin/vehicles", "/api/admin/devices"])
+    for (const [port, status] of [[base, 401], [base + 1, 503]])
+      expect((await request.get(`http://127.0.0.1:${port}${path}`)).status(), path).toBe(status);
+  expect((await request.get("/api/post")).status()).toBe(401);
+  expect((await request.post("/api/post", { data: { action: "publish", type: "used", id: "u-0000000000" } })).status()).toBe(401);
+  expect((await request.post("/api/post/photo?type=used&batch=x&day=2026-01-01&photo=x&index=0", { data: "x" })).status()).toBe(401);
+  for (const origin of ["https://elsewhere.example", "null"])
+    expect((await request.post("/api/post/login", { headers: { origin }, data: { secret: "12345678" } })).status()).toBe(403);
+  expect((await request.get("/api/cron/sync")).status()).toBeGreaterThanOrEqual(401);
+  expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /post");
+
+  await page.goto("/post");
+  await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(1);
+  await page.getByLabel("代碼").fill("12345678");
+  await page.getByRole("button", { name: "登入", exact: true }).click();
+  await expect(page.locator(".post-login [role=alert]")).toHaveText("網站暫時沒有回應，請稍後再試。");
+  await checkWidth(page);
+
+  // A bike that cannot be looked up is not reported as gone.
+  const bike = await request.get("/used-bikes/u-0123456789");
+  expect(bike.status()).toBe(200);
+  expect(await bike.text()).toContain("車輛資料暫時無法讀取");
+});

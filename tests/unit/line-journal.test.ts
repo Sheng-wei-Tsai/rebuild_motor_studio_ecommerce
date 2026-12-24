@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildDeterministicCopy, generateJournalCopy } from "@/lib/journal/copywriter";
 import { ImagePrivacyError, stripExifMetadata } from "@/lib/journal/exif";
@@ -36,11 +37,14 @@ function sign(body: string, key = CHANNEL_KEY) {
 
 type Call = { url: string; body: unknown };
 
-function mockTransport(image: Buffer = jpegWithMetadata()) {
+/** Each message is a different picture, as it is in real life; a repeated picture is dropped. */
+const pictureFor = (url: string) => jpegWithMetadata(url.includes("/302/") ? readFileSync("public/cases/valve-replacement/02.jpg") : realJpeg());
+
+function mockTransport(image?: Buffer) {
   const calls: Call[] = [];
   const transport = vi.fn(async (url: string, init: RequestInit) => {
     if (url.includes("/content")) {
-      return new Response(new Uint8Array(image), { status: 200, headers: { "content-type": "image/jpeg" } });
+      return new Response(new Uint8Array(image ?? pictureFor(url)), { status: 200, headers: { "content-type": "image/jpeg" } });
     }
     calls.push({ url, body: init.body ? JSON.parse(String(init.body)) : null });
     return new Response("{}", { status: 200 });
@@ -396,7 +400,6 @@ describe("LINE webhook", () => {
     const postbacks = footer.filter((b) => b.action.type === "postback").map((b) => b.action.data!);
     expect(postbacks.map((d) => new URLSearchParams(d).get("action"))).toEqual([
       "publish_web",
-      "publish_all",
       "regenerate",
       "cancel",
     ]);
@@ -410,12 +413,13 @@ describe("LINE webhook", () => {
     expect((await listPublishedPosts()).some((p) => p.id === draftId)).toBe(false);
 
     await handleLineWebhook(
-      webhookRequest([event({ type: "postback", source: owner, postback: { data: postbacks[1] } })]),
+      webhookRequest([event({ type: "postback", source: owner, postback: { data: postbacks[0] } })]),
       { transport },
     );
     const live = await getPublishedPostBySlug(draft!.slug!);
     expect(live?.status).toBe("published");
-    expect(live?.igStatus).toBe("pending");
+    // Instagram is not connected, so there was no button for it and nothing waits for it.
+    expect(live?.igStatus).toBe("not_configured");
     expect(live?.plateChecked).toBe(true);
     expect((await listPublishedPosts())[0].id).toBe(draftId);
     expect(JSON.stringify(replies()[2])).toContain(`https://haofada.test/journal/${draft!.slug}`);
