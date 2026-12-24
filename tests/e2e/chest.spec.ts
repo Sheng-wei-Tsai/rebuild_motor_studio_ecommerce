@@ -29,15 +29,15 @@ test.describe("live scene", () => {
     await live(page);
     const box = (await front(page, "repair").boundingBox())!;
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-    const pull = async (by: number) => {
+    const pull = async (by: number, steps = 8) => {
       await page.mouse.move(x, y);
       await page.mouse.down();
-      await page.mouse.move(x, y + by, { steps: 8 });
+      await page.mouse.move(x, y + by, { steps });
       await page.mouse.up();
     };
     await pull(24);
     await expect(drawer(page, "repair")).not.toHaveAttribute("open");
-    await pull(240);
+    await pull(240, 2); // quick: the mouse has left the front before it reports a move
     await expect(drawer(page, "repair")).toHaveAttribute("open");
     await expect(drawer(page, "repair").getByRole("link", { name: "預約修車" })).toHaveAttribute("href", "/booking?service=repair");
     expect(errors).toEqual([]);
