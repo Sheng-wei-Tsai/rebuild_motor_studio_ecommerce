@@ -21,7 +21,7 @@ const photos: Record<string, { photo: (typeof shopPhotos)[keyof typeof shopPhoto
 export default function ServicesPage() {
   return (
     <>
-      <section className="wall services-head">
+      <section className="wall lit services-head">
         <div className="container page-head">
           <LetteredHeading id="services" text="服務項目" />
           <div>

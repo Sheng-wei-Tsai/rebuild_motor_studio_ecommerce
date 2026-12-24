@@ -1,7 +1,7 @@
-.bay {background:radial-gradient(56% 70% at 26% 12%,#a7a69f80,#fff0 75%),url(/assets/wall.webp) 0 0/150px,var(--wall)}
 .bay .container {display:grid;gap:26px clamp(36px,5vw,84px);align-items:end;padding-block:clamp(36px,5vw,80px) clamp(30px,4vw,56px)}
 .bay .button-row {margin-top:20px}
 .bay-floor {display:block;width:100%;height:clamp(170px,21vw,320px)}
+.bay-floor text {font-family:var(--head);font-size:112px;letter-spacing:.06em}
 @media (min-width:900px) {.bay .container {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 
 .old-vespa {overflow:hidden}
@@ -15,6 +15,7 @@
   .old-vespa img {width:100%;margin:0}
 }
 
+.bikes-sale {padding-block:clamp(48px,6vw,96px)}
 .bike-list {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:40px 28px}
 .bike-item {display:grid;gap:4px;align-content:start;text-decoration:none}
 .bike-item > div {padding:28px;background:linear-gradient(#e9e6dc 0 72%,#d5d1c5 72%)}

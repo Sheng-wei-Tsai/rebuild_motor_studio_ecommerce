@@ -36,7 +36,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
   const shown = active ? posts.filter((p) => p.serviceTags.includes(active)) : posts;
   return (
     <>
-      <section className="wall journal-head">
+      <section className="wall lit journal-head">
         <div className="container">
           <LetteredHeading id="journal" text="今天，在天母修了什麼" />
           <div>

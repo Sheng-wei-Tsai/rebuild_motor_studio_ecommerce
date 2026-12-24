@@ -1,5 +1,4 @@
 /* The job sheet, clipped up on the shop wall beside the door. */
-.booking,.booking-status {background:radial-gradient(50% 60% at 22% 4%,#b4b0a5a6,#fff0 76%),url(/assets/wall.webp) 0 0/150px,var(--wall)}
 .booking > .container {display:grid;gap:44px clamp(40px,6vw,110px);padding-block:clamp(34px,5vw,76px) clamp(56px,7vw,110px)}
 .booking-head p {margin-top:22px;max-width:30em}
 .booking-head p a {font-weight:700;white-space:nowrap}

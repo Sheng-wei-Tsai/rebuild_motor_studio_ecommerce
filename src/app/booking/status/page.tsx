@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 // The link's key sits after "#", so the server never receives it with the page request.
 export default function BookingStatusPage() {
   return (
-    <section className="wall booking-status">
+    <section className="wall lit booking-status">
       <div className="container">
         <LetteredHeading id="status" text="我的預約" />
         <BookingStatusPanel />
