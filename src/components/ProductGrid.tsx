@@ -11,7 +11,7 @@ export function ProductGrid() {
   const names = products.filter((p) => picked.includes(p.id)).map((p) => p.nameCn);
 
   return (
-    <div className="parts">
+    <div className="parts enamel">
       {categories.map((category) => (
         <fieldset key={category}>
           <legend>{category}</legend>

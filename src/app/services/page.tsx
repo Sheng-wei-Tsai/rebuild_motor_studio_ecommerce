@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
+import { LetteredHeading } from "@/components/Lettering";
 import { ShopPhoto } from "@/components/Photos";
-import { services } from "@/lib/data";
+import { chestDrawers } from "@/lib/chest";
 import { shopPhotos } from "@/lib/photos";
 import "./services.css";
 
@@ -10,45 +12,55 @@ export const metadata: Metadata = {
   description: "好發達車業提供機車保養、維修、排氣定檢、道路救援、二手車買賣與老偉士專修。",
 };
 
-// Grouped by why someone comes in, not by department.
-const groups = [
-  { id: "daily", title: "日常保養與維修", photo: shopPhotos.bay, caption: "排氣檢驗設備和工作區在同一個空間。", ids: ["maintenance", "repair", "emission-test", "roadside"] },
-  { id: "old", title: "老車整修", photo: shopPhotos.exhaust, caption: "師傅在店裡修偉士牌。", ids: ["vespa-specialist", "two-stroke-overhaul"] },
-  { id: "errands", title: "買賣、托運與保險", ids: ["used-bike-trade", "transport", "insurance"] },
-];
+// The owner's own photos, beside the two jobs they show.
+const photos: Record<string, { photo: (typeof shopPhotos)[keyof typeof shopPhotos]; caption: string }> = {
+  "emission-test": { photo: shopPhotos.bay, caption: "店內的排氣檢驗設備與工作區。" },
+  "vespa-specialist": { photo: shopPhotos.exhaust, caption: "師傅在店裡修偉士牌。" },
+};
 
 export default function ServicesPage() {
   return (
     <>
-      <section className="container page-head">
-        <h1>服務項目</h1>
-        <p>從通勤車保養到老車整修，全品牌均可服務。所列時間為預估，費用於檢查車況後報價。</p>
-        <p>不確定該做哪一項？先看<Link href="/guide">天母騎士的保養指南</Link>，或用<Link href="/check">車款規格與症狀快篩</Link>找方向。</p>
+      <section className="wall services-head">
+        <div className="container page-head">
+          <LetteredHeading id="services" text="服務項目" />
+          <div>
+            <p>從通勤車保養到老車整修，全品牌均可服務。所列時間為預估，費用於檢查車況後報價。</p>
+            <p>不確定該做哪一項？先看<Link href="/guide">天母騎士的保養指南</Link>，或用<Link href="/check">車款規格與症狀快篩</Link>找方向。</p>
+          </div>
+        </div>
       </section>
-      <div className="container service-groups">
-        {groups.map(({ id, title, photo, caption, ids }) => (
-          <section key={id} aria-labelledby={id} className={photo ? "service-group has-photo" : "service-group"}>
-            <div>
-              <h2 id={id}>{title}</h2>
-              <ul>
-                {ids.flatMap((s) => services.find((x) => x.id === s) ?? []).map((s) => (
-                  <li key={s.id}>
-                    <h3>{s.plainName}</h3>
+      {/* The whole chest with every drawer out: same order, same tools as on the home page. */}
+      <div className="lacquer trays">
+        {chestDrawers.map((d, i) => {
+          const single = d.services.length === 1;
+          const extra = photos[d.id];
+          return (
+            <section key={d.id} id={d.id} className={extra ? "tray has-photo" : "tray"} aria-labelledby={`${d.id}-name`}>
+              <Image className="tray-picture" src={`/chest/open-${d.id}-wide.webp`} alt="" width={1462} height={1125}
+                sizes="(max-width: 899px) 100vw, 52vw" loading={i ? "lazy" : "eager"} />
+              <div className="tray-text">
+                <h2 id={`${d.id}-name`}>{d.name}</h2>
+                {d.services.map((s) => (
+                  <div className="tray-service" key={s.id}>
+                    {!single && <h3>{s.plainName}</h3>}
                     <p>{s.description}</p>
-                    <p className="service-facts"><span>{s.duration}</span><span>{s.price}</span></p>
-                    <Link className="button button-plain" href={`/booking?service=${s.id}`} aria-label={`預約${s.plainName}`}>預約</Link>
-                  </li>
+                    <p className="figures"><span>{s.duration}</span><span>{s.price}</span></p>
+                    <Link className={single ? "button" : "button button-plain"} href={`/booking?service=${s.id}`}>預約{s.plainName}</Link>
+                  </div>
                 ))}
-              </ul>
-            </div>
-            {photo && (
-              <figure className="photo">
-                <ShopPhoto photo={photo} sizes="(max-width:899px) 80vw, 340px" />
-                <figcaption>{caption}</figcaption>
-              </figure>
-            )}
-          </section>
-        ))}
+                <p className="tray-tools">抽屜裡：{d.tools.map((t) => t.name).join("、")}。</p>
+              </div>
+              {extra && (
+                <figure className="photo">
+                  <ShopPhoto photo={extra.photo} sizes="(max-width:899px) 70vw, 280px" />
+                  <figcaption>{extra.caption}</figcaption>
+                </figure>
+              )}
+            </section>
+          );
+        })}
+        <p className="container trays-note">抽屜與工具為 3D 示意圖，非本店實際工具的照片。</p>
       </div>
     </>
   );

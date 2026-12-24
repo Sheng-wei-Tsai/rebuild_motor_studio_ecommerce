@@ -3,9 +3,6 @@
 .precision .container {display:grid;gap:56px clamp(28px,4vw,72px)}
 .precision h2 {width:min(300px,70%)}
 .precision-text p {margin-top:26px;max-width:30em;font-size:1.125rem;color:var(--fg-2)}
-.photo {margin:0}
-.photo img {display:block;width:100%;height:auto}
-.photo figcaption {margin-top:10px;color:var(--fg-2);font-size:.9375rem;line-height:1.6}
 .precision-photo {margin-top:32px;max-width:420px}
 .instrument {display:flex;flex-direction:column;min-width:0;margin:0}
 .instrument-stage {position:relative;touch-action:pan-y;user-select:none}

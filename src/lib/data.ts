@@ -359,8 +359,8 @@ export const newBikes: NewBike[] = [
     brand: "SYM", brandCn: "三陽",
     model: "Fiddle LT 115", nameCn: "Fiddle LT 115 輕鬆騎", type: "scooter",
     displacementCc: 115, year: 2025,
-    imageUrl: "/bikes/sym-fiddle-lt-115/main.webp",
-    frames360: [0,1,2,3,4,5,6,7,8,9].map(i => `/bikes/sym-fiddle-lt-115/360/${i}.webp`),
+    imageUrl: "/bikes/sym-fiddle-lt-115/360/0.webp",
+    frames360: null, // its other pictures are adverts, not a turntable
     officialPageUrl: "https://tw.sym-global.com/fiddle-lt",
     tags: ["輕量", "通勤", "CBS2.0"],
   },

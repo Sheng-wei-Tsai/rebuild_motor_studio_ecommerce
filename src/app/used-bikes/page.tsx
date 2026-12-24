@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LetteredHeading } from "@/components/Lettering";
 import { ShopPhoto } from "@/components/Photos";
 import { BikeCard } from "@/components/BikeCard";
 import { cases } from "@/lib/cases-data";
 import { shopInfo, usedBikes } from "@/lib/data";
-import { casePhoto, shopPhotos } from "@/lib/photos";
+import { shopPhotos } from "@/lib/photos";
 import "./used-bikes.css";
 
 export const metadata: Metadata = {
@@ -17,50 +18,56 @@ const vespaWork = cases.filter((c) => c.category === "vespa-gts300");
 export default function UsedBikesPage() {
   return (
     <>
-      <section className="container page-head">
-        <h1>二手車</h1>
-        {usedBikes.length ? (
-          <p>以下為門市確認過的車輛。看車前請先來電，確認車輛還在店裡。</p>
-        ) : (
-          <>
-            <p>目前庫存請洽門市。告訴我們想找的車款、年份與預算，由門市回覆是否有合適的車。有車要賣，也可以先說車型、年份和里程。</p>
-            <div className="button-row">
-              <a className="button button-call" href={shopInfo.telHref}>致電 {shopInfo.phone}</a>
-              <Link className="button button-plain" href="/booking?service=used-bike-trade">整理買賣需求</Link>
-            </div>
-          </>
+      <section className="wall bay">
+        <div className="container">
+          <LetteredHeading id="used" text="二手車" />
+          <div>
+            {usedBikes.length ? (
+              <p>以下為門市確認過的車輛。看車前請先來電，確認車輛還在店裡。</p>
+            ) : (
+              <>
+                <p>目前庫存請洽門市。告訴我們想找的車款、年份與預算，由門市回覆是否有合適的車。有車要賣，也可以先說車型、年份和里程。</p>
+                <div className="button-row">
+                  <a className="button button-call" href={shopInfo.telHref}>致電 {shopInfo.phone}</a>
+                  <Link className="button button-plain" href="/booking?service=used-bike-trade">整理買賣需求</Link>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+        {/* An empty, marked-out parking bay: there is nothing on sale here that the shop has not confirmed. */}
+        {!usedBikes.length && (
+          <svg className="bay-floor" viewBox="0 0 1440 300" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+            <path d="M0 0h1440v300H0z" fill="#4b4c4d" />
+            <path d="M0 0h1440v26H0z" fill="#00000038" />
+            <g fill="#e9e6dc" opacity=".88">
+              <path d="M452 46h18L352 300h-32zM970 46h18l132 254h-32zM452 46h536l5 9H448zM711 46h18v254h-24z" />
+              <path d="M205 46h16L28 300H-8zM1219 46h16l213 254h-36z" opacity=".5" />
+            </g>
+          </svg>
         )}
       </section>
       {usedBikes.length > 0 && (
-        <section className="container block bike-list" aria-label="二手車列表">
-          {usedBikes.map((bike) => <BikeCard key={bike.id} bike={bike} />)}
+        <section className="enamel block" aria-label="二手車列表">
+          <div className="container bike-list">{usedBikes.map((bike) => <BikeCard key={bike.id} bike={bike} />)}</div>
         </section>
       )}
-      <section className="block floor" aria-labelledby="old-vespa">
-        <div className="container old-vespa">
+      <section className="lacquer old-vespa" aria-labelledby="old-vespa">
+        <div className="container">
+          <ShopPhoto photo={shopPhotos.exhaust} sizes="(max-width:899px) 100vw, 560px" />
           <div>
-            <h2 id="old-vespa">家裡有一台老偉士？</h2>
+            <h2 id="old-vespa"><span className="phrase">家裡有一台</span><span className="phrase">老偉士？</span></h2>
             <p>整車翻修、鈑金、烤漆與機械重整，都先看過實車再報價。</p>
             <div className="button-row">
               <Link className="button" href="/booking?service=vespa-specialist">詢問老偉士整修</Link>
             </div>
-            <p><Link className="text-link" href="/guide/vespa-classic-repair-taipei">先看老偉士整修指南</Link></p>
-            <h3>施工案例</h3>
-            <ul>
+            <ul className="fronts">
               {vespaWork.map((c) => (
-                <li key={c.id}>
-                  <Link href={`/cases?work=${c.id}`}>
-                    <ShopPhoto photo={casePhoto(c.featured[0], "")} sizes="110px" />
-                    <span>{c.title}</span>
-                  </Link>
-                </li>
+                <li key={c.id}><Link className="front" href={`/cases?work=${c.id}`}>{c.title}<small>{c.images.length} 張施工照片</small></Link></li>
               ))}
+              <li><Link className="front" href="/guide/vespa-classic-repair-taipei">老偉士整修指南</Link></li>
             </ul>
           </div>
-          <figure className="photo">
-            <ShopPhoto photo={shopPhotos.exhaust} sizes="(max-width:799px) 100vw, 480px" />
-            <figcaption>師傅在店裡修偉士牌。</figcaption>
-          </figure>
         </div>
       </section>
     </>

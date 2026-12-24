@@ -1,18 +1,32 @@
-.new-bikes {padding-bottom:clamp(48px,6.5vw,88px)}
-.new-bikes h2 {margin:44px 0 18px}
-.new-bikes h2 small {margin-left:8px;color:var(--text-2);font:400 1rem var(--body)}
-.new-bikes ul {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:32px 24px;margin:0;padding:0;list-style:none}
+/* One bike under the lights, on the shop's floor; drag to walk round it */
+.showroom {overflow:hidden;background:linear-gradient(#0000 0 calc(100% - 150px),#0003 calc(100% - 150px),#0000 calc(100% - 128px)),radial-gradient(46% 70% at 70% 34%,#c9c4b7b3,#fff0 78%),url(/assets/wall.webp) 0 0/150px,linear-gradient(var(--wall) 0 calc(100% - 150px),#4b4c4d calc(100% - 150px))}
+.showroom .container {display:grid;gap:8px clamp(30px,4vw,70px);align-items:center;padding-block:clamp(34px,4.5vw,68px) 20px}
+.showroom h1 {max-width:min(440px,72vw)}
+.showroom p {margin-top:22px;max-width:28em}
+.showroom .button-row {margin-top:20px}
+.showroom figure {position:relative;margin:0}
+.showroom .viewer360 {aspect-ratio:1;max-height:560px;margin-inline:auto}
+.showroom .viewer360 img {width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 26px 18px #0008)}
+.showroom figcaption {text-align:center;font-family:var(--head);font-size:1.5rem;letter-spacing:.04em}
+.showroom .viewer360 span {right:50%;translate:50% 0;bottom:4%;padding:4px 12px;color:var(--chalk)}
+@media (min-width:900px) {.showroom .container {grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}}
+
+.new-bikes {padding-block:clamp(26px,3vw,44px) clamp(56px,7vw,110px)}
+.new-bikes h2 {display:flex;align-items:baseline;gap:18px;margin:clamp(44px,5vw,76px) 0 20px;padding-bottom:6px;border-bottom:3px solid var(--ink);font-size:clamp(3rem,2.2rem + 3vw,5rem);line-height:1.1}
+.new-bikes h2 small {font-size:1.5rem;color:var(--fg-2)}
+.new-bikes ul {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:40px 22px;margin:0;padding:0;list-style:none}
 .new-bike {min-width:0}
-.new-bike-image {aspect-ratio:4/3;padding:12px;background:var(--floor)}
-.new-bike-image img {display:block;width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+.new-bike-image {aspect-ratio:4/3;padding:10px;background:radial-gradient(60% 13% at 50% 86%,#00000047,#0000),linear-gradient(#e9e6dc 0 72%,#d5d1c5 72%)}
+.new-bike-image img {display:block;width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;transition:transform .7s var(--glide)}
 .new-bike-image .flip {transform:scaleX(-1)}
-.new-bike h3 {margin-top:12px}
-.new-bike p {color:var(--text-2);font-size:1rem}
+.new-bike-image:hover img:not(.flip) {transform:scale(1.05)}
+.new-bike h3 {margin-top:12px;font-size:1.625rem}
+.new-bike p {color:var(--fg-2);font-size:1rem}
 .viewer360 {position:relative;height:100%;cursor:grab;touch-action:pan-y;user-select:none}
 .viewer360:active {cursor:grabbing}
-.viewer360 span {position:absolute;right:0;bottom:-4px;color:var(--text-2);font-size:.8125rem;pointer-events:none}
+.viewer360 span {position:absolute;right:0;bottom:-4px;color:var(--fg-2);font-size:.8125rem;pointer-events:none}
 @media (max-width:599px) {
-  .new-bikes ul {grid-template-columns:1fr 1fr;gap:26px 14px}
-  .new-bike-image {padding:6px}
-  .new-bike h3 {font-size:1.0625rem}
+  .new-bikes ul {grid-template-columns:1fr 1fr;gap:26px 12px}
+  .new-bike-image {padding:4px}
+  .new-bike h3 {font-size:1.3125rem}
 }

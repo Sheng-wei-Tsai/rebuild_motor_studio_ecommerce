@@ -2,7 +2,7 @@ import Image from "next/image";
 import type { CSSProperties } from "react";
 import type { Photo } from "@/lib/photos";
 
-type Props = { photos: Photo[]; className?: string; sizes: string; eager?: boolean };
+type Props = { photos: Photo[]; sizes: string };
 
 /** One photo from lib/photos, with its real size and description. */
 export function ShopPhoto({ photo, sizes, loading }: { photo: Photo; sizes: string; loading?: "eager" }) {
@@ -10,12 +10,12 @@ export function ShopPhoto({ photo, sizes, loading }: { photo: Photo; sizes: stri
 }
 
 /** Photos side by side at the same height, uncropped. */
-export function PhotoRow({ photos, className = "", sizes, eager }: Props) {
+export function PhotoRow({ photos, sizes }: Props) {
   return (
-    <div className={`photo-row ${className}`}>
+    <div className="photo-row">
       {photos.map((p) => (
         <div key={p.src} style={{ "--r": p.width / p.height } as CSSProperties}>
-          <ShopPhoto photo={p} sizes={sizes} loading={eager ? "eager" : undefined} />
+          <ShopPhoto photo={p} sizes={sizes} />
         </div>
       ))}
     </div>
