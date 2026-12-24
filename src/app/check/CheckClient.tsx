@@ -66,7 +66,7 @@ function Result({ result }: { result: CheckResult }) {
   const compact = catalog.specs.reduce((n, g) => n + g.rows.length, 0) > 8;
 
   return (
-    <section className="check-result" aria-labelledby="check-result-title">
+    <section className="check-result pad enamel" aria-labelledby="check-result-title">
       <header className={`check-verdict check-${urgency.level}`}>
         <span className="check-badge">{urgency.label}</span>
         <h2 id="check-result-title" ref={heading} tabIndex={-1}>
@@ -211,7 +211,7 @@ export function CheckClient() {
         </fieldset>
 
         <fieldset>
-          <legend>目前里程（選填）</legend>
+          <legend>目前里程<small>選填</small></legend>
           <div className="check-options">
             {MILEAGE_PRESETS.map((n, i) => (
               <button key={n} type="button" aria-pressed={km === String(n)} onClick={() => setKm(km === String(n) ? "" : String(n))}>
@@ -220,7 +220,7 @@ export function CheckClient() {
               </button>
             ))}
           </div>
-          <label className="field">
+          <label className="field check-odometer">
             里程（km）
             <input
               inputMode="numeric"
@@ -234,7 +234,7 @@ export function CheckClient() {
         </fieldset>
 
         <fieldset>
-          <legend>症狀（可複選）</legend>
+          <legend>症狀<small>可複選</small></legend>
           <div className="check-options">
             {SYMPTOMS.map((s) => (
               <label key={s}>
@@ -276,7 +276,7 @@ export function CheckClient() {
       {result ? (
         <Result result={result} />
       ) : (
-        <aside className="check-empty">
+        <aside className="check-empty pad enamel">
           <h2>你會看到</h2>
           <ul className="check-list">
             <li>3 個常見可能原因，以及現場會怎麼檢查</li>

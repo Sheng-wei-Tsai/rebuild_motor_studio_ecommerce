@@ -136,7 +136,8 @@ export default async function GuidePage({ params }: Props) {
       ))}
       <TrackView event="guide_view" />
       <article>
-        <header className="container guide-head">
+        <header className="wall guide-head">
+          <div className="container">
           <nav className="guide-crumbs" aria-label="頁面路徑">
             <Link href="/">首頁</Link>
             <Link href="/guide">保養指南</Link>
@@ -158,8 +159,11 @@ export default async function GuidePage({ params }: Props) {
               </TrackedLink>
             )}
           </div>
+          </div>
         </header>
-        <div className="container guide-body">
+        <div className="enamel">
+          <div className="container guide-body">
+            <div className="guide-text">
             {guide.sections.map((s) => (
               <section key={s.heading}>
                 <h2>{s.heading}</h2>
@@ -174,7 +178,10 @@ export default async function GuidePage({ params }: Props) {
               </section>
             ))}
 
-            <section aria-labelledby="guide-checklist">
+            </div>
+
+            <section className="guide-board" aria-labelledby="guide-checklist">
+              <div className="pad">
               <h2 id="guide-checklist">檢查清單</h2>
               <dl className="guide-checklist">
                 {guide.checklist.map((c) => (
@@ -184,6 +191,7 @@ export default async function GuidePage({ params }: Props) {
                   </div>
                 ))}
               </dl>
+              </div>
             </section>
 
             {rows.length > 0 && <PartsTable guide={guide} rows={rows} />}
@@ -213,7 +221,7 @@ export default async function GuidePage({ params }: Props) {
               </section>
             ) : null}
 
-            <section aria-labelledby="guide-journal">
+            <section className="guide-half" aria-labelledby="guide-journal">
               <h2 id="guide-journal">相關施工實拍</h2>
               {posts.length > 0 ? (
                 <ul className="guide-links">
@@ -234,7 +242,7 @@ export default async function GuidePage({ params }: Props) {
               </Link>
             </section>
 
-            <section aria-labelledby="guide-related">
+            <section className="guide-half" aria-labelledby="guide-related">
               <h2 id="guide-related">延伸閱讀</h2>
               <ul className="guide-links">
                 {others.map((g) => (
@@ -244,6 +252,7 @@ export default async function GuidePage({ params }: Props) {
                 ))}
               </ul>
             </section>
+          </div>
         </div>
       </article>
       <JournalCta service={guide.serviceId} />

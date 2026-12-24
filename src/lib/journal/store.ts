@@ -77,7 +77,7 @@ const SEED_POSTS: { id: string; date: string; notes: string; folder: string; fil
     id: "jd_seed_vespa_gts300",
     date: "2026-11-14",
     folder: "vespa-gts300-major-service",
-    files: ["01.jpg", "04.jpg", "07.jpg", "10.jpg", "13.jpg"],
+    files: ["04.jpg", "05.jpg", "07.jpg", "10.jpg", "13.jpg"], // 01.jpg shows a (scribbled over) plate
     notes:
       "偉士牌 GTS300 大保養，含冷卻液排放補充、機油濾芯更換、空氣濾清器更換。\n傳動系統保養：普利珠、傳動皮帶、滾輪組檢查與更換，前後煞車油更換。\n作業後完整路試，確認各系統正常運作。",
   },

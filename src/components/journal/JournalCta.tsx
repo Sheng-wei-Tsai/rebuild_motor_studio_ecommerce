@@ -10,7 +10,7 @@ export function lineAddFriendUrl(): string | null {
 export function JournalCta({ service }: { service?: string }) {
   const lineUrl = lineAddFriendUrl();
   return (
-    <section className="visit" aria-labelledby="visit-title">
+    <section className="steel closing" aria-labelledby="visit-title">
       <div className="container">
         <div>
           <h2 id="visit-title">車子要保養或修理</h2>
