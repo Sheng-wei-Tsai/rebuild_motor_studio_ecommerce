@@ -584,6 +584,8 @@ export async function getOrCreateTodayDraft(input: {
   ownerRef: string;
   batchDate?: string;
   now?: Date;
+  /** One draft for this owner and day, whatever became of it: a late retry must not start a second one. */
+  once?: boolean;
 }): Promise<JournalDraft> {
   const batchDate = input.batchDate ?? taipeiDate(input.now);
   const b = backend();
@@ -591,7 +593,7 @@ export async function getOrCreateTodayDraft(input: {
     const id = draftIdFor(`${input.source}|${input.ownerRef}`, batchDate, n);
     const existing = await b.getDraft(id);
     if (existing) {
-      if (ACTIVE.includes(existing.status)) return existing;
+      if (input.once || ACTIVE.includes(existing.status)) return existing;
       continue;
     }
     const at = new Date().toISOString();
@@ -623,7 +625,7 @@ export async function getOrCreateTodayDraft(input: {
     };
     if (await b.tryInsertDraft(fresh)) return fresh;
     const raced = await b.getDraft(id);
-    if (raced && ACTIVE.includes(raced.status)) return raced;
+    if (raced && (input.once || ACTIVE.includes(raced.status))) return raced;
   }
   throw new JournalError("invalid_state", "今天的草稿數量已達上限。");
 }
@@ -786,6 +788,24 @@ export async function appendNoteAndGeneratePreview(
   if (options.bikeModel?.trim()) patch.bikeModel = options.bikeModel.trim().slice(0, 40);
   if (Object.keys(patch).length) draft = await backend().saveDraft(draftId, patch);
   return applyCopy(draft);
+}
+
+/** The phone page sends its whole form each time: this replaces the note instead of adding to it. */
+export async function rewriteDraft(
+  draftId: string,
+  input: { note: string; bikeModel?: string; genuineParts?: unknown; manualRef?: unknown },
+): Promise<JournalDraft> {
+  const draft = await requireDraft(draftId);
+  if (!ACTIVE.includes(draft.status)) throw new JournalError("invalid_state", "這份草稿已發布或取消。");
+  const note = input.note.trim().slice(0, 2000);
+  const said = readNoteFields(note);
+  const patch: DraftPatch = {
+    rawNotes: note,
+    bikeModel: (input.bikeModel ?? "").trim().slice(0, 40),
+    genuineParts: mergeParts(cleanParts(input.genuineParts) ?? draft.genuineParts, said.genuineParts),
+    manualRef: said.manualRef ?? (input.manualRef === undefined ? draft.manualRef : (cleanManual(input.manualRef) ?? null)),
+  };
+  return applyCopy((await backend().transition(draftId, ACTIVE, patch)) ?? draft);
 }
 
 /** "✏️ 重新整理文案": cycles to the next title variant. */

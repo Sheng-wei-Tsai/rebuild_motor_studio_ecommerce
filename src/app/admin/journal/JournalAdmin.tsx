@@ -4,20 +4,30 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { buildGbpPost, buildThreadsPost } from "@/lib/journal/copywriter";
 import type { JournalDraft } from "@/lib/journal/types";
+import { shrink } from "@/app/post/upload";
 import "./journal-admin.css";
 
+/** `seen`: fingerprint of the photos on screen. Publishing sends it back. */
+type Listed = JournalDraft & { seen: string };
 type Mode = "token" | "demo" | "unavailable";
 type Load =
   | { state: "loading" }
   | { state: "login"; mode: Mode }
   | { state: "unavailable" }
-  | { state: "ready"; mode: Mode; storage: string; drafts: JournalDraft[] };
+  | { state: "ready"; mode: Mode; storage: string; instagram: boolean; drafts: Listed[]; igErrors: Record<string, string> };
 
 const statusName: Record<JournalDraft["status"], string> = {
   collecting: "收集中",
   preview_ready: "待發布",
   published: "已發布",
   cancelled: "已取消",
+};
+const igName: Record<JournalDraft["igStatus"], string> = {
+  not_configured: "沒有發",
+  pending: "排隊中",
+  published: "已發布",
+  skipped: "略過",
+  failed: "沒有成功",
 };
 const sourceName: Record<JournalDraft["source"], string> = {
   line: "LINE 傳圖",
@@ -38,7 +48,7 @@ async function api(method: string, body?: unknown) {
   return { res, data };
 }
 
-function readAsBase64(file: File): Promise<string> {
+function readAsBase64(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
@@ -57,7 +67,7 @@ export function JournalAdmin({ focus, bookingUrl }: { focus?: string; bookingUrl
     const { res, data } = await api("GET");
     if (res.status === 503) return setLoad({ state: "unavailable" });
     if (res.status === 401) return setLoad({ state: "login", mode: data.mode });
-    setLoad({ state: "ready", mode: data.mode, storage: data.storage, drafts: data.drafts });
+    setLoad({ state: "ready", mode: data.mode, storage: data.storage, instagram: data.instagram, drafts: data.drafts, igErrors: data.igErrors });
   }, []);
 
   useEffect(() => {
@@ -77,7 +87,7 @@ export function JournalAdmin({ focus, bookingUrl }: { focus?: string; bookingUrl
       setProblem(data.error ?? "操作失敗");
       return null;
     }
-    setNotice(done);
+    setNotice(data.message ?? done);
     await refresh();
     if (data.draft?.id) setSelected(data.draft.id);
     return data;
@@ -144,6 +154,7 @@ export function JournalAdmin({ focus, bookingUrl }: { focus?: string; bookingUrl
           <Link className="action" href="/journal">
             看官網日誌 →
           </Link>
+          <Link href="/admin/vehicles">二手車、新車、手機登入</Link>
           <button type="button" onClick={() => act({ action: "logout" }, "已登出")}>
             登出
           </button>
@@ -183,7 +194,7 @@ export function JournalAdmin({ focus, bookingUrl }: { focus?: string; bookingUrl
             onUpload={(body) => act({ action: "upload", ...body }, "已建立草稿並產生文案。")}
           />
         </aside>
-        {current ? <DraftEditor key={current.id + current.updatedAt} draft={current} act={act} bookingUrl={bookingUrl} /> : <p>沒有草稿。</p>}
+        {current ? <DraftEditor key={current.id + current.updatedAt} draft={current} act={act} bookingUrl={bookingUrl} instagram={load.instagram} igError={load.igErrors[current.id]} /> : <p>沒有草稿。</p>}
       </div>
     </div>
   );
@@ -193,8 +204,12 @@ function DraftEditor({
   draft,
   act,
   bookingUrl,
+  instagram,
+  igError,
 }: {
-  draft: JournalDraft;
+  draft: Listed;
+  instagram: boolean;
+  igError?: string;
   act: (body: Record<string, unknown>, done: string, method?: string) => Promise<unknown>;
   bookingUrl: string;
 }) {
@@ -203,6 +218,8 @@ function DraftEditor({
   const [body, setBody] = useState(draft.bodyMarkdown);
   const [caption, setCaption] = useState(draft.igCaption);
   const [hashtags, setHashtags] = useState(draft.igHashtags.join(" "));
+  const [parts, setParts] = useState(draft.genuineParts.map((p) => [p.name, p.partNo].filter(Boolean).join(" ")).join("\n"));
+  const [manual, setManual] = useState({ title: draft.manualRef?.title ?? "", url: draft.manualRef?.url ?? "" });
   const [gbp, setGbp] = useState(() => buildGbpPost(draft, { bookingUrl }));
   const [threads, setThreads] = useState(() => buildThreadsPost(draft));
   const [copied, setCopied] = useState("");
@@ -217,6 +234,12 @@ function DraftEditor({
     bodyMarkdown: body,
     igCaption: caption,
     igHashtags: hashtags.split(/\s+/).filter(Boolean),
+    // 「機油濾芯 15410-ABC」: a last word with a digit and no Chinese is the part number.
+    genuineParts: parts.split("\n").map((l) => {
+      const m = /^(.+?)\s+([A-Za-z0-9-]*\d[A-Za-z0-9-]*)$/.exec(l.trim());
+      return m ? { name: m[1], partNo: m[2] } : { name: l.trim() };
+    }),
+    manualRef: manual.title.trim() ? manual : null,
   });
   const save = () => act(fields(), "已儲存修改。", "PATCH");
 
@@ -240,14 +263,16 @@ function DraftEditor({
       <div className="jadmin-head">
         <span className={`jadmin-status s-${draft.status}`}>{statusName[draft.status]}</span>
         <small>
-          {draft.batchDate}・{sourceName[draft.source]}・IG：{draft.igStatus}
+          {draft.batchDate}・{sourceName[draft.source]}・IG：{igName[draft.igStatus]}
         </small>
         {published && draft.slug && (
           <Link href={`/journal/${draft.slug}`} target="_blank">
             /journal/{draft.slug} ↗
           </Link>
         )}
+        {draft.igPermalink && <a href={draft.igPermalink} target="_blank" rel="noopener noreferrer">IG 貼文 ↗</a>}
       </div>
+      {igError && <p className="jadmin-problem">IG：{igError}</p>}
 
       <div className="jadmin-photos">
         {draft.photos.map((p, i) => (
@@ -260,6 +285,11 @@ function DraftEditor({
               {editable && !published && (
                 <button type="button" onClick={() => act({ action: "remove_photo", id: draft.id, photoId: p.id }, "已移除照片。")}>
                   移除
+                </button>
+              )}
+              {editable && i > 0 && (
+                <button type="button" onClick={() => act({ action: "cover", id: draft.id, photoId: p.id }, "已改封面。")}>
+                  當封面
                 </button>
               )}
             </figcaption>
@@ -292,6 +322,18 @@ function DraftEditor({
       <label>
         內文（Markdown）
         <textarea rows={10} value={body} onChange={(e) => setBody(e.target.value)} disabled={!editable} />
+      </label>
+      <label>
+        原廠零件（一行一個，可加料號；只寫真的用了的）
+        <textarea rows={2} value={parts} placeholder="機油濾芯 15410-XXX-000" onChange={(e) => setParts(e.target.value)} disabled={!editable} />
+      </label>
+      <label>
+        依哪本原廠手冊施工（可空白）
+        <input value={manual.title} onChange={(e) => setManual({ ...manual, title: e.target.value })} disabled={!editable} />
+      </label>
+      <label>
+        手冊網址（可空白，https 開頭）
+        <input value={manual.url} onChange={(e) => setManual({ ...manual, url: e.target.value })} disabled={!editable} />
       </label>
       <label>
         IG 文案
@@ -332,6 +374,11 @@ function DraftEditor({
             儲存修改
           </button>
         )}
+        {published && instagram && draft.igStatus !== "published" && (
+          <button type="button" onClick={() => act({ action: "instagram", id: draft.id }, "")}>
+            {draft.igStatus === "failed" ? "再發一次 IG" : "發到 IG"}
+          </button>
+        )}
         {!published && editable && (
           <>
             <button type="button" onClick={() => act({ action: "regenerate", id: draft.id }, "已重新整理文案。")}>
@@ -341,7 +388,7 @@ function DraftEditor({
               type="button"
               className="primary"
               disabled={!checked || !draft.plateChecked || draft.photos.length === 0}
-              onClick={() => save().then(() => act({ action: "publish", id: draft.id }, "已發布到官網。"))}
+              onClick={() => save().then(() => act({ action: "publish", id: draft.id, seen: draft.seen }, "已發布到官網。"))}
             >
               發布到官網
             </button>
@@ -366,10 +413,12 @@ function UploadForm({ onUpload }: { onUpload: (body: Record<string, unknown>) =>
     if (!files.length) return;
     setBusy(true);
     try {
-      const photos = await Promise.all(
-        files.slice(0, 20).map(async (f) => ({ filename: f.name, mimeType: f.type, dataBase64: await readAsBase64(f) })),
-      );
-      await onUpload({ photos, note: String(data.get("note") ?? "") });
+      // One photo per request: Vercel refuses anything over 4.5 MB. The server puts them in one draft.
+      for (const [i, f] of files.slice(0, 20).entries()) {
+        const small = await shrink(f);
+        const photo = typeof small === "string" ? { filename: f.name, mimeType: f.type, dataBase64: "" } : { filename: f.name, mimeType: small.type, dataBase64: await readAsBase64(small) };
+        if (!(await onUpload({ photos: [photo], note: i === 0 ? String(data.get("note") ?? "") : "" }))) return;
+      }
       form.reset();
     } finally {
       setBusy(false);
@@ -377,10 +426,10 @@ function UploadForm({ onUpload }: { onUpload: (body: Record<string, unknown>) =>
   }
   return (
     <form className="jadmin-upload" onSubmit={submit}>
-      <h2>快速測試上傳（本機／示範）</h2>
+      <h2>上傳照片</h2>
       <label>
-        照片（JPEG／PNG／WebP，每張 10 MB 內）
-        <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required />
+        照片（可一次選多張，會自動縮小）
+        <input name="photos" type="file" accept="image/*,.heic,.heif" multiple required />
       </label>
       <label>
         施工說明
