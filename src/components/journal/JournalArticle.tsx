@@ -45,7 +45,7 @@ export function JournalArticle({ post, guides, more }: { post: JournalView; guid
                 </div>
               ))}
             </div>
-            <aside className="journal-slip" aria-label="這次施工">
+            <div className="journal-slip">
               <dl>
                 {post.bikeModel && <div><dt>車款</dt><dd><Link href={`/journal?bike=${encodeURIComponent(post.bikeModel)}`}>{post.bikeModel}</Link></dd></div>}
                 {post.serviceTags.length > 0 && (
@@ -58,13 +58,13 @@ export function JournalArticle({ post, guides, more }: { post: JournalView; guid
               </dl>
               {instagram && <p><a className="text-link" href={instagram} target="_blank" rel="noopener noreferrer">在 Instagram 看這篇</a></p>}
               {guides.length > 0 && (
-                <div className="journal-guides">
-                  <h2>相關天母保養指南</h2>
+                <aside className="journal-guides" aria-labelledby="journal-guides">
+                  <h2 id="journal-guides">相關天母保養指南</h2>
                   <ul>{guides.map((g) => <li key={g.slug}><Link href={`/guide/${g.slug}`}>{g.title}</Link></li>)}</ul>
-                </div>
+                </aside>
               )}
               {lead && <p className="journal-facts">照片已移除 GPS 與拍攝資訊，並於發布前確認未露出車牌與人臉。</p>}
-            </aside>
+            </div>
           </div>
         </div>
       </article>

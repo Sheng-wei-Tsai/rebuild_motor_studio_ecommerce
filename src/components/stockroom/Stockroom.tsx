@@ -43,7 +43,7 @@ export function Stockroom() {
         <p className="fine">
           層架、零件和輪胎是示意圖，不是實品照片，大小沒有照比例，也不代表現貨。料號和型號抄自各車廠公開的資料，實際用哪一個以車身號碼查到的為準。胎紋參考各家產品圖繪製。
         </p>
-        <p className="button-row stock-call"><a className="button button-call" href={shopInfo.telHref}>打電話問零件</a></p>
+        <p className="button-row stock-call"><a className="button button-call" href={shopInfo.telHref}>來電問零件</a></p>
       </div>
     </section>
   );

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { LetteredHeading } from "@/components/Lettering";
 import { JournalCta } from "@/components/journal/JournalCta";
 import { JournalUnavailable } from "@/components/journal/JournalUnavailable";
@@ -36,7 +37,10 @@ export default async function JournalPage({ searchParams }: Props) {
       <section className="wall lit journal-head">
         <div className="container">
           <LetteredHeading id="journal" text="今天，在天母修了什麼" />
-          <p>師傅收工前用手機拍下的施工紀錄。每張照片上線前都已移除 GPS 定位，並確認未露出車牌與人臉。</p>
+          <div>
+            <p>師傅收工前用手機拍下的施工紀錄。每張照片上線前都已移除 GPS 定位，並確認未露出車牌與人臉。</p>
+            <p>想先查資料，可以看<Link href="/guide">保養指南</Link>或做<Link href="/check">車況快篩</Link>。</p>
+          </div>
         </div>
       </section>
       <JournalWall posts={posts} wanted={{ bike: text("bike"), tag: text("tag") }} show={Number(text("show")) || undefined} />
