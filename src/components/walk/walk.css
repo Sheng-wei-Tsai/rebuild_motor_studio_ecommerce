@@ -57,6 +57,7 @@
       animation-timeline: --walk;
       animation-range: contain calc(100% - var(--walk-z)) contain 100%;
     }
+    .walk-from:not(:has(+ .walk-next)) {animation:none}
     .walk-from::after {content:"";display:block;height:var(--walk-z)}
     @media (min-width:900px) {
       /* the title shares the pin's place in the grid, so it is pinned and enlarged with the wall it hangs on */

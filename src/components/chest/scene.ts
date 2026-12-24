@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { BANKS, VIEW, drawerPlaces, type ChestLayout } from "@/lib/chest";
+import { BANKS, BENCH_TOP, ROW, VIEW, drawerPlaces, type ChestLayout } from "@/lib/chest";
 import model from "@/lib/chest-model.json";
 
 /**
@@ -63,7 +63,23 @@ const PAINT: Record<string, THREE.MeshPhysicalMaterialParameters> = {
   inside: { color: 0x101113, roughness: 0.8, envMapIntensity: 0.4 },
   glass: { color: 0x0d1f1b, roughness: 0.05, clearcoat: 1 },
   webbing: { color: 0xa81024, roughness: 0.85 },
+  "soft-grip": { color: 0x18191b, roughness: 0.52 },
+  satin: { color: 0xc6c8cb, metalness: 1, roughness: 0.36 },
+  etch: { color: 0x54585d, metalness: 1, roughness: 0.5 },
 };
+/** The maker's wordmark in one colour, printed or engraved on a tool. */
+const LOGO: Record<string, THREE.MeshPhysicalMaterialParameters> = {
+  "logo-red": { color: 0xd8142c, roughness: 0.5 },
+  "logo-white": { color: 0xf2f2ee, roughness: 0.5 },
+  "logo-etch": { color: 0x3c4045, metalness: 0.6, roughness: 0.6 },
+};
+
+/** What stands on the bench: part, x, distance behind the drawer fronts, height above the bench. scripts/chest/photo.py repeats it. */
+const BOXES: Record<ChestLayout, [string, number, number, number][]> = {
+  wide: [["redbox", 6.95, 2.5, 0], ["setcase", 6.6, 2.4, 1.36], ["topchest", 11.9, 2.9, 0]],
+  tall: [["redbox", 3.45, 2.6, 0]],
+};
+const SIGN = { x: 7, y: 9, scale: 1 };
 
 /** The room the metal reflects: street daylight on the left, tubes over the bench, warm track spots. */
 function room(renderer: THREE.WebGLRenderer) {
@@ -174,10 +190,27 @@ export async function createChest(canvas: HTMLCanvasElement, layout: ChestLayout
   const trash: { dispose(): void }[] = [env, grain];
 
   const paint = new Map<string, THREE.MeshPhysicalMaterial>();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const textures = new THREE.TextureLoader();
+  const picture = async (url: string) => {
+    const t = await textures.loadAsync(url);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    t.flipY = false;
+    trash.push(t);
+    return t;
+  };
+  const [chest, cans, signMap, badgeMap, logoMap] = await Promise.all([
+    loader.loadAsync("/chest/chest.glb"), loader.loadAsync("/wurth/can.glb"), picture("/chest/sign.webp"), picture("/chest/badge.webp"), picture("/chest/logo.webp"),
+  ]);
+
   const material = (name: string) => {
     let m = paint.get(name);
     if (!m) {
-      m = new THREE.MeshPhysicalMaterial(PAINT[name] ?? PAINT.steel);
+      const onTop = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 };
+      m = name === "logo-badge" ? new THREE.MeshPhysicalMaterial({ map: badgeMap, roughness: 0.5, metalness: 0, emissive: 0xffffff, emissiveMap: badgeMap, emissiveIntensity: 0.28, ...onTop })
+        : LOGO[name] ? new THREE.MeshPhysicalMaterial({ ...LOGO[name], map: logoMap, ...onTop })
+        : new THREE.MeshPhysicalMaterial(PAINT[name] ?? PAINT.steel);
       m.name = name;
       paint.set(name, m);
       trash.push(m);
@@ -190,20 +223,13 @@ export async function createChest(canvas: HTMLCanvasElement, layout: ChestLayout
       const old = o.material as THREE.Material;
       o.material = material(old.name);
       old.dispose();
-      o.castShadow = old.name !== "paint";
+      o.castShadow = old.name !== "paint" && !old.name.startsWith("logo-");
       o.receiveShadow = true;
       trash.push(o.geometry);
     });
     return root;
   };
 
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const textures = new THREE.TextureLoader();
-  const [chest, signMap] = await Promise.all([loader.loadAsync("/chest/chest.glb"), textures.loadAsync("/chest/sign.webp")]);
-  signMap.colorSpace = THREE.SRGBColorSpace;
-  signMap.anisotropy = 8;
-  signMap.flipY = false;
-  trash.push(signMap);
   const parts = new Map<string, THREE.Object3D>();
   // compression keeps each part's offset on its own node, so parts are moved by a group around them
   for (const child of [...chest.scene.children]) parts.set(child.name, new THREE.Group().add(dress(child)));
@@ -242,10 +268,25 @@ export async function createChest(canvas: HTMLCanvasElement, layout: ChestLayout
   Object.assign(material("bench"), { roughnessMap: brushed, roughness: 0.5, bumpMap: brushed, bumpScale: 0.03 });
   bench.position.y = top;
   scene.add(bench);
-  const box = parts.get("redbox")!;
-  box.position.set(layout === "wide" ? 8.6 : 1.9, top + 0.2, -2.6);
-  box.scale.setScalar(layout === "wide" ? 0.95 : 0.85);
-  scene.add(box);
+  for (const [name, x, back, up] of BOXES[layout]) {
+    const box = parts.get(name)!;
+    box.position.set(x, top + BENCH_TOP + up, -back);
+    scene.add(box);
+  }
+  // the row of cans; the walk down the page ends right in front of it
+  const row = cans.scene;
+  row.position.set(ROW[layout].x, top + BENCH_TOP, ROW[layout].z);
+  row.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.castShadow = o.receiveShadow = true;
+    trash.push(o.geometry, o.material as THREE.Material);
+    const { map } = o.material as THREE.MeshStandardMaterial;
+    if (map) {
+      map.anisotropy = 8;
+      trash.push(map);
+    }
+  });
+  scene.add(row);
   if (layout === "wide") {
     const sign = new THREE.Group();
     const face = parts.get("signface")!.children[0];
@@ -254,12 +295,12 @@ export async function createChest(canvas: HTMLCanvasElement, layout: ChestLayout
     face.castShadow = false;
     trash.push(face.material);
     sign.add(parts.get("sign")!, parts.get("signface")!);
-    sign.position.set(5.0, 8.35, -4.82);
-    sign.scale.setScalar(1.12);
+    sign.position.set(SIGN.x, SIGN.y, -4.82);
+    sign.scale.setScalar(SIGN.scale);
     scene.add(sign);
     // the glow of the lit sign on the wall behind it
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(11, 10), new THREE.MeshBasicMaterial({ map: halo(), color: 0xffe9d2, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
-    glow.position.set(5.0, 8.35, -4.86);
+    glow.position.set(SIGN.x, SIGN.y, -4.86);
     scene.add(glow);
     trash.push(glow.geometry, glow.material, glow.material.map!);
   }
@@ -274,7 +315,7 @@ export async function createChest(canvas: HTMLCanvasElement, layout: ChestLayout
   Object.assign(key.shadow.camera, { left: -15, right: 17, top: 12, bottom: -11, near: 1, far: 60 });
   scene.add(key, key.target);
   key.target.position.set(0, VIEW[layout].middle, 0);
-  for (const [x, power] of [[-6.5, 95], [5, 270]] as const) {
+  for (const [x, power] of layout === "wide" ? ([[-6.5, 80], [1.4, 70], [SIGN.x, 250]] as const) : ([[-1, 190]] as const)) {
     const spot = new THREE.SpotLight(0xfff3e6, power, 0, 0.72, 1, 1.7);
     spot.position.set(x, top + 9.5, 4);
     spot.target.position.set(x, top + 2.4, -4.9);

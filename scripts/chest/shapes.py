@@ -1,5 +1,7 @@
 """Small modelling vocabulary for the tool chest. 1 unit = 10 cm; tools lie in the XY plane."""
 import math
+import os
+import re
 
 import bpy
 from mathutils import Matrix, Vector
@@ -28,10 +30,22 @@ MATERIALS = {
     "inside": ((0.010, 0.010, 0.012), 0, 0.7, 0),
     "glass": ((0.02, 0.05, 0.045), 0, 0.05, 1),
     "webbing": ((0.40, 0.012, 0.022), 0, 0.85, 0),
+    "soft-grip": ((0.012, 0.012, 0.013), 0, 0.5, 0),
+    "badge": ((0.80, 0.81, 0.83), 1, 0.13, 0),
+    "satin": ((0.70, 0.71, 0.72), 1, 0.34, 0),
+    "etch": ((0.20, 0.205, 0.21), 1, 0.5, 0),
+    "powder": ((0.014, 0.014, 0.016), 0, 0.48, 0),
+    "tyre": ((0.011, 0.011, 0.012), 0, 0.7, 0),
 }
+
+# False: what the page loads, where a logo is one textured rectangle. True: for the Cycles pictures.
+DETAIL = dict(high=False)
+LOGO_SVG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/brand/snap-on.svg")
 
 
 def material(name):
+    if name.startswith("logo-") and name not in MATERIALS:
+        MATERIALS[name] = ((1, 1, 1), 0, 0.4, 0)  # the page paints these from public/chest/logo.webp
     m = bpy.data.materials.get(name)
     if m:
         return m
@@ -119,6 +133,8 @@ def plate(shape, thickness, mat, z=0.0, r=0.02, seg=2):
     cu = bpy.data.curves.new("plate", "CURVE")
     cu.dimensions, cu.fill_mode = "2D", "BOTH"
     r = min(r, thickness / 2 - 1e-4)
+    if not DETAIL["high"]:
+        polys, seg = [p.simplify(0.0022) for p in polys], min(seg, 2)
     cu.extrude, cu.bevel_depth, cu.bevel_resolution, cu.offset = thickness / 2 - r, r, seg - 1, -r
     for poly in polys:
         for ring in (poly.exterior, *poly.interiors):
@@ -162,6 +178,8 @@ def tube(points, radius, mat, n=10, smooth_path=True, caps=True):
 def move(obs, x=0, y=0, z=0, turn=0):
     """Moves (and turns, in degrees around Z) one or more objects, baked into their vertices."""
     m = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, "Z")
+    if isinstance(obs, (list, tuple)):
+        obs = [o for o in obs if o]
     for ob in obs if isinstance(obs, (list, tuple)) else [obs]:
         ob.data.transform(m)
     return obs
@@ -219,6 +237,100 @@ def star(x, y, r, n=12, dip=0.12):
 
 def stroke(points, width, n=10):
     return LineString(points).buffer(width / 2, n)
+
+
+def _logo_shape():
+    """The official wordmark as a shapely shape, one unit wide, centred, with its registered mark."""
+    from fontTools.pens.basePen import BasePen
+    from fontTools.svgLib.path import parse_path
+
+    class Flat(BasePen):
+        def __init__(self):
+            super().__init__(None)
+            self.rings = []
+
+        def _moveTo(self, p):
+            self.rings.append([p])
+
+        def _lineTo(self, p):
+            self.rings[-1].append(p)
+
+        def _curveToOne(self, b, c, d):
+            a = self.rings[-1][-1]
+            n = 7
+            for i in range(1, n + 1):
+                t = i / n
+                k = ((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3)
+                self.rings[-1].append(tuple(sum(w * q[j] for w, q in zip(k, (a, b, c, d))) for j in (0, 1)))
+
+    svg = open(LOGO_SVG).read()
+    shape = Polygon()
+    for attrs, d in re.findall(r'<path ((?:fill="none"[^>]*?)?)d="([^"]+)"', svg):
+        pen = Flat()
+        parse_path(d, pen)
+        for ring in pen.rings:
+            poly = Polygon(ring).buffer(0)
+            if attrs:  # the ring round the R is a line
+                poly = poly.exterior.buffer(0.25)
+            shape = shape.symmetric_difference(poly)  # the inside of a, p and o
+    x0, y0, x1, y1 = shape.bounds
+    k = 1 / (x1 - x0)
+    return affinity.scale(affinity.translate(shape, -(x0 + x1) / 2, -(y0 + y1) / 2), k, -k, origin=(0, 0))
+
+
+_LOGO = {}
+LOGO_RATIO = 28.3 / 160.9  # height to width
+
+
+def logo(w, mat, z=0.0, thick=0.012, radius=None):
+    """The wordmark lying at height z, reading along x. radius bends it over a round handle along x with its axis at z - radius."""
+    if DETAIL["high"]:
+        shape = _LOGO.setdefault("shape", _logo_shape())
+        ob = plate(affinity.scale(shape, w, w, origin=(0, 0)), thick, mat, z - thick * 0.3, min(0.004, thick * 0.3), 1)
+        ys = None
+    else:
+        h = w * LOGO_RATIO
+        ys = [h * (i / 6 - 0.5) for i in range(7)] if radius else [-h / 2, h / 2]
+        n = len(ys)
+        verts = [(sx * w / 2, y, z + 0.004) for y in ys for sx in (-1, 1)]
+        ob = mesh_object("logo", verts, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(n - 1)], "logo-" + mat)
+        uv = ob.data.uv_layers.new(name="UVMap")
+        for loop in ob.data.loops:
+            v = ob.data.vertices[loop.vertex_index].co
+            uv.data[loop.index].uv = (v.x / w + 0.5, v.y / h + 0.5)
+    if radius:
+        for v in ob.data.vertices:
+            a = v.co.y / radius
+            r = radius + v.co.z - z
+            v.co.y, v.co.z = math.sin(a) * r, z - radius + math.cos(a) * r
+    return ob
+
+
+def stand(ob):
+    """Turns something lying flat so that it faces the viewer (-y)."""
+    ob.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+    return ob
+
+
+def knurl(x0, x1, r, mat, pitch=0.045, depth=0.012, at=(0, 0, 0)):
+    """A diamond-knurled sleeve along x."""
+    k = 4 if DETAIL["high"] else 2
+    around = max(12, round(2 * math.pi * r / pitch))
+    along = max(4, round((x1 - x0) / pitch))
+    n, m = around * k, along * k
+    verts, faces = [], []
+    for j in range(m + 1):
+        for i in range(n):
+            u, v = i / k, j / k
+            d = min(abs(((u + v) % 1) - 0.5), abs(((u - v) % 1) - 0.5)) * 2 if DETAIL["high"] else (0 if (i + j) % 2 else 1)
+            edge = min(1, min(j, m - j) / k * 2)
+            rr = r - depth * (1 - (min(1, d * 1.7) if DETAIL["high"] else d)) * edge
+            a = 2 * math.pi * i / n
+            verts.append((at[0] + x0 + (x1 - x0) * j / m, at[1] + math.cos(a) * rr, at[2] + math.sin(a) * rr))
+    for j in range(m):
+        for i in range(n):
+            faces.append((j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i)[::-1])
+    return mesh_object("knurl", verts, faces, mat, 20)
 
 
 rotate, shift, rect, union = affinity.rotate, affinity.translate, box, unary_union

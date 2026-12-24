@@ -128,11 +128,23 @@ export function wireChest(stage: HTMLElement, canvas: HTMLCanvasElement) {
     else if (!tray) shut();
   }, { signal });
 
+  // while the page zooms in on the bench the picture must not change under the sharper one laid over it
+  const cam = stage.closest(".walk-cam");
+  const walked = () => {
+    const t = cam && getComputedStyle(cam).transform;
+    return !!t && t !== "none" && new DOMMatrixReadOnly(t).a > 1.002;
+  };
+  const walk = stage.closest<HTMLElement>(".walk-from");
+  walk?.addEventListener("focusin", (e) => {
+    if ((e.target as Element).matches(":focus-visible") && walk.getBoundingClientRect().top < -innerHeight * 0.3) walk.scrollIntoView({ behavior: "instant", block: "start" });
+  }, { signal });
+
   // light: the pointer on a desk, scrolling and tilting on a phone
-  const light = (x: number, y: number) => scene?.light(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)));
+  const light = (x: number, y: number) => walked() ? scene?.light(0, 0) : scene?.light(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)));
   stage.closest("section")?.addEventListener("pointermove", (e) => {
     if (e.pointerType !== "touch") light((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
   }, { signal, passive: true });
+  addEventListener("scroll", () => walked() && scene?.light(0, 0), { signal, passive: true });
   if (matchMedia("(hover: none)").matches) {
     addEventListener("scroll", () => {
       const at = stage.getBoundingClientRect().top / innerHeight;

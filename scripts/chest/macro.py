@@ -1,4 +1,4 @@
-"""Close-ups for the two instruments in the tools section: a torque wrench, and a socket with a bolt head.
+"""Close-ups for the tools section: the torque wrench under two lights, a socket and a bolt head, new and rounded off.
 Seen from straight above on a transparent ground, so the page can turn them.
 
     blender -b -P scripts/chest/macro.py -- --out DIR [--shapely DIR] [--samples 256]
@@ -14,10 +14,14 @@ args = argparse.ArgumentParser()
 args.add_argument("--out", required=True)
 args.add_argument("--shapely", default="")
 args.add_argument("--samples", type=int, default=256)
+args.add_argument("--only", default="")
 args = args.parse_args(sys.argv[sys.argv.index("--") + 1:])
 sys.path[:0] = [p for p in (args.shapely, os.path.dirname(os.path.abspath(__file__))) if p]
 from shapes import *  # noqa: E402,F403
+from shapes import DETAIL  # noqa: E402
 import tools as T  # noqa: E402
+
+DETAIL["high"] = True
 
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete()
@@ -52,7 +56,15 @@ def light(x, y, z, sx, sy, power, colour=(1, 1, 1)):
     ob.rotation_euler = (-ob.location).to_track_quat("-Z", "Y").to_euler()
 
 
+def dark():
+    for o in list(bpy.data.objects):
+        if o.type == "LIGHT":
+            bpy.data.objects.remove(o)
+
+
 def shoot(name, obs, width, height, across, at=(0, 0)):
+    if args.only and name not in args.only.split(","):
+        return
     for o in bpy.data.objects:
         if o.type == "MESH":
             o.hide_render = o not in obs
@@ -66,29 +78,62 @@ def shoot(name, obs, width, height, across, at=(0, 0)):
     bpy.ops.render.render(write_still=True)
 
 
-light(-5, 2.5, 5, 3, 6, 420, (0.88, 0.94, 1))
-light(3.5, -1, 7, 0.7, 7, 260, (1, 0.98, 0.94))
-light(0, 7, 3, 7, 1.2, 180, (1, 0.9, 0.78))
-
-# handle upwards, the middle of the head at the origin
+# the middle of the head at the origin, the handle to the right
 wrench = T.torque_wrench()
 for o in wrench:
     apply_modifiers(o)
-    o.location.x += 2.2
-bpy.context.view_layer.update()
-turn = bpy.data.objects.new("turn", None)
-sc.collection.objects.link(turn)
-for o in wrench:
-    o.parent = turn
-turn.rotation_euler.z = math.pi / 2
-shoot("torque", wrench, 260, 2000, 4.9, (0, 2.12))
+    o.location.x += 2.2 - 0.32
+def surroundings(side):
+    """What the chrome mirrors, from one side of the bench to the other: a bright sky that ends in a hard dark edge."""
+    nt = world.node_tree
+    bg = nt.nodes["Background"]
+    co, sep, ramp = (nt.nodes.new(t) for t in ("ShaderNodeTexCoord", "ShaderNodeSeparateXYZ", "ShaderNodeMapRange"))
+    ramp.inputs["From Min"].default_value, ramp.inputs["From Max"].default_value = -side, side
+    col = nt.nodes.new("ShaderNodeValToRGB")
+    stops = [(0.0, 0.25), (0.1, 0.05), (0.24, 0.012), (0.4, 0.05), (0.52, 0.2), (0.66, 0.62), (0.76, 1.0), (0.79, 1.0), (0.8, 0.015), (0.88, 0.02), (0.96, 0.3), (1.0, 0.5)]
+    el = col.color_ramp.elements
+    while len(el) < len(stops):
+        el.new(0.5)
+    tint = (0.92, 0.97, 1) if side > 0 else (1, 0.98, 0.95)
+    for e, (at, v) in zip(el, stops):
+        e.position, e.color = at, (*(v * t for t in tint), 1)
+    nt.links.new(co.outputs["Generated"], sep.inputs[0])
+    nt.links.new(sep.outputs["Y"], ramp.inputs["Value"])
+    nt.links.new(ramp.outputs["Result"], col.inputs["Fac"])
+    nt.links.new(col.outputs["Color"], bg.inputs[0])
+    bg.inputs[1].default_value = 1.1
 
+
+# Two lights for one tool. The page fades from the first to the second while it scrolls by, as when you turn it in your hand.
+surroundings(1)
+light(1.2, 5, 4.5, 8, 0.7, 170, (0.90, 0.95, 1))
+shoot("wrench-1", wrench, 3200, 760, 4.8, (1.85, 0))
+dark()
+surroundings(-1)
+light(1.8, -4.4, 5, 8, 0.7, 170, (1, 0.94, 0.86))
+shoot("wrench-2", wrench, 3200, 760, 4.8, (1.85, 0))
+dark()
+
+for link in list(world.node_tree.nodes["Background"].inputs[0].links):
+    world.node_tree.links.remove(link)
+world.node_tree.nodes["Background"].inputs[1].default_value = 0.6
+light(-5, 2.5, 5, 3, 6, 420, (0.88, 0.94, 1))
+light(3.5, -1, 7, 0.7, 7, 260, (1, 0.98, 0.94))
+light(0, 7, 3, 7, 1.2, 180, (1, 0.9, 0.78))
 edge = ngon(0, 0, HEX / math.cos(math.pi / 6), 6)
 body = plate(circle(0, 0, 1.0, 48).difference(edge.buffer(0.012)), 0.9, "chrome", 0, 0.055, 4)
 wall = plate(circle(0, 0, 0.86, 32).difference(edge.buffer(0.013)), 0.3, "dark-steel", -0.02, 0.0, 1)
 deep = lathe([(0, 0.9), (0.02, 0.9)], "rubber", 40, axis="z", at=(0, 0, -0.03))
 shoot("socket", [body, wall, deep], 1000, 1000, 2.1)
 
-head = plate(edge, 0.5, "steel", 0, 0.035, 3)
-face = lathe([(0.0, HEX * 0.93), (0.02, HEX * 0.9), (0.02, HEX * 0.42), (-0.03, HEX * 0.36)], "steel", 64, axis="z", at=(0, 0, 0.5))
-shoot("bolt", [head, face], 760, 760, 1.6)
+
+def bolt(name, shape, chamfer=0.93):
+    head = plate(shape, 0.5, "steel", 0, 0.035, 3)
+    face = lathe([(0.0, HEX * chamfer), (0.02, HEX * (chamfer - 0.03)), (0.02, HEX * 0.42), (-0.03, HEX * 0.36)], "steel", 64, axis="z", at=(0, 0, 0.5))
+    shoot(name, [head, face], 760, 760, 1.6)
+
+
+bolt("bolt", edge)
+# rounded off: the corners are gone, more on the side the socket pushed against
+worn = edge.intersection(circle(0, 0, HEX * 1.075, 48)).intersection(affinity.rotate(affinity.scale(edge, 1.075, 1.075, origin=(0, 0)), 14, origin=(0, 0)))
+bolt("bolt-worn", worn.simplify(0.004), 0.9)

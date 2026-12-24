@@ -101,9 +101,16 @@ export const BANKS: Record<ChestLayout, { x: number; y: number }[]> = {
 
 /** height: what the stage shows from top to bottom at the drawer fronts. distance and rise place the eye. */
 export const VIEW: Record<ChestLayout, { height: number; middle: number; distance: number; rise: number }> = {
-  wide: { height: 10.9, middle: 4.95, distance: 27, rise: 1.9 },
-  tall: { height: 14.4, middle: 6.3, distance: 36, rise: 2.5 },
+  wide: { height: 10.9, middle: 5.1, distance: 27, rise: 1.9 },
+  tall: { height: 15.8, middle: 7.25, distance: 36, rise: 5.3 },
 };
+
+/** The row of five cans on the bench: where the middle one stands, and how far the walk zooms in on it. */
+export const ROW: Record<ChestLayout, { x: number; z: number; zoom: number }> = {
+  wide: { x: 0.9, z: -1, zoom: 2.9 },
+  tall: { x: -1, z: -1, zoom: 2.54 },
+};
+export const CAN_H = 2.4;
 
 /** Position of every drawer front: centre x, bottom y, height. */
 export function drawerPlaces(layout: ChestLayout) {
@@ -119,23 +126,35 @@ function stackHeight(bank: number) {
   return model.drawers.filter((d) => d.bank === bank).reduce((sum, d) => sum + d.h, 0);
 }
 
+/** Where a point of the scene lands on the stage: fractions of the stage height, from its centre. */
+export function projector(layout: ChestLayout) {
+  const { height, middle, distance, rise } = VIEW[layout];
+  const length = Math.hypot(rise, distance);
+  return (x: number, y: number, z = 0) => {
+    const [dy, dz] = [y - middle - rise, z - distance];
+    const depth = (-dy * rise - dz * distance) / length;
+    const k = length / depth / height;
+    return [x * k, (-(dy * distance - dz * rise) / length) * k] as const;
+  };
+}
+
 /**
- * The same drawer fronts on screen, as fractions of the stage height measured from its centre,
- * so plain CSS can lay the real buttons over the picture before any script runs.
+ * The same drawer fronts on screen, so plain CSS can lay the real buttons over the picture before any script runs.
  */
 export function drawerRects(layout: ChestLayout) {
-  const { height, middle, distance, rise } = VIEW[layout];
-  const pitch = Math.atan2(rise, distance);
-  const length = Math.hypot(rise, distance);
-  const project = (x: number, y: number) => {
-    const dy = y - middle;
-    const depth = length - dy * Math.sin(pitch);
-    const k = length / depth / height;
-    return [x * k, -dy * Math.cos(pitch) * k] as const;
-  };
+  const project = projector(layout);
   return drawerPlaces(layout).map(({ id, x, y, h }) => {
     const [left, top] = project(x - W / 2, y + h);
     const [right, bottom] = project(x + W / 2, y);
     return { id, left, top, width: right - left, height: bottom - top };
   });
+}
+
+/** The middle can on the stage: its foot, and its height. walk.css repeats these numbers; tests/unit/chest.test.ts compares them. */
+export function rowPlace(layout: ChestLayout) {
+  const { x, z, zoom } = ROW[layout];
+  const bench = (layout === "wide" ? H : 2 * H) + BENCH_TOP;
+  const project = projector(layout);
+  const [left, foot] = project(x, bench, z);
+  return { left, foot: foot + 0.5, can: foot - project(x, bench + CAN_H, z)[1], zoom };
 }
