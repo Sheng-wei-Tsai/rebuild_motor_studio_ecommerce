@@ -134,11 +134,12 @@ img,svg {max-width:100%}
 .nav-book:hover {background:var(--enamel-deep)}
 .nav-toggle,.nav-more-toggle {min-height:44px;min-width:52px;padding:0 8px;border:0;background:none;color:inherit;font-family:var(--head);font-size:1.25rem;letter-spacing:.04em;cursor:pointer}
 .nav-links a {display:flex;align-items:center}
-/* The menu is the drawer behind that front: it slides down and its own pull ends up at the bottom. */
-.nav-sheet {position:absolute;inset:100% 0 auto;z-index:0;visibility:hidden;transform:translateY(-101%);background:var(--pull) 0 100%/100% 14px no-repeat,linear-gradient(#0b0c0d,#17191b);box-shadow:0 20px 34px #0009}
+/* The menu is the drawer behind that front: it slides down and its own pull ends up at the bottom.
+   The clip moves with it, so it never shows above the header's lower edge. */
+.nav-sheet {position:absolute;inset:100% 0 auto;z-index:0;visibility:hidden;transform:translateY(-101%);clip-path:inset(101% 0 -60px);background:var(--pull) 0 100%/100% 14px no-repeat,linear-gradient(#0b0c0d,#17191b);box-shadow:0 20px 34px #0009}
 /* only once it has been used, so a page load or a resized window never replays the closing */
-.nav-sheet[data-open=false] {transition:transform .5s var(--glide),visibility 0s .5s}
-.nav-sheet[data-open=true] {visibility:visible;transform:none;transition:transform .62s var(--glide),visibility 0s}
+.nav-sheet[data-open=false] {transition:transform .5s var(--glide),clip-path .5s var(--glide),visibility 0s .5s}
+.nav-sheet[data-open=true] {visibility:visible;transform:translateY(0);clip-path:inset(0 0 -60px);transition:transform .62s var(--glide),clip-path .62s var(--glide),visibility 0s}
 .nav-sheet a[aria-current] {color:#fff;box-shadow:inset 4px 0 0 var(--sign)}
 @media (max-width:1059px) {
   .nav-more-toggle {display:none}
@@ -165,7 +166,7 @@ img,svg {max-width:100%}
   .nav-toggle {display:none}
   .site-nav {gap:26px}
   .nav-links,.nav-main {display:flex;align-items:center;gap:clamp(18px,2.1vw,34px)}
-  .nav-links.nav-sheet {position:static;visibility:visible;transform:none;background:none;box-shadow:none;transition:none}
+  .nav-links.nav-sheet {position:static;visibility:visible;transform:none;clip-path:none;background:none;box-shadow:none;transition:none}
   .nav-main a,.nav-more-toggle {position:relative;min-height:75px;padding:0 2px;font-family:var(--head);font-size:1.4375rem;letter-spacing:.05em}
   /* the pull under the current page is red, and lights up under the pointer */
   .nav-main a::after,.nav-more-toggle::after {content:"";position:absolute;inset:auto -6px -9px;height:9px;background:#fff;opacity:0;transition:opacity .3s}
@@ -174,9 +175,9 @@ img,svg {max-width:100%}
   .nav-main a[aria-current]::after {background:var(--sign);opacity:1}
   .nav-book {min-height:48px;padding:0 20px;font-size:1.4375rem}
   .site-header {overflow-x:clip}
-  .nav-more {position:absolute;inset:100% calc(50% - 50vw) auto;z-index:-3;display:grid;grid-template-columns:repeat(5,1fr);padding:26px max(var(--gutter),(100vw - 1320px)/2) 44px;visibility:hidden;transform:translateY(-101%);background:var(--pull) 0 100%/100% 15px no-repeat,linear-gradient(#08090a,#191b1d);box-shadow:0 24px 40px #0009}
-  .nav-more[data-open=false] {transition:transform .5s var(--glide),visibility 0s .5s}
-  .nav-more[data-open=true] {visibility:visible;transform:none;transition:transform .62s var(--glide),visibility 0s}
+  .nav-more {position:absolute;inset:100% calc(50% - 50vw) auto;z-index:-3;display:grid;grid-template-columns:repeat(5,1fr);padding:26px max(var(--gutter),(100vw - 1320px)/2) 44px;visibility:hidden;transform:translateY(-101%);clip-path:inset(101% 0 -60px);background:var(--pull) 0 100%/100% 15px no-repeat,linear-gradient(#08090a,#191b1d);box-shadow:0 24px 40px #0009}
+  .nav-more[data-open=false] {transition:transform .5s var(--glide),clip-path .5s var(--glide),visibility 0s .5s}
+  .nav-more[data-open=true] {visibility:visible;transform:translateY(0);clip-path:inset(0 0 -60px);transition:transform .62s var(--glide),clip-path .62s var(--glide),visibility 0s}
   .nav-more a {display:grid;align-content:center;gap:4px;min-height:104px;padding:0 20px;border-left:1px solid #ffffff2e;font-family:var(--head);font-size:1.625rem;letter-spacing:.05em}
   .nav-more small {font-family:var(--body);font-size:.9375rem;letter-spacing:0;color:#b9bcbf}
   .nav-more a:hover {background:linear-gradient(90deg,#ffffff1a,#fff0)}
