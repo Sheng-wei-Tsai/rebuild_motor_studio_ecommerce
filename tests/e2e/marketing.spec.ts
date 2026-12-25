@@ -88,3 +88,42 @@ test("owner drafts replies, copies them and builds a Google Maps link", async ({
   if (testInfo.project.name !== "mobile") await page.screenshot({ path: "test-results/marketing-admin-1440.png", fullPage: true });
   else await page.screenshot({ path: testInfo.outputPath("marketing-admin-390.png"), fullPage: true });
 });
+
+test("owner can prepare a shareable English entrance without publishing", async ({page}, info) => {
+  await page.goto("/admin/marketing");
+  await page.getByRole("button", {name:"以示範模式登入"}).click();
+  const panel = page.locator(".mk-discovery");
+  await panel.getByText("舊官網的英文入口", {exact:true}).click();
+  await expect(page.getByLabel("舊站英文入口 HTML")).toHaveValue(/\/en\/check"/);
+  await panel.locator("summary").nth(1).click();
+  await expect(page.getByLabel("地圖英文網址")).toHaveValue(/\/en\?utm_source=google_maps$/);
+  await panel.locator("summary").nth(2).click();
+  await expect(page.getByLabel("網站地圖網址")).toHaveValue(/\/sitemap.xml$/);
+  await expect(panel).toContainText("尚未設定 HTML 驗證標記");
+  await expect(overflow(page)).resolves.toBeLessThanOrEqual(1);
+  await panel.screenshot({path:info.outputPath("discovery-"+info.project.name+".png"),scale:"css"});
+  await page.getByLabel("目標頁面").selectOption("/en/trade?intent=sell");
+  await expect(page.getByLabel("專屬連結")).toHaveValue(/\/en\/trade\?intent=sell&utm_source=google_maps$/);
+  await page.getByRole("button", {name:"產生 QR 碼"}).click();
+  await expect(page.locator(".mk-builder img")).toHaveAttribute("src",/^data:image\/png/);
+});
+
+test("a Maps visitor can ask for the matching service without sending personal details",async ({page})=>{
+  const events: unknown[]=[];
+  await page.route("**/api/marketing/event",async route=>{
+    events.push(route.request().postDataJSON());
+    await route.fulfill({status:204});
+  });
+  await page.goto("/en?utm_source=google_maps&utm_campaign=private");
+  await page.getByRole("link",{name:"Scooter emissions test in Tianmu"}).click();
+  await expect(page.locator("h1")).toContainText("emissions");
+  await page.getByRole("link",{name:/Show in Chinese/}).click();
+  await expect(page.locator("#phrase")).toBeInViewport();
+  await expect(page.locator("#phrase")).toContainText("驗機車排氣");
+  await page.getByRole("link",{name:/Prepare a visit request/}).click();
+  await expect(page.locator(".mechanic-note")).toContainText("驗排氣");
+  await expect.poll(()=>events).toContainEqual({channel:"google_maps",event:"guide_view"});
+  expect(events).toContainEqual({channel:"google_maps",event:"booking_click"});
+  expect(events.filter((entry) => (entry as { event: string }).event === "guide_view")).toHaveLength(1);
+  expect(JSON.stringify(events)).not.toContain("private");
+});

@@ -244,7 +244,7 @@ img,svg {max-width:100%}
   .site-nav {gap:3px}
   .nav-book,.nav-toggle,.site-nav .locale-link {padding-inline:7px;font-size:.94rem;white-space:nowrap}
   .nav-toggle {min-width:42px}
-  .shop-band:lang(en) .container {gap:4px}
+  .shop-band:lang(en) .container {gap:4px;flex-wrap:wrap}
   .shop-band:lang(en) ul {font-size:.75rem}
   .shop-band:lang(en) a {font-size:1.2rem}
 }

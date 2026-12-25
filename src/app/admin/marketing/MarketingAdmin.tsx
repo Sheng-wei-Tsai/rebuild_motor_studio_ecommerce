@@ -1,5 +1,6 @@
 "use client";
 
+import { englishDestinations, legacyBlock, profileDescription } from "@/lib/marketing/discovery";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { SignIn } from "@/components/admin/SignIn";
@@ -22,6 +23,7 @@ type Load = { state: "loading" } | { state: "error" } | { state: "login" } | { s
 
 const PAGES = [
   ["/booking", "電話預約"],
+  ...englishDestinations,
   ["/check", "車況快篩"],
   ["/care?item=maintenance", "行事曆：下次保養"],
   ["/care?item=emission-test", "行事曆：排氣定檢"],
@@ -224,6 +226,41 @@ function ReplyHelper({ onExpired }: { onExpired: () => void }) {
   );
 }
 
+function Discovery({ baseUrl, configured }: { baseUrl: string; configured: boolean }) {
+  const maps = buildUtmUrl(baseUrl, "/en", "google_maps");
+  const markup = legacyBlock(baseUrl);
+  return (
+    <section className="panel mk-discovery" aria-labelledby="discovery-title">
+      <h2 id="discovery-title">讓外籍車主找到門市</h2>
+      <p>以下內容只供預覽和複製。請先確認官網網址再到各平台修改。</p>
+      <details>
+        <summary>舊官網的英文入口</summary>
+        <p>在 WordPress 首頁導覽下方加入「自訂 HTML」區塊，貼上後先預覽英文連結。</p>
+        <textarea readOnly aria-label="舊站英文入口 HTML" value={markup} rows={5} />
+        <CopyButton value={markup} label="複製英文入口 HTML" />
+      </details>
+      <details>
+        <summary>Google 地圖與英文店家介紹</summary>
+        <p>英文貼文或推廣連結可使用下方網址。保留商家原名，發布前請核對營業時間與地址。</p>
+        <input readOnly aria-label="地圖英文網址" value={maps} />
+        <CopyButton value={maps} label="複製地圖英文網址" />
+        <p lang="en">{profileDescription}</p>
+        <CopyButton value={profileDescription} label="複製英文簡介" />
+      </details>
+      <details>
+        <summary>Google 搜尋收錄與網站地圖</summary>
+        <p>{configured ? "首頁已設定驗證標記，實際驗證結果請到 Google 查詢。" : "尚未設定 HTML 驗證標記。如果已用其他方式驗證，可直接查看收錄狀態。"}</p>
+        <p>網址前置字元請使用 <bdi>{baseUrl}/</bdi>。驗證成功後，在「網站地圖」提交下方網址，再檢查英文首頁。</p>
+        <input readOnly aria-label="網站地圖網址" value={baseUrl + "/sitemap.xml"} />
+        <div className="pills">
+          <CopyButton value={baseUrl + "/sitemap.xml"} label="複製網站地圖" />
+          <a href="https://search.google.com/search-console" target="_blank" rel="noreferrer">開啟 Search Console ↗</a>
+        </div>
+      </details>
+    </section>
+  );
+}
+
 function Channels({ baseUrl, events }: { baseUrl: string; events: MarketingSummary | null }) {
   const [page, setPage] = useState<string>(PAGES[0][0]);
   const [channel, setChannel] = useState<Channel>("google_maps");
@@ -231,7 +268,7 @@ function Channels({ baseUrl, events }: { baseUrl: string; events: MarketingSumma
   return (
     <section className="panel" aria-labelledby="mk-utm">
       <h2 id="mk-utm">免費管道連結與匿名成效</h2>
-      <p>把連結放到 Google 商家檔案、IG 自介、Threads 或 LINE 圖文選單，就能看出哪個管道帶來點擊。</p>
+      <p>為英文或中文頁面產生連結與 QR 碼。下表合併兩種語言的操作次數，無法判斷訪客身分、實際到店或 AI 推薦次數。</p>
       <div className="mk-builder">
         <label>
           目標頁面
@@ -303,7 +340,7 @@ function Channels({ baseUrl, events }: { baseUrl: string; events: MarketingSumma
   );
 }
 
-export function MarketingAdmin({ baseUrl }: { baseUrl: string }) {
+export function MarketingAdmin({ baseUrl, verificationConfigured }: { baseUrl: string; verificationConfigured: boolean }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [problem, setProblem] = useState("");
 
@@ -349,6 +386,7 @@ export function MarketingAdmin({ baseUrl }: { baseUrl: string }) {
           </div>
         </div>
         {problem ? <p className="jadmin-problem" role="alert">{problem}</p> : null}
+        <Discovery baseUrl={baseUrl} configured={verificationConfigured} />
         <GoogleStatus config={data.config} google={data.google} />
         <ReplyHelper onExpired={refresh} />
         <Channels baseUrl={baseUrl} events={data.events} />

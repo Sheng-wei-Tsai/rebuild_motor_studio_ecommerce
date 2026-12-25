@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, type ComponentProps } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, type ComponentProps } from "react";
 import { captureChannel, trackMarketing } from "@/lib/marketing/track";
 import type { MarketingEvent } from "@/lib/marketing/utm";
 
@@ -20,6 +21,12 @@ export function CaptureChannel() {
 }
 
 export function TrackView({ event }: { event: MarketingEvent }) {
-  useEffect(() => trackMarketing(event), [event]);
+  const path = usePathname();
+  const seen = useRef<string | null>(null);
+  useEffect(() => {
+    const key = path + ":" + event;
+    if (seen.current !== key) trackMarketing(event);
+    seen.current = key;
+  }, [event, path]);
   return null;
 }

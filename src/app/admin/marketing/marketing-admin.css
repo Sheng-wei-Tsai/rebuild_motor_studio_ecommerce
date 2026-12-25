@@ -35,3 +35,8 @@
   .mk-table th,.mk-table td {border:0;padding:0;text-align:left}
   .mk-table td::before {content:attr(data-label);display:block;font-size:12px;color:#535b67;font-weight:400}
 }
+.mk-discovery details {border-top:1px solid #d9dce0;padding-block:6px;overflow-wrap:anywhere}
+.mk-discovery summary {cursor:pointer;font-weight:700;padding:14px 0}
+.mk-discovery details[open] {padding-bottom:20px}
+.mk-discovery details :is(input,textarea) {width:100%;box-sizing:border-box;margin:8px 0 12px;font-size:16px;resize:vertical}
+.mk-discovery details p {max-width:66ch;line-height:1.65}
