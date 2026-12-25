@@ -1,9 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { deskUrl } from "@/lib/admin/config";
 import { cleanBike, cleanText } from "@/lib/check/options";
 import { shopInfo } from "@/lib/data";
 import { photoDigest } from "@/lib/journal/blobs";
 import { signedJpeg } from "@/lib/journal/photo-jpeg";
 import { sourceLabel, type JournalDraft } from "@/lib/journal/types";
+import { siteUrl } from "@/lib/site";
 
 // ---------------------------------------------------------------------------
 // Signature + identity
@@ -41,10 +43,7 @@ export function isOwnerLineUser(userId: string | null | undefined): boolean {
   return ownerLineUserIds().includes(userId);
 }
 
-export function siteUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000";
-  return raw.replace(/\/+$/, "");
-}
+export { siteUrl };
 
 // ---------------------------------------------------------------------------
 // Messaging API transport (injectable for tests)
@@ -255,7 +254,7 @@ export function buildDraftPreviewFlex(draft: JournalDraft, base: string = siteUr
           type: "button",
           style: "link",
           height: "sm",
-          action: { type: "uri", label: "在後台編輯", uri: `${base}/admin/journal?draft=${encodeURIComponent(draft.id)}` },
+          action: { type: "uri", label: "在後台編輯", uri: `${deskUrl()}/admin/journal?draft=${encodeURIComponent(draft.id)}` },
         },
       ],
     },

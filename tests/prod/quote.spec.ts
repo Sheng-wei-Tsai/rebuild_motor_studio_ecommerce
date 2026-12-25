@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 import { DEAD, DESK, member } from "./desk";
 
 test("the quote page is closed to visitors, and works for the shop", async ({ request, browser, viewport }) => {
-  const signedOut = await request.get("/api/admin/quote");
+  const signedOut = await request.get(`${DEAD}/api/admin/quote`);
   expect(signedOut.status()).toBe(401);
   expect(signedOut.headers()["cache-control"]).toContain("no-store");
-  expect((await request.get(`${DEAD.replace("localhost", "127.0.0.1")}/api/admin/quote`)).status()).toBe(503);
+  expect((await request.get(`${DEAD.replace("desk.localhost", "127.0.0.1")}/api/admin/quote`)).status()).toBe(503);
 
   const { page } = await member(browser, { viewport });
   const response = await page.request.get(`${DESK}/api/admin/quote`);

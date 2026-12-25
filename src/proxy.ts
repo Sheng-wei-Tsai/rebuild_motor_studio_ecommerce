@@ -1,15 +1,25 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { deskAddress } from "@/lib/admin/address.mjs";
 import { ownerPolicy, photoOrigin } from "@/lib/csp.mjs";
 
 /**
- * A strict content policy for the owner's pages and the posting page: a script
- * someone managed to inject has no nonce and does not run. Next reads the nonce
- * from the request header and puts it on its own scripts. This only sets headers;
- * who may do what is decided by forAdmin in each API route.
+ * The owner's pages and the posting page: on the desk's own host only, and with a
+ * strict content policy, so that a script someone managed to inject has no nonce and
+ * does not run. Next reads the nonce from the request header and puts it on its own
+ * scripts. Who may do what is decided in each API route (forAdmin, forPhone).
+ * The other direction, public pages on the desk's host, is in next.config.mjs.
  */
 export function proxy(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  const desk = deskAddress(process.env);
+  if (desk && request.headers.get("host") !== desk.host) {
+    const there = new URL(desk.origin);
+    there.pathname = pathname;
+    there.search = search;
+    return NextResponse.redirect(there);
+  }
   // Sends its own, tighter policy.
-  if (request.nextUrl.pathname === "/admin/launch") return NextResponse.next();
+  if (pathname === "/admin/launch") return NextResponse.next();
   const csp = ownerPolicy(Buffer.from(crypto.randomUUID()).toString("base64"), photoOrigin(process.env));
   const headers = new Headers(request.headers);
   headers.set("content-security-policy", csp);

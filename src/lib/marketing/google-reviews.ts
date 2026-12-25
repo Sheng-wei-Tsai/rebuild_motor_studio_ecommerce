@@ -4,6 +4,7 @@
 // Honesty rules: rating and count are Google's numbers untouched, or null.
 // Nothing here ever substitutes a made-up value.
 
+import { REVIEW_PICTURES } from "@/lib/csp.mjs";
 import { shopInfo } from "@/lib/data";
 
 const TTL_MS = 60 * 60_000;
@@ -48,6 +49,12 @@ function httpsUrl(value: string | undefined): string | null {
   return URL.canParse(raw) && new URL(raw).protocol === "https:" ? raw : null;
 }
 
+/** The content policy lets in this one host. Any other picture is left out, and the page shows the first letter of the name. */
+const picture = (value: string | undefined) => {
+  const url = httpsUrl(value);
+  return url && new URL(url).origin === REVIEW_PICTURES ? url : null;
+};
+
 const placeId = () => process.env.GOOGLE_PLACES_ID?.trim() ?? "";
 const placesKey = () => process.env.GOOGLE_PLACES_API_KEY?.trim() ?? "";
 
@@ -77,7 +84,7 @@ function highlights(place: PlaceResponse): GoogleReview[] {
       return {
         author,
         authorUrl: httpsUrl(r.authorAttribution?.uri),
-        authorPhoto: httpsUrl(r.authorAttribution?.photoUri),
+        authorPhoto: picture(r.authorAttribution?.photoUri),
         rating: r.rating,
         text,
         translated: Boolean(original && original !== r.text?.languageCode),

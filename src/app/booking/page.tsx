@@ -4,9 +4,8 @@ import { HoursTable } from "@/components/HoursTable";
 import { LetteredHeading } from "@/components/Lettering";
 import { TrackedLink } from "@/components/marketing/TrackedLink";
 import { shopInfo } from "@/lib/data";
-import { bookingDays, defaultDay, openDays, taipeiDay } from "@/lib/booking";
-import { bookingOpen } from "@/lib/booking/config";
-import { getBookingStore } from "@/lib/booking/store";
+import { bookingDays, defaultDay } from "@/lib/booking";
+import { onlineDays } from "@/lib/booking/places";
 import { bookingPrefill } from "@/lib/check/options";
 import { directionsUrl } from "@/lib/hours";
 import "./booking.css";
@@ -16,22 +15,10 @@ export const metadata: Metadata = {
   description: "預約好發達車業機車保養、維修、排氣定檢與看車服務。",
 };
 
-/** Null means phone only: intake closed or database unreachable. */
-async function onlineBooking() {
-  const store = getBookingStore();
-  if (!bookingOpen() || !store) return null;
-  try {
-    return openDays(await store.load(taipeiDay(new Date()), "9999-12-31"));
-  } catch {
-    console.error("booking availability failed");
-    return null;
-  }
-}
-
 export default async function BookingPage({ searchParams }: { searchParams: Promise<{ service?: string; bike?: string | string[]; note?: string | string[] }> }) {
   const { service, ...query } = await searchParams;
   const prefill = bookingPrefill(query);
-  const live = await onlineBooking();
+  const live = await onlineDays();
   const online = live?.some((d) => d.times.length > 0) ?? false;
   const days = live && online ? live : bookingDays();
   const phone = <TrackedLink event="booking_click" href={shopInfo.telHref}>{shopInfo.phone}</TrackedLink>;

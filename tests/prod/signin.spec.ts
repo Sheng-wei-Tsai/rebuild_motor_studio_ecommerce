@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { ask, DEAD, DESK, join, member, narrow, newPhone, setup, signIn, sql } from "./desk";
+import { ask, confirm, DEAD, DESK, join, member, narrow, newPhone, setup, signIn, sql } from "./desk";
 
 const shots = process.env.PW_SHOTS ?? "test-results/prod";
 const size = (page: { viewportSize(): { width: number } | null }) => page.viewportSize()!.width;
@@ -28,12 +28,17 @@ test("from the setup command to two people with a phone each", async ({ browser,
   await narrow(owner.page);
   await owner.page.screenshot({ path: `${shots}/desk-${size(owner.page)}.png` });
   const cookie = (await owner.page.context().cookies()).find((c) => c.name === "__Host-hfd-admin")!;
-  expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: "Strict", path: "/", domain: "localhost" });
+  expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: "Strict", path: "/", domain: "desk.localhost" });
 
   await owner.page.getByRole("link", { name: "誰能登入", exact: true }).first().click();
   const helper = `助手${randomUUID().slice(0, 4)}`;
   await owner.page.getByLabel("名字").fill(helper);
   await owner.page.getByRole("button", { name: "產生加入代碼" }).click();
+  // Signed in seconds ago, and asked again all the same.
+  await expect(owner.page.getByRole("dialog")).toContainText("只算這一次");
+  await narrow(owner.page);
+  await owner.page.screenshot({ path: `${shots}/confirm-${size(owner.page)}.png` });
+  await confirm(owner);
   const invitation = owner.page.getByRole("region", { name: "加入代碼" });
   await expect(invitation.getByRole("img")).toBeVisible();
   const code = await invitation.locator("strong").innerText();
@@ -60,6 +65,7 @@ test("from the setup command to two people with a phone each", async ({ browser,
   await expect(second.page.locator(".desk-who")).toContainText(helper);
   await plate.getByRole("button", { name: "停用" }).click();
   await plate.getByRole("button", { name: "確定停用" }).click();
+  await confirm(owner);
   await expect(owner.page.getByRole("status")).toContainText("已經停用");
   expect((await ask(second.page, "/api/admin/access")).status).toBe(401);
   await signIn(second);
@@ -68,10 +74,9 @@ test("from the setup command to two people with a phone each", async ({ browser,
   await second.page.screenshot({ path: `${shots}/refused-${size(second.page)}.png` });
 });
 
-test("a protected action asks again after five minutes, and cancelling changes nothing", async ({ browser, viewport }) => {
+test("a change to the list asks every time, and cancelling changes nothing", async ({ browser, viewport }) => {
   const { page, name, cdp, authenticatorId } = await member(browser, { viewport });
   await page.goto(`${DESK}/admin/access`);
-  await sql(`update public.admin_sessions set fresh_at = now() - interval '6 minutes' where passkey_id in ${phonesOf(name)}`);
   await page.getByRole("button", { name: "產生備用代碼" }).click();
   const box = page.getByRole("dialog");
   await expect(box).toBeVisible();
@@ -106,11 +111,23 @@ test("a protected action asks again after five minutes, and cancelling changes n
   const old = spare.page.getByRole("region", { name }).locator(".access-phone:not([data-here])");
   await old.getByRole("button", { name: "停用" }).click();
   await old.getByRole("button", { name: "確定停用" }).click();
+  await confirm(spare);
   await expect(spare.page.getByText("你還沒有備用代碼")).toBeVisible();
   const late = await newPhone(browser, { viewport });
   await late.page.goto(`${DESK}/admin/join#${next}`);
   await late.page.getByRole("button", { name: "加入這支手機" }).click();
   await expect(late.page.locator(".signin-problem")).toBeVisible();
+});
+
+test("signing a phone out counts the last five minutes, and asks after them", async ({ browser, viewport }) => {
+  const phone = await member(browser, { viewport });
+  const { page, name } = phone;
+  await page.goto(`${DESK}/admin/access`);
+  await sql(`update public.admin_sessions set fresh_at = now() - interval '6 minutes' where passkey_id in ${phonesOf(name)}`);
+  await page.getByRole("region", { name }).getByRole("button", { name: "登出這支手機" }).click();
+  await expect(page.getByRole("dialog")).toContainText("這個動作比較重要");
+  await confirm(phone);
+  await expect(page.getByRole("button", { name: "刷臉或按指紋登入" })).toBeVisible();
 });
 
 test("another origin, a second use, a stolen answer and an old session all fail", async ({ browser, viewport }) => {

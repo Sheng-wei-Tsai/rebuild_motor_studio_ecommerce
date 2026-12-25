@@ -112,7 +112,7 @@
 | 3 | **預約送不到門市** | `BookingForm` 只整理文字請客人自行致電。`/api/booking` 驗證後回 `ok: true`，但沒有儲存或通知 | #P8-3 |
 | 4 | **公開頁把模擬當真** | `/workshop` 模擬候時、9 台 prototype 二手車（含售價）都在導覽列與 sitemap。匿名訪客還能從 `/admin` 改動示範候時 | #P8-2 |
 | 5 | **加好友連結指向未確認的 LINE ID** | `@haofada` 在程式內標示為猜測值，卻已用於 `/guide`、`/journal` 按鈕 | #P8-2、店主 H2 |
-| 6 | 店主後台無法登入 | `/api/admin/journal` 回 503，`JOURNAL_ADMIN_TOKEN` 未設定 | 店主 H3 |
+| 6 | 店主後台無法登入 | `/api/admin/journal` 回 503，後台登入尚未設定（`ADMIN_ORIGIN`、`ADMIN_RP_ID`，見 `docs/security.md`） | 店主 H3 |
 | 7 | `material_parts` 等三張表（001）沒有啟用 RLS | migration 內無 `enable row level security`，表內含成本欄位 | #P8-1 |
 | 8 | 目錄含白名單外來源 | `data/hfd-parts.csv` 6,741 列中，NCY 1,898 列、Webike 255 列。公開頁已過濾，本機庫存仍可查到。**已移除，剩 4,588 列原廠資料，待合併上線** | #P8-5 |
 
@@ -142,11 +142,11 @@
 |---|---|---|
 | **H1** | 在 Supabase 後台恢復專案，重跑 `Supabase Migrate`，確認 001–003 都有紀錄。建立 `journal-photos` bucket。評估方案，避免閒置再次暫停 | 日誌、成效統計、#P8-3 收件 |
 | **H2** | 確認官方帳號真正的 LINE ID，設定 Messaging API 的 secret、access token 與店主 userId | LINE 發日誌、接單推播、加好友按鈕 |
-| **H3** | 在 Vercel Production 設定 `JOURNAL_ADMIN_TOKEN`、`JOURNAL_SHORTCUT_TOKEN` | 店主後台、iPhone 捷徑 |
+| **H3** | 決定後台自己的網址，在 Vercel Production 設定 `ADMIN_ORIGIN`、`ADMIN_RP_ID`、`JOURNAL_SHORTCUT_TOKEN`，再加入兩支手機（`docs/security.md`） | 店主後台、iPhone 捷徑 |
 | **H4** | 設定 Google Places ID／Key 與評論短網址，並設每日配額上限 | 官網即時評分 |
 | **H5** | IG 專業帳號連結 FB 粉專、Meta App 權限與長效權杖 | #P7-4 |
 | **H6** | 確認服務價格、真實二手車庫存、創店故事、每時段可接台數、預約資料保存天數 | #P8-2 補真資料、#P8-3 正式收件 |
-| **H7** | 依 `service-privacy.md` 決定後台驗證方式。文件要求多因素登入，目前是單一共用權杖 | #P8-3 正式收件 |
+| **H7** | 依 `service-privacy.md` 決定後台驗證方式。已改為每人用自己的手機登入（通行密鑰），待店主加入手機 | #P8-3 正式收件 |
 
 若 001 的資料表曾手動建立，重跑會因表已存在而失敗。先核對 migration 紀錄再修復，不可刪表重建。
 

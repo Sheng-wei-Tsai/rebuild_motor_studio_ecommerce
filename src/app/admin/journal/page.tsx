@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { siteUrl } from "@/lib/line/client";
+import { siteUrl } from "@/lib/site";
 import { JournalAdmin } from "./JournalAdmin";
 
 export const metadata: Metadata = {

@@ -49,7 +49,7 @@ const place = {
   reviews: [
     review("車友甲", 5, "師傅說明很清楚"),
     review("車友乙", 2, "等很久"),
-    review("車友丙", 4, "保養仔細", { originalText: { text: "Careful work", languageCode: "en" } }),
+    review("車友丙", 4, "保養仔細", { originalText: { text: "Careful work", languageCode: "en" }, authorAttribution: { displayName: "車友丙", photoUri: "https://other.example/a.png" } }),
     review("車友丁", 5, ""),
   ],
 };
@@ -76,7 +76,7 @@ describe("getGoogleReviews", () => {
       rating: 5, text: "師傅說明很清楚", relativeTime: "2 個月前", translated: false,
       authorPhoto: "https://lh3.googleusercontent.com/a/1", url: "https://www.google.com/maps/reviews/1",
     });
-    expect(data.reviews[1].translated).toBe(true);
+    expect(data.reviews[1]).toMatchObject({ translated: true, authorPhoto: null });
     expect(JSON.stringify(data)).not.toContain(apiKey);
   });
 

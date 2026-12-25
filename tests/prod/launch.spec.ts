@@ -33,8 +33,8 @@ for (const path of ["/journal", "/journal/known-post"]) {
 test("launch report is private and fails closed", async ({ request, browser, viewport }, info) => {
   for (const path of ["/admin/launch", "/api/admin/launch"]) {
     // Not signed in, and the right server under a name that is not the desk's own.
-    for (const [site, status] of [[DEAD, 401], [DESK, 401], [DESK.replace("localhost", "127.0.0.1"), 503]] as const) {
-      const denied = await request.get(`${site}${path}`);
+    for (const [site, status] of [[DEAD, 401], [DESK, 401], [DESK.replace("desk.localhost", "127.0.0.1"), path.startsWith("/api") ? 503 : 307]] as const) {
+      const denied = await request.get(`${site}${path}`, { maxRedirects: 0 });
       expect(denied.status()).toBe(status);
       expect(await denied.text()).not.toMatch(/material_parts|SUPABASE|journal-photos/);
     }
@@ -69,13 +69,14 @@ test("public pages omit self ratings and fit the viewport", async ({ page, reque
 
 test("posting stays shut to strangers and says so when the database is away", async ({ page, request }) => {
   for (const path of ["/api/admin/vehicles", "/api/admin/devices"])
-    for (const [site, status] of [[DEAD, 401], [DEAD.replace("localhost", "127.0.0.1"), 503]] as const)
+    for (const [site, status] of [[DEAD, 401], [DEAD.replace("desk.localhost", "127.0.0.1"), 503], [DEAD.replace("desk.", ""), 503]] as const)
       expect((await request.get(`${site}${path}`)).status(), path).toBe(status);
-  expect((await request.get("/api/post")).status()).toBe(401);
-  expect((await request.post("/api/post", { data: { action: "publish", type: "used", id: "u-0000000000" } })).status()).toBe(401);
-  expect((await request.post("/api/post/photo?type=used&batch=x&day=2026-01-01&photo=x&index=0", { data: "x" })).status()).toBe(401);
+  expect((await request.get("/api/post")).status()).toBe(503); // not the desk's host
+  expect((await request.get(`${DEAD}/api/post`)).status()).toBe(401);
+  expect((await request.post(`${DEAD}/api/post`, { data: { action: "publish", type: "used", id: "u-0000000000" } })).status()).toBe(401);
+  expect((await request.post(`${DEAD}/api/post/photo?type=used&batch=x&day=2026-01-01&photo=x&index=0`, { data: "x" })).status()).toBe(401);
   for (const origin of ["https://elsewhere.example", "null"])
-    expect((await request.post("/api/post/login", { headers: { origin }, data: { secret: "12345678" } })).status()).toBe(403);
+    expect((await request.post(`${DEAD}/api/post/login`, { headers: { origin }, data: { secret: "12345678" } })).status()).toBe(403);
   expect((await request.get("/api/cron/sync")).status()).toBeGreaterThanOrEqual(401);
   expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /post");
 

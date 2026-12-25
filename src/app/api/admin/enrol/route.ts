@@ -23,6 +23,6 @@ export async function POST(request: Request) {
     if (!added) return withCookies(refused(), forgetCeremony());
     // Tells the people already in, wherever they are. The page itself shows it for two weeks.
     after(() => notifyOwners([{ type: "text", text: `後台多了一支可以登入的手機（${added.passkey.name}）。如果不是你們加的，請馬上到這裡停用它：\n${deskUrl()}/admin/access` }]).catch(() => false));
-    return withCookies(adminJson({ ok: true, person: added.person.name }), forgetCeremony());
+    return withCookies(adminJson({ ok: true, person: added.person }), forgetCeremony());
   });
 }
