@@ -1,6 +1,6 @@
 // The desk on a host of its own, against the production build: who answers where, and
 // what a script on a public page can still do (review of 25 December, M2).
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { ask, DESK, member, SITE, sql } from "./desk";
 
 test("each host answers for itself and sends the rest to the other", async ({ request }) => {
@@ -17,6 +17,8 @@ test("each host answers for itself and sends the rest to the other", async ({ re
     expect(await visit(SITE + path), path).toEqual([307, DESK + path]);
     expect((await visit(DESK + path))[0], path).not.toBe(307);
   }
+  // Next's own rules do not look at capitals, so neither may these.
+  expect(await visit(`${SITE}/Admin/access`)).toEqual([307, `${DESK}/Admin/access`]);
   // Another name for the same server is not the desk either.
   expect(await visit(`${SITE.replace("localhost", "127.0.0.1")}/admin`)).toEqual([307, `${DESK}/admin`]);
   for (const path of ["/api/admin/access", "/api/admin/bookings", "/api/post"]) {
@@ -97,4 +99,53 @@ test("a script on a public page cannot read the desk, open it, change it or publ
     expect(answer.headers()["access-control-allow-origin"]).toBeUndefined();
   }
   expect(await state()).toBe(before);
+});
+
+/** What a hole in the page could do: put a script of its own into it. */
+const inject = (page: Page) =>
+  page.evaluate(() => {
+    delete window.ran;
+    const script = document.createElement("script");
+    script.textContent = "window.ran = true";
+    document.head.append(script);
+    return window.ran ?? false;
+  });
+
+test("an address that leads nowhere on the desk's host runs no script of a stranger", async ({ browser, viewport }) => {
+  const { page } = await member(browser, { viewport });
+  await page.goto(`${SITE}/no-such-page`);
+  expect(await inject(page)).toBe(true); // the public site's own "not found": the script itself works
+  for (const path of ["/api/none", "/_next/none", "/cases/none", "/Admin/access"]) {
+    const response = (await page.goto(DESK + path))!;
+    expect(response.status(), path).toBe(404);
+    expect(response.headers()["content-security-policy"], path).not.toMatch(/script-src [^;]*'unsafe-inline'/);
+    expect(await inject(page), path).toBe(false);
+  }
+});
+
+test("the launch report keeps its own policy, signed in too", async ({ browser, viewport }) => {
+  const { page } = await member(browser, { viewport });
+  const response = (await page.goto(`${DESK}/admin/launch`))!;
+  expect([response.status(), response.headers()["content-security-policy"]]).toEqual([200, "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"]);
+  expect(await inject(page)).toBe(false);
+  expect(await page.locator("header").evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("5px");
+  await page.getByRole("link", { name: "重新檢查" }).click();
+  await expect(page.getByText("001 · material_parts")).toBeVisible();
+});
+
+test("a page that opened the desk loses its hold on the window", async ({ page, context }) => {
+  for (const path of ["/admin", "/post", "/admin/launch"]) {
+    await page.goto(`${SITE}/about`);
+    const opened = context.waitForEvent("page");
+    await page.evaluate((url) => void ((window as unknown as { held: Window | null }).held = window.open(url)), DESK + path);
+    const desk = await opened;
+    await desk.waitForLoadState();
+    expect(await desk.evaluate(() => window.opener), path).toBeNull();
+    // To the page that opened it, the window looks closed, and sending it elsewhere does nothing.
+    await expect.poll(() => page.evaluate(() => (window as unknown as { held: Window }).held.closed), path).toBe(true);
+    await page.evaluate(() => { (window as unknown as { held: Window }).held.location.href = "/contact"; }).catch(() => {});
+    await desk.waitForTimeout(500);
+    expect(desk.url(), path).toBe(DESK + path);
+    await desk.close();
+  }
 });

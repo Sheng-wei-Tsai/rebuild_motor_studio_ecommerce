@@ -1,5 +1,6 @@
 // The whole sign-in through its API routes, on 008_admin_signin.sql in a throwaway Postgres.
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GET as access, POST as accessAct } from "@/app/api/admin/access/route";
 import { POST as enrolAct } from "@/app/api/admin/enrol/route";
@@ -125,6 +126,25 @@ export function signInContract(pg: LocalPostgres) {
     await expect(setupCode("  ")).rejects.toThrow();
     vi.stubEnv("ADMIN_RP_ID", "shop.test");
     await expect(setupCode("甲")).rejects.toThrow(/ADMIN_RP_ID/);
+  });
+
+  it("the line in docs/security.md against a thief who keeps turning phones off", async () => {
+    const lines = readFileSync("docs/security.md", "utf8").match(/^`update public\.admin_passkeys .*;`$/gm);
+    expect(lines).toHaveLength(1);
+    const thief = await owner("甲");
+    const [invite, paper] = [(await thief.phone.act("invite", { name: "乙" })).data, (await thief.phone.act("recovery")).data] as { code?: string; codes?: string[] }[];
+    expect([invite.code, paper.codes?.[0]]).toEqual([expect.any(String), expect.any(String)]);
+    await pg.sql(lines![0].slice(1, -1));
+    // Out at once, with every code made on the phone, and back in with nothing.
+    expect((await thief.phone.send(access)).status).toBe(401);
+    expect((await thief.phone.signIn(thief.key)).status).not.toBe(200);
+    for (const code of [invite.code!, paper.codes![0]]) expect((await new Browser().enrol(new SoftPasskey(), code)).status).toBe(401);
+    const { code, known } = await setupCode("甲");
+    expect(known).toBe(true);
+    const mine = new Browser(), key = new SoftPasskey();
+    expect((await mine.enrol(key, code)).status).toBe(200);
+    expect((await mine.signIn(key)).status).toBe(200);
+    expect((await mine.send(access)).status).toBe(200);
   });
 
   it("the public site can move to another address without anybody joining again", async () => {

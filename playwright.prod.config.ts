@@ -30,7 +30,9 @@ export default defineConfig({
   // Started one after another. The hosts are written into the build (next.config.mjs), so the
   // second server builds first. PW_PROD_BUILT=1 skips that when nothing but tests has changed.
   webServer: [
-    { command: `npx tsx tests/fixtures/desk-server.ts ${base - 1}`, url: `http://127.0.0.1:${base - 1}/`, reuseExistingServer: false },
+    { command: `npx tsx tests/fixtures/desk-server.ts ${base - 1}`, url: `http://127.0.0.1:${base - 1}/`, reuseExistingServer: false,
+      // Asked to stop, it takes its Postgres along. Without this it is killed, and Postgres stays.
+      gracefulShutdown: { signal: "SIGTERM", timeout: 30_000 } },
     { command: `${process.env.PW_PROD_BUILT ? "" : "npm run build && "}${start(1)}`, url: ready(1), env: env(1), reuseExistingServer: false, timeout: 600_000 },
     { command: start(0), url: ready(0), env: env(0), reuseExistingServer: false },
   ],
