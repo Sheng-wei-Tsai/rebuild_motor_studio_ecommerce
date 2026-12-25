@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as session, POST as sessionAct } from "@/app/api/admin/session/route";
 import { adminMode, adminReady, passkeyConfig } from "@/lib/admin/config";
 import { record } from "@/lib/admin/audit";
+import { network } from "@/lib/admin/limits";
 import { audit, sessions } from "@/lib/admin/tables";
 import { forAdmin, type AdminOptions } from "@/lib/journal/admin-http";
 import { resetMemoryTables } from "@/lib/store/table";
@@ -10,7 +11,7 @@ import { adminHeaders } from "../fixtures/admin";
 const MINUTE = 60_000;
 beforeEach(() => {
   resetMemoryTables();
-  for (const key of ["ADMIN_RP_ID", "ADMIN_ORIGIN", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) vi.stubEnv(key, "");
+  for (const key of ["ADMIN_RP_ID", "ADMIN_ORIGIN", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "NEXT_PUBLIC_SITE_URL"]) vi.stubEnv(key, "");
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -91,18 +92,29 @@ describe("sessions", () => {
 });
 
 describe("where the desk may open", () => {
-  const good = { NODE_ENV: "production", ADMIN_RP_ID: "shop.test", ADMIN_ORIGIN: "https://www.shop.test", SUPABASE_URL: "http://127.0.0.1:9", SUPABASE_SERVICE_ROLE_KEY: "x" };
+  const good = { NODE_ENV: "production", ADMIN_RP_ID: "desk.shop.test", ADMIN_ORIGIN: "https://desk.shop.test", NEXT_PUBLIC_SITE_URL: "https://shop.test", SUPABASE_URL: "http://127.0.0.1:9", SUPABASE_SERVICE_ROLE_KEY: "x" };
   const env = (patch: Record<string, string> = {}) => {
     for (const [k, v] of Object.entries({ ...good, ...patch })) vi.stubEnv(k, v);
   };
 
-  it("wants an id and an address that belong together", () => {
-    expect(passkeyConfig(good)).toEqual({ rpId: "shop.test", origin: "https://www.shop.test" });
-    expect(passkeyConfig({ ADMIN_RP_ID: "localhost", ADMIN_ORIGIN: "http://localhost:3231" })).not.toBeNull();
+  it("wants one https host, written the same way twice", () => {
+    expect(passkeyConfig(good)).toEqual({ rpId: "desk.shop.test", origin: "https://desk.shop.test", host: "desk.shop.test", site: "https://shop.test" });
+    // A second free address works like a name of the shop's own.
+    expect(passkeyConfig({ ...good, ADMIN_RP_ID: "shop-desk.vercel.app", ADMIN_ORIGIN: "https://shop-desk.vercel.app", NEXT_PUBLIC_SITE_URL: "https://shop.vercel.app" })).toMatchObject({ rpId: "shop-desk.vercel.app" });
+    for (const name of ["localhost", "desk.localhost"]) expect(passkeyConfig({ ADMIN_RP_ID: name, ADMIN_ORIGIN: `http://${name}:3231` })).not.toBeNull();
     for (const [ADMIN_RP_ID, ADMIN_ORIGIN] of [
       ["shop.test", ""], ["", "https://shop.test"], ["shop.test", "http://shop.test"], ["shop.test", "https://shop.test/"], ["shop.test", "https://shop.test/admin"],
       ["other.test", "https://shop.test"], ["hop.test", "https://shop.test"], ["test", "https://shop.test"], ["vercel.app", "https://shop.vercel.app"], ["127.0.0.1", "http://127.0.0.1"],
+      // A parent name would let every other host below it ask for the shop's passkeys.
+      ["shop.test", "https://desk.shop.test"],
     ]) expect(passkeyConfig({ ADMIN_RP_ID, ADMIN_ORIGIN }), `${ADMIN_RP_ID} ${ADMIN_ORIGIN}`).toBeNull();
+  });
+
+  it("stays shut in production when the public pages share its host, or have no address", () => {
+    for (const site of ["", "not an address", "https://desk.shop.test", "https://desk.shop.test/", "http://desk.shop.test:8080"]) {
+      env({ NEXT_PUBLIC_SITE_URL: site });
+      expect(adminMode(), site).toBe("unavailable");
+    }
   });
 
   it("is ready only with a whole setting and a database", () => {
@@ -133,7 +145,7 @@ describe("where the desk may open", () => {
   it("turns away an address that is not the desk's own", async () => {
     env();
     const at = async (host: string) => (await session(new Request(`https://${host}/api/admin/session`, { headers: { host } }))).json();
-    expect(await at("branch.vercel.app")).toEqual({ signedIn: false, mode: "unavailable", error: "wrong_address", open: "https://www.shop.test" });
+    for (const host of ["branch.vercel.app", "shop.test"]) expect(await at(host)).toEqual({ signedIn: false, mode: "unavailable", error: "wrong_address" });
     expect((await call({ host: "branch.vercel.app" })).status).toBe(503);
   });
 
@@ -141,8 +153,16 @@ describe("where the desk may open", () => {
     env();
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("down"); }));
     const cookie = `__Host-hfd-admin=${"a".repeat(43)}`;
-    const res = await call({ host: "www.shop.test", cookie });
+    const res = await call({ host: "desk.shop.test", cookie });
     expect([res.status, (await res.json()).error]).toEqual([503, "storage"]);
     vi.unstubAllGlobals();
   });
+});
+
+it("counts an IPv6 home as one address, and an IPv4 address the same however it is written", () => {
+  expect(network("203.0.113.9")).toBe("203.0.113.9");
+  expect(network("::ffff:203.0.113.9")).toBe("203.0.113.9");
+  expect(network("2001:db8:1:2:aaaa::1")).toBe(network("2001:0db8:0001:0002::ffff"));
+  expect(network("2001:db8:1:3::1")).not.toBe(network("2001:db8:1:2::1"));
+  expect(network("::1")).toBe("0:0:0:0");
 });

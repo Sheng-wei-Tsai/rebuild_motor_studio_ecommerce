@@ -18,7 +18,7 @@ import {
 } from "@/lib/guides";
 import { shopInfo } from "@/lib/data";
 import { listPublishedPosts } from "@/lib/journal/store";
-import { siteUrl } from "@/lib/line/client";
+import { siteUrl } from "@/lib/site";
 import "../guide.css";
 
 // Matching journal posts must show up as soon as the owner publishes them.

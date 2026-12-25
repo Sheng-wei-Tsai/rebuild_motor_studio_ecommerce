@@ -1,7 +1,7 @@
 "use client";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { SiteLink } from "@/components/SiteLink";
 
 const main = [
   ["/services", "服務項目"], ["/cases", "施工案例"], ["/journal", "維修日誌"], ["/guide", "保養指南"], ["/contact", "怎麼來"],
@@ -30,10 +30,10 @@ export function NavClient() {
   }, [open]);
 
   const link = ([href, label, note]: string[]) => (
-    <Link key={href} href={href} onClick={close}
+    <SiteLink key={href} href={href} onClick={close}
       aria-current={pathname === href || pathname.startsWith(href + "/") ? "page" : undefined}>
       {label}{note && <small>{note}</small>}
-    </Link>
+    </SiteLink>
   );
 
   return (
@@ -49,7 +49,7 @@ export function NavClient() {
           <div id="more" className="nav-more" data-open={used}>{more.map(link)}</div>
         </div>
       </div>
-      <Link className="nav-book" href="/booking" onClick={close}>預約進廠</Link>
+      <SiteLink className="nav-book" href="/booking" onClick={close}>預約進廠</SiteLink>
       <button className="nav-toggle" type="button" aria-controls="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "關閉" : "選單"}
       </button>

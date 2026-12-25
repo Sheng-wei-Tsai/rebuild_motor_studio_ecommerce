@@ -115,7 +115,7 @@ describe("booking intake switch", () => {
   function env(patch: Record<string, string> = {}) {
     const values = {
       NODE_ENV: "production", BOOKING_ONLINE_ENABLED: "true", BOOKING_NOTICE_APPROVED: BOOKING_CONSENT_VERSION,
-      SUPABASE_URL: "http://127.0.0.1:9", SUPABASE_SERVICE_ROLE_KEY: newBookingToken(), ADMIN_RP_ID: "shop.test", ADMIN_ORIGIN: "https://shop.test", ...patch,
+      SUPABASE_URL: "http://127.0.0.1:9", SUPABASE_SERVICE_ROLE_KEY: newBookingToken(), ADMIN_RP_ID: "desk.test", ADMIN_ORIGIN: "https://desk.test", NEXT_PUBLIC_SITE_URL: "https://shop.test", ...patch,
     };
     for (const [key, value] of Object.entries(values)) vi.stubEnv(key, value);
     return bookingOpen();
@@ -127,7 +127,7 @@ describe("booking intake switch", () => {
 
   it("opens only when every production decision is made", () => {
     expect(env()).toBe(true);
-    for (const key of ["BOOKING_ONLINE_ENABLED", "BOOKING_NOTICE_APPROVED", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "ADMIN_RP_ID", "ADMIN_ORIGIN"])
+    for (const key of ["BOOKING_ONLINE_ENABLED", "BOOKING_NOTICE_APPROVED", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "ADMIN_RP_ID", "ADMIN_ORIGIN", "NEXT_PUBLIC_SITE_URL"])
       expect(env({ [key]: "" }), key).toBe(false);
   });
 

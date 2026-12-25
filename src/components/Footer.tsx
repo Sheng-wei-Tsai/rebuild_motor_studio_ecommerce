@@ -1,6 +1,6 @@
 import Image from "next/image";
-import Link from "next/link";
 import { HoursTable } from "@/components/HoursTable";
+import { SiteLink } from "@/components/SiteLink";
 import { shopInfo } from "@/lib/data";
 import { directionsUrl } from "@/lib/hours";
 
@@ -23,7 +23,7 @@ export function Footer() {
           <p><a className="text-link" href={directionsUrl} target="_blank" rel="noopener noreferrer">用 Google 地圖導航</a></p>
         </div>
         <ul className="footer-links">
-          {links.map(([href, label]) => <li key={href}><Link href={href}>{label}</Link></li>)}
+          {links.map(([href, label]) => <li key={href}><SiteLink href={href}>{label}</SiteLink></li>)}
         </ul>
       </div>
     </footer>

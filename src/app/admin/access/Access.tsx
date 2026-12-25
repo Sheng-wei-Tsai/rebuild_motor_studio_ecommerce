@@ -51,7 +51,7 @@ export function Access() {
     setBusy(false);
     if (res?.ok) return data as T;
     if (res?.status === 401) setLoad({ state: "login" });
-    else setProblem(data?.code === "fresh_passkey" ? "沒有確認是本人，所以沒有改。" : (data?.error ?? "沒有成功，請再試一次。"));
+    else setProblem(data?.code === "fresh_passkey" || data?.code === "confirm_passkey" ? "沒有確認是本人，所以沒有改。" : (data?.error ?? "沒有成功，請再試一次。"));
     return null;
   }
   async function change(body: Record<string, unknown>, done: string) {
@@ -187,6 +187,7 @@ export function Access() {
             <li key={i}><time dateTime={line.at}>{when(line.at)}</time><span>{eventName(line.event)}{line.about ? `：${line.about}` : ""}</span><small>{[line.person, line.device].filter(Boolean).join("　")}</small></li>
           ))}
         </ul>
+        {data.refusedCodes ? <p>過去 24 小時有 {data.refusedCodes} 次輸入錯的代碼。沒有人因此進來，只是不逐行列出。</p> : null}
         <p>紀錄保留兩年，任何人都不能從後台修改或刪除。</p>
       </details>
     </div>

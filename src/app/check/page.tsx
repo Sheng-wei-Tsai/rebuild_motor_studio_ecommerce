@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { LetteredHeading } from "@/components/Lettering";
 import { shopInfo } from "@/lib/data";
-import { siteUrl } from "@/lib/line/client";
+import { siteUrl } from "@/lib/site";
 import { AREAS_SERVED } from "@/lib/seo";
 import { CheckClient } from "./CheckClient";
 import "./check.css";

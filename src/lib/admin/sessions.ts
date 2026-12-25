@@ -1,18 +1,15 @@
 // Signed-in browsers. The cookie holds a random key; the database holds only its
 // SHA-256, so a copy of the table opens nothing and any session can be ended.
 
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { database } from "@/lib/store/table";
 import { adminMode } from "./config";
 import { passkeys, people, sessions, type SessionRow } from "./tables";
 
 export const IDLE_MINUTES = 30;
 export const SESSION_HOURS = 12;
-/** How long one passkey check covers exports, deletions and changes to who may sign in. */
+/** How long one passkey check covers exports and deletions. A change to who may sign in wants its own. */
 export const FRESH_MINUTES = 5;
-/** The cookie stays longer than the session: an expired key opens nothing, but shows the
- *  rate limiter that this browser has signed in before, so strangers cannot use up its tries. */
-const COOKIE_DAYS = 90;
 const MINUTE = 60_000;
 /** Milliseconds to wait for the database before saying the desk cannot be reached. */
 const PATIENCE = 3000;
@@ -45,7 +42,7 @@ export function readCookie(request: Request, name: string): string | null {
 export function hostCookie(name: string, value: string, seconds: number): string {
   return [`${name}=${value}`, "Path=/", "HttpOnly", "SameSite=Strict", `Max-Age=${seconds}`, ...(name.startsWith("__Host-") ? ["Secure"] : [])].join("; ");
 }
-export const sessionCookie = (key: string | null) => hostCookie(cookieName(), key ?? "", key ? COOKIE_DAYS * 86_400 : 0);
+export const sessionCookie = (key: string | null) => hostCookie(cookieName(), key ?? "", key ? SESSION_HOURS * 3600 : 0);
 
 /** "iPhone", "Android 手機": enough to recognise a line in the list. */
 export function browserName(request: Request): string {
@@ -74,11 +71,24 @@ export async function endSession(request: Request): Promise<SessionRow | null> {
   return ended ?? null;
 }
 
-/** The last session of this browser, run out or not (but not signed out). For the rate limiter only. */
-export async function knownBrowser(request: Request): Promise<string | null> {
-  const key = readCookie(request, cookieName());
-  const [row] = key ? await sessions.find({ token_hash: sha256("session", key), revoked_at: null }) : [];
-  return row?.id ?? null;
+const MARK = "__Host-hfd-known";
+const MARK_DAYS = 180;
+/** Keyed with a secret only the server has. */
+export const keyed = (text: string) =>
+  createHmac("sha256", process.env.SUPABASE_SERVICE_ROLE_KEY || (local.__hfdLocalKey ??= randomBytes(32).toString("hex"))).update(text).digest();
+const local = globalThis as typeof globalThis & { __hfdLocalKey?: string };
+const seal = (id: string) => id + keyed(`known browser ${id}`).subarray(0, 24).toString("base64url");
+
+/**
+ * "This browser has signed in before." Opens nothing. It gives the browser tries of its
+ * own (limits.ts), so a stranger on the same address cannot use them up. Signing out,
+ * here or from the list, leaves it. A number and our seal on it: nobody can make one up.
+ */
+export const knownCookie = (request: Request) => hostCookie(MARK, seal(knownBrowser(request) ?? randomBytes(9).toString("base64url").slice(0, 11)), MARK_DAYS * 86_400);
+export function knownBrowser(request: Request): string | null {
+  const mark = readCookie(request, MARK);
+  const id = mark?.slice(0, 11);
+  return id && timingSafeEqual(Buffer.from(mark!), Buffer.from(seal(id))) ? id : null;
 }
 
 export async function readSession(request: Request): Promise<Admin | null> {

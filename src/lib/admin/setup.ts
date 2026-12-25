@@ -15,9 +15,9 @@ export async function setupCode(typed: string): Promise<{ code: string; link: st
   if (!name || name.length > 40) throw new Error("the name must have 1 to 40 characters");
   const [person] = await people.find({ name, removed_at: null });
   const id = person?.id ?? randomUUID();
-  if (!person && !(await people.insert({ id, name, removed_at: null }))) throw new Error("could not add this person");
   // The log line comes first: no line, no code.
   await record("code.setup", { about: id });
-  const code = await makeCode("setup", id, null);
+  const code = await makeCode("setup", person ? { id } : { id, add: name }, null);
+  if (!code) throw new Error("this person was just removed");
   return { code, link: `${config.origin}/admin/join#${code}`, minutes: CODE_MINUTES, known: Boolean(person) };
 }

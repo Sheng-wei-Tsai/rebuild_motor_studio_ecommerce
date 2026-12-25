@@ -1,3 +1,4 @@
+import { atDesk } from "@/lib/admin/config";
 import { ImagePrivacyError } from "@/lib/journal/exif";
 import { JournalError } from "@/lib/journal/types";
 import { readDevice, renewedCookie, type Device } from "@/lib/post/devices";
@@ -13,9 +14,15 @@ export function sameSite(request: Request): boolean {
   return (!site || site === "same-origin") && (!origin || (URL.canParse(origin) && new URL(origin).host === request.headers.get("host")));
 }
 
+/** /post is on the desk's own host, so that a script on a public page cannot publish with a phone's cookie. */
+export const wrongAddress = (request: Request) =>
+  atDesk(request) ? null : reply({ error: "wrong_address", message: "這個網址不能發文。請在 LINE 傳一次「發文」，用新的連結打開。" }, 503);
+
 /** Runs `work` for a signed-in shop phone and turns known problems into sentences. */
 export async function forPhone(request: Request, work: (device: Device) => Promise<Response>): Promise<Response> {
   try {
+    const elsewhere = wrongAddress(request);
+    if (elsewhere) return elsewhere;
     if (request.method !== "GET" && !sameSite(request)) return reply({ error: "forbidden" }, 403);
     const device = await readDevice(request);
     if (!device) return reply({ error: "signed_out", message: "這支手機還沒有登入，或已被停用。" }, 401);

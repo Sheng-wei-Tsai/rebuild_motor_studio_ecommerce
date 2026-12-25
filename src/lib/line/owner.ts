@@ -6,6 +6,7 @@
 // place is one tap.
 
 import { createHash } from "node:crypto";
+import { deskUrl } from "@/lib/admin/config";
 import { instagramReady } from "@/lib/instagram/account";
 import type { Fetch } from "@/lib/instagram/client";
 import { importNews, runImport } from "@/lib/import/run";
@@ -440,7 +441,7 @@ export async function handleOwnerText(body: string, ctx: OwnerContext) {
 async function sendStock(ctx: OwnerContext) {
   const list = [...(await listVehicles(["draft"], ctx.ownerRef)), ...(await listVehicles(["published"])), ...(await listVehicles(["sold", "unlisted"])).slice(0, 4)];
   if (!list.length) return ctx.reply([text("目前沒有登記的車。傳照片，再傳「二手車 車名 年份 里程 價格」就可以上架。")]);
-  await ctx.reply([buildVehicleList(list), ...(list.length > 12 ? [text(`還有 ${list.length - 12} 台，請到後台看：\n${siteUrl()}/admin/vehicles`)] : [])]);
+  await ctx.reply([buildVehicleList(list), ...(list.length > 12 ? [text(`還有 ${list.length - 12} 台，請到後台看：\n${deskUrl()}/admin/vehicles`)] : [])]);
 }
 
 async function importNow(ctx: OwnerContext) {
@@ -454,7 +455,7 @@ async function sendLogin(ctx: OwnerContext) {
   const { token, code, minutes } = await createLoginLink();
   // The part after # never reaches a server log. Outside LINE's own browser the sign-in lasts.
   await ctx.reply([
-    text(`打開手機發文頁：\n${siteUrl()}/post?openExternalBrowser=1#login=${token}\n\n加到主畫面後如果要重新登入，輸入這組代碼：\n${code.slice(0, 4)} ${code.slice(4)}\n\n連結和代碼 ${minutes} 分鐘內有效，只能用一次，請不要轉傳。`),
+    text(`打開手機發文頁：\n${deskUrl()}/post?openExternalBrowser=1#login=${token}\n\n加到主畫面後如果要重新登入，輸入這組代碼：\n${code.slice(0, 4)} ${code.slice(4)}\n\n連結和代碼 ${minutes} 分鐘內有效，只能用一次，請不要轉傳。`),
   ]);
 }
 
