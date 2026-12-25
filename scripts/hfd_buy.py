@@ -59,6 +59,8 @@ def overview(session, stock):
     balances = {b["ref"]: b["on_hand"] for b in stock}
     low = []
     for ref, rule in rules.items():
+        if tuple(ref.split(":", 1)) not in session.s.catalog.refs:
+            continue  # an old part number keeps its history but is never restocked
         have = balances.get(ref, 0)
         if rule["target"] and have <= rule["minimum"]:
             low.append(dict(**rule, have=have, need=rule["target"]-have))

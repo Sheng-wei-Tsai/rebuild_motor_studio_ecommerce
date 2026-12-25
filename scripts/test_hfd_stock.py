@@ -82,7 +82,7 @@ class StockTest(unittest.TestCase):
     def test_refusals_are_atomic(self):
         self.owner.receive(REF, MODEL, 1, "20", "test", "P1", "r")
         self.owner.open_wo("W", "YAMAHA", MODEL, "o")
-        self.owner.open_wo("X", "SYM", "全新迪爵", "x")
+        self.owner.open_wo("X", "SYM", "全新迪爵 FU12T4", "x")
         for fn, args in [
             (self.tech.issue, ("X", REF, 1, "i")),
             (self.owner.issue, ("X", REF, 1, "i", " ")),

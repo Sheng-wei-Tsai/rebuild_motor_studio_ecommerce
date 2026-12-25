@@ -46,16 +46,6 @@ function inferCategory(name: string): string {
 
 // ---- SKU generation ----
 
-const BRAND_CODES: Record<string, string> = {
-  SYM: "SYM",
-  KYMCO: "KYM",
-  YAMAHA: "YAM",
-  HONDA: "HON",
-  SUZUKI: "SUZ",
-  VESPA: "VES",
-  KOSO: "KOS",
-};
-
 const CATEGORY_CODES: Record<string, string> = {
   "engine-oil": "OIL",
   engine: "ENG",
@@ -75,42 +65,6 @@ function generateId(brand: string, oemPartNumber: string, name: string): string 
   const input = `${brand}-${oemPartNumber}-${name}`.toLowerCase().replace(/\s+/g, "-");
   return createHash("md5").update(input).digest("hex").slice(0, 8);
 }
-
-// ---- Fitment extraction from free-text ----
-
-function parseFitmentText(
-  text: string,
-  brand: string,
-): Array<{ brand: string; model: string; yearRange: string }> {
-  if (!text.trim()) return [{ brand, model: "需查車架號確認", yearRange: "通用" }];
-
-  // Try to extract model names from compatibility text
-  // Common patterns in Webike: "YAMAHA 勁戰七代 (2022-2024)"
-  const modelMatches = text.match(/[A-Z一-龥][A-Z一-龥\s\d\-\/\.]+/g) ?? [];
-  if (!modelMatches.length) {
-    return [{ brand, model: text.slice(0, 60), yearRange: "需查車架號確認" }];
-  }
-
-  return modelMatches.slice(0, 3).map((m) => ({
-    brand,
-    model: m.trim(),
-    yearRange: "需查車架號確認",
-  }));
-}
-
-// ---- Webike raw → normalized ----
-
-type WebikeRaw = {
-  oemPartNumber: string;
-  nameCn: string;
-  nameEn: string;
-  brand: string;
-  retailTwd: number | null;
-  imageUrl: string | null;
-  sourceUrl: string;
-  fitmentText: string;
-  scrapedAt: string;
-};
 
 type SymCatalogRaw = {
   oemPartNumber: string;
@@ -153,46 +107,6 @@ type NormalizedPart = {
   _needsReview: string[];
 };
 
-function transformWebike(raw: WebikeRaw, skuSeq: number): NormalizedPart {
-  const category = inferCategory(raw.nameCn + " " + raw.nameEn);
-  const brandCode = BRAND_CODES[raw.brand] ?? raw.brand.slice(0, 3).toUpperCase();
-  const catCode = CATEGORY_CODES[category] ?? "GEN";
-  const id = generateId(raw.brand, raw.oemPartNumber || raw.nameCn, raw.nameCn);
-  const needsReview: string[] = [];
-
-  if (!raw.oemPartNumber) needsReview.push("oemPartNumber missing — check catalog");
-  if (!raw.retailTwd) needsReview.push("retailTwd missing — check page");
-  if (!raw.fitmentText) needsReview.push("fitmentText empty — verify compatibility");
-
-  return {
-    id,
-    sku: `HFD-${brandCode}-${catCode}-${String(skuSeq).padStart(3, "0")}`,
-    brand: raw.brand,
-    nameCn: raw.nameCn,
-    nameEn: raw.nameEn,
-    category,
-    oemPartNumber: raw.oemPartNumber || "待確認原廠料號",
-    sourceStatus: raw.oemPartNumber ? "needs-verification" : "needs-verification",
-    sourceUrl: raw.sourceUrl,
-    dataSourceName: "Webike 台灣摩托百貨",
-    image: category,
-    imageUrl: raw.imageUrl,
-    imageSourceUrl: raw.imageUrl ? raw.sourceUrl : null,
-    imageLicenseStatus: raw.imageUrl ? "supplier-hosted-reference" : null,
-    unit: "pcs",
-    costTwd: null,
-    retailTwd: raw.retailTwd,
-    stockOnHand: 0,
-    reorderPoint: 2,
-    reorderQuantity: 6,
-    supplierName: `${raw.brand} 原廠零件商`,
-    supplierLeadDays: 4,
-    location: "",
-    fitments: parseFitmentText(raw.fitmentText, raw.brand),
-    _needsReview: needsReview,
-  };
-}
-
 function transformSymCatalog(raw: SymCatalogRaw, skuSeq: number): NormalizedPart {
   const category = inferCategory(raw.system + " " + raw.description);
   const catCode = CATEGORY_CODES[category] ?? "GEN";
@@ -231,21 +145,18 @@ function transformFile(filePath: string): NormalizedPart[] {
   const raw = JSON.parse(readFileSync(filePath, "utf-8"));
   if (!Array.isArray(raw) || raw.length === 0) return [];
 
-  const first = raw[0] as Record<string, unknown>;
-  const isSymCatalog = "modelFamily" in first;
-
-  return raw.map((item: unknown, i: number) =>
-    isSymCatalog
-      ? transformSymCatalog(item as SymCatalogRaw, i + 1)
-      : transformWebike(item as WebikeRaw, i + 1),
-  );
+  // Dealer and aftermarket pages are not accepted as part sources (docs/hfd-stock.md).
+  if (!raw.every((item) => item && typeof item === "object" && "modelFamily" in item)) {
+    throw new Error(`${filePath}: only the SYM catalog format is accepted`);
+  }
+  return raw.map((item: SymCatalogRaw, i: number) => transformSymCatalog(item, i + 1));
 }
 
 function main() {
   mkdirSync(OUT_DIR, { recursive: true });
 
   if (!existsSync(RAW_DIR)) {
-    console.error(`data/parts-raw/ not found. Run scrape-webike.ts or scrape-sym-catalog.ts first.`);
+    console.error(`data/parts-raw/ not found. Run scrape-sym-catalog.ts first.`);
     process.exit(1);
   }
 

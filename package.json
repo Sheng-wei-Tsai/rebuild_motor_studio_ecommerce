@@ -14,7 +14,6 @@
     "test:e2e": "playwright test",
     "test:prod": "playwright test --config playwright.prod.config.ts",
     "qa": "npm run typecheck && npm run lint && npm run test && npm run build",
-    "scrape:webike": "tsx scripts/scrape-webike.ts",
     "scrape:sym": "tsx scripts/scrape-sym-catalog.ts",
     "transform": "tsx scripts/transform-to-schema.ts",
     "seed:db": "tsx scripts/seed-supabase.ts --from-memory",

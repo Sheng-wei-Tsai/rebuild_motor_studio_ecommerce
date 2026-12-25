@@ -12,9 +12,13 @@ type Part = {
   source: string;
   url: string;
   series: string;
+  /** In the shop's old ledger, but not in the manufacturer catalog. */
+  retired?: boolean;
 };
 type Balance = {
   ref: string;
+  item: string;
+  retired: boolean;
   on_hand: number;
   value: string;
   avg_cost: string | null;
@@ -65,9 +69,17 @@ const actions: Record<string, string> = {
   count: "盤點",
   open_wo: "開工單",
   issue: "領料",
+  sell_off: "出清",
   return_part: "退料",
   close_wo: "結案",
 };
+// An old part number is only counted and sold off. The ledger refuses the rest as well.
+const oldActions = ["count", "sell_off", "return_part", "close_wo"];
+const offered = (p: Part) =>
+  Object.entries(actions).filter(([k]) =>
+    p.retired ? oldActions.includes(k) : k !== "sell_off",
+  );
+const oldNote = "舊料號，不在台灣原廠目錄。只能盤點與出清，不能進貨。";
 const kinds = {
   ...actions,
   wo_open: "開工單",
@@ -110,15 +122,44 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
   const activeOrder = book?.orders.find(
     (o) => o.wo === work && o.status === "open",
   );
+  const parts = useMemo(
+    () => [
+      ...rows,
+      ...(book?.stock ?? [])
+        .filter((b) => b.retired)
+        .map((b): Part => {
+          const cut = b.ref.indexOf(":");
+          return {
+            brand: b.ref.slice(0, cut),
+            no: b.ref.slice(cut + 1),
+            item: b.item,
+            model: "",
+            source: "舊料號",
+            url: "",
+            series: "",
+            retired: true,
+          };
+        }),
+    ],
+    [rows, book],
+  );
+  // A work order opened for a model that left the catalog can still be finished.
+  const oldOrder =
+    !!activeOrder &&
+    !rows.some(
+      (p) => p.brand === activeOrder.brand && p.model === activeOrder.model,
+    );
   const results = useMemo(() => {
     const terms = text.trim().split(/\s+/).map(norm);
     const found = new Map<string, Part[]>();
-    for (const p of rows) {
+    for (const p of parts) {
       const ref = refOf(p),
         b = balances.get(ref);
       if (
         activeOrder &&
-        (p.brand !== activeOrder.brand || p.model !== activeOrder.model)
+        (p.retired
+          ? !oldOrder
+          : p.brand !== activeOrder.brand || p.model !== activeOrder.model)
       )
         continue;
       if (brand && brand !== p.brand) continue;
@@ -147,13 +188,12 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
       (a, b) =>
         Number(balances.has(refOf(b[0]))) - Number(balances.has(refOf(a[0]))),
     );
-  }, [rows, text, brand, filter, balances, activeOrder]);
+  }, [parts, text, brand, filter, balances, activeOrder, oldOrder]);
   const openOrders =
     book?.orders.filter(
       (o) =>
         o.status === "open" &&
-        o.brand === item?.brand &&
-        o.model === item?.model,
+        (item?.retired || (o.brand === item?.brand && o.model === item?.model)),
     ) ?? [];
   function clear() {
     token.current = "";
@@ -177,7 +217,15 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
   function show(parts: Part[]) {
     select(parts);
     setIndex(0);
-    setAction(parts.length ? (activeOrder ? "issue" : "receive") : "login");
+    setAction(
+      !parts.length
+        ? "login"
+        : parts[0].retired
+          ? "count"
+          : activeOrder
+            ? "issue"
+            : "receive",
+    );
     setError("");
     setNotice("");
     requestId.current = crypto.randomUUID();
@@ -390,6 +438,22 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
           </select>
         </label>
       )}
+      {book && !history && oldOrder && (
+        <p>
+          這張工單的車型已不在目錄。舊料號仍可退料，處理完請結案。{" "}
+          <button
+            disabled={busy}
+            onClick={() =>
+              send("close_wo", {
+                wo: activeOrder.wo,
+                request_id: crypto.randomUUID(),
+              })
+            }
+          >
+            結案 {activeOrder.wo}
+          </button>
+        </p>
+      )}
       <div className="searchRow">
         <input
           type="search"
@@ -489,7 +553,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                   {p.item}
                   {book && (
                     <small>
-                      {p.model}
+                      {p.retired ? "舊料號，只盤點與出清" : p.model}
                       {list.length > 1 ? " 等" : ""}
                     </small>
                   )}
@@ -503,11 +567,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                       (list.length > 1 ? " 等 " + list.length + " 筆" : "")}
                 </span>
                 <span>
-                  {book
-                    ? b?.avg_cost
-                      ? cash(b.avg_cost)
-                      : "—"
-                    : p.source}
+                  {book ? (b?.avg_cost ? cash(b.avg_cost) : "—") : p.source}
                   　↗
                 </span>
               </button>
@@ -580,25 +640,31 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
               <p>
                 {brands[item.brand]} · {item.item}
               </p>
-              <label>
-                適用車型與來源
-                <select
-                  value={index}
-                  onChange={(e) => {
-                    setIndex(+e.target.value);
-                    setError("");
-                  }}
-                >
-                  {selection.map((p, i) => (
-                    <option value={i} key={i}>
-                      {p.model} · {p.source}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <a href={item.url} target="_blank" rel="noreferrer">
-                核對{item.source}資料 ↗
-              </a>
+              {item.retired ? (
+                <p>{oldNote}</p>
+              ) : (
+                <>
+                  <label>
+                    適用車型與來源
+                    <select
+                      value={index}
+                      onChange={(e) => {
+                        setIndex(+e.target.value);
+                        setError("");
+                      }}
+                    >
+                      {selection.map((p, i) => (
+                        <option value={i} key={i}>
+                          {p.model} · {p.source}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <a href={item.url} target="_blank" rel="noreferrer">
+                    核對{item.source}資料 ↗
+                  </a>
+                </>
+              )}
               {!book ? (
                 <p>
                   訂料前請核對型式、年式和規格。原廠手冊的規格代碼與供應商品號不一定是原廠訂貨號。
@@ -644,7 +710,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                         setError("");
                       }}
                     >
-                      {Object.entries(actions).map(([k, v]) => (
+                      {offered(item).map(([k, v]) => (
                         <option value={k} key={k}>
                           {v}
                         </option>
@@ -658,9 +724,11 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                         <input name="wo" required />
                       </label>
                     )}
-                    {["issue", "return_part", "close_wo"].includes(action) && (
+                    {["issue", "sell_off", "return_part", "close_wo"].includes(
+                      action,
+                    ) && (
                       <label>
-                        此車型未結工單
+                        {item.retired ? "未結工單號" : "此車型未結工單"}
                         <select
                           required
                           name="wo"
@@ -675,7 +743,9 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                         </select>
                       </label>
                     )}
-                    {["receive", "issue", "return_part"].includes(action) && (
+                    {["receive", "issue", "sell_off", "return_part"].includes(
+                      action,
+                    ) && (
                       <label>
                         數量
                         <input
@@ -753,6 +823,12 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                           <input name="doc_no" required />
                         </label>
                       </>
+                    )}
+                    {action === "sell_off" && (
+                      <label>
+                        出清原因
+                        <input name="reason" required />
+                      </label>
                     )}
                     {action === "count" && (
                       <>
