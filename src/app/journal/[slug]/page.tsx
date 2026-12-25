@@ -6,6 +6,7 @@ import { JournalCta } from "@/components/journal/JournalCta";
 import { JournalUnavailable } from "@/components/journal/JournalUnavailable";
 import { brandOf } from "@/components/journal/view";
 import { relatedGuides } from "@/lib/guides";
+import { shareImage } from "@/lib/journal/photo-jpeg";
 import { getPublishedPostBySlug, listPublishedPosts } from "@/lib/journal/store";
 import { siteUrl } from "@/lib/line/client";
 import { buildLocalBusinessSchema } from "@/lib/seo";
@@ -24,7 +25,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (post === undefined) return { title: "日誌暫時無法讀取" };
   if (!post) return { title: "找不到這篇維修日誌", robots: { index: false } };
   const title = `${post.title}｜天母好發達車業維修日誌`;
-  const image = post.photos[0]?.publicUrl;
   return {
     title: { absolute: title },
     description: post.summary,
@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       type: "article",
       locale: "zh_TW",
       publishedTime: post.publishedAt ?? undefined,
-      images: image ? [image] : ["/assets/original-logo.png"],
+      images: post.photos[0] ? [shareImage(post.photos[0])] : ["/assets/original-logo.png"],
     },
   };
 }

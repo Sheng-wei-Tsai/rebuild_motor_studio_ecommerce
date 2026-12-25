@@ -3,10 +3,10 @@
 
 import { randomBytes, randomUUID } from "node:crypto";
 import { newBikes } from "@/lib/data";
-import { dropPhoto, photoDigest, putPhoto } from "@/lib/journal/blobs";
+import { dropPhoto, keepPhoto, photoDigest } from "@/lib/journal/blobs";
 import { inOwnerOrder, preparePhoto, type Arrival } from "@/lib/journal/photo";
 import { redactSensitive } from "@/lib/journal/copywriter";
-import { attachPhoto, detachPhotos } from "@/lib/journal/store";
+import { attachPhoto, movePhotosFromDraft } from "@/lib/journal/store";
 import { JournalError, MAX_PHOTOS_PER_DRAFT, type JournalSource } from "@/lib/journal/types";
 import { table } from "@/lib/store/table";
 import { brandOf, parseCorrection, parseVehicle, PLATE, VALID } from "@/lib/vehicles/parse";
@@ -192,23 +192,24 @@ export async function addPhotoToVehicle(id: string, input: { data: Buffer; mimeT
   if (v.photos.length >= MAX_PHOTOS_PER_DRAFT) throw new JournalError("too_many_photos", `每台車最多 ${MAX_PHOTOS_PER_DRAFT} 張照片。`);
   const clean = await preparePhoto(input);
   const photoId = `jp_${randomUUID().replaceAll("-", "")}`;
-  const path = `vehicles/${id}/${photoId}.${clean.mimeType === "image/png" ? "png" : clean.mimeType === "image/webp" ? "webp" : "jpg"}`;
+  const { kept, settle } = await keepPhoto("vehicle_photos", photoId, `vehicles/${id}`, clean);
   return attach({
-    id: photoId, vehicleId: id, storagePath: path, publicUrl: await putPhoto(photoId, path, clean.buffer, clean.mimeType),
-    mimeType: clean.mimeType, width: clean.width, height: clean.height, sortOrder: arrival.sentAt || arrival.setId ? 0 : v.photos.length,
+    id: photoId, vehicleId: id, ...kept, sortOrder: arrival.sentAt || arrival.setId ? 0 : v.photos.length,
     exifStripped: true, createdAt: now(), sourceKey: arrival.sourceKey ?? null, sentAt: arrival.sentAt ?? null,
     setId: arrival.setId ?? null, setIndex: arrival.setIndex ?? null, sha256: clean.sha256,
-  });
+  }, dropPhoto, settle);
 }
 
-async function attach(photo: VehiclePhoto) {
+/** A photo that is being moved keeps its file (`drop` does nothing) until the old place lets go. */
+async function attach(photo: VehiclePhoto, drop: typeof dropPhoto = async () => {}, settle = async () => {}) {
   const added = await photos.insert(photoRow(photo));
-  if (!added) await dropPhoto(photo.id, photo.storagePath);
+  if (added) await settle();
+  else await drop(photo.id, photo.storagePath);
   const vehicle = await need(photo.vehicleId);
   // Published while this one was on its way: nobody has checked it, so it must not appear.
   if (added && vehicle.status !== "draft") {
     await photos.remove({ id: photo.id });
-    await dropPhoto(photo.id, photo.storagePath);
+    await drop(photo.id, photo.storagePath);
     throw new JournalError("invalid_state", CLOSED);
   }
   if (added && vehicle.plateChecked) await change(vehicle.id, ["draft"], { plate_checked: false });
@@ -234,22 +235,27 @@ export async function setVehicleCover(id: string, photoId: string): Promise<Vehi
 
 /** 「這些是二手車的照片」: takes photos over from a journal draft. */
 export async function takePhotosFromJournal(id: string, draftId: string, photoIds: string[]): Promise<number> {
-  let moved = 0;
-  for (const p of await detachPhotos(draftId, photoIds)) {
-    if ((await attach({ ...p, vehicleId: id })).added) moved++;
-  }
-  return moved;
+  return movePhotosFromDraft(draftId, photoIds, async (p) => (await attach({ ...p, vehicleId: id })).added);
 }
 
 /** Photos of the next bike that were still being collected under the previous one. */
 export async function movePhotosBetweenVehicles(fromId: string, toId: string, photoIds: string[]): Promise<number> {
-  const from = await need(fromId);
+  const [from, to] = [await need(fromId), await need(toId)];
   if (from.status !== "draft") return 0;
   let moved = 0;
   for (const p of from.photos.filter((p) => photoIds.includes(p.id))) {
-    await photos.remove({ id: p.id });
-    if ((await attach({ ...p, vehicleId: toId })).added) moved++;
+    if (to.photos.some((q) => (p.sha256 && q.sha256 === p.sha256) || (p.sourceKey && q.sourceKey === p.sourceKey))) {
+      await photos.remove({ id: p.id });
+      await dropPhoto(p.id, p.storagePath);
+    } else moved += (await photos.update({ id: p.id, vehicle_id: fromId }, { vehicle_id: toId })).length;
   }
+  if (!moved) return 0;
+  // Published meanwhile: nobody has checked these, so they go back.
+  if ((await need(toId)).status !== "draft") {
+    await photos.update({ id: { in: photoIds }, vehicle_id: toId }, { vehicle_id: fromId });
+    throw new JournalError("invalid_state", CLOSED);
+  }
+  await change(toId, ["draft"], { plate_checked: false });
   return moved;
 }
 
@@ -267,8 +273,10 @@ export async function givePhotosToJournal(id: string, draftId: string): Promise<
   if (v.status !== "draft") throw new JournalError("invalid_state", "這台車已上架，照片不能再改放日誌。");
   let moved = 0;
   for (const p of v.photos) {
+    const { added } = await attachPhoto({ ...p, draftId });
     await photos.remove({ id: p.id });
-    if ((await attachPhoto({ ...p, draftId })).added) moved++;
+    if (added) moved++;
+    else await dropPhoto(p.id, p.storagePath);
   }
   await change(id, ["draft"], { status: "cancelled" });
   return moved;

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { bikeLine } from "@/components/BikeCard";
 import { BikeDetail, BikeUnavailable } from "@/components/BikeDetail";
+import { shareImage } from "@/lib/journal/photo-jpeg";
 import { getPublicVehicle, listPublicVehicles } from "./store";
 import { priceText, vehiclePath, type VehicleKind } from "./types";
 
@@ -20,7 +21,7 @@ export async function bikeMetadata(kind: VehicleKind, id: string): Promise<Metad
     title,
     description,
     alternates: { canonical: vehiclePath(bike) },
-    openGraph: { title, description, type: "website", locale: "zh_TW", images: bike.photos.slice(0, 1).map((p) => ({ url: p.src, width: p.width, height: p.height })) },
+    openGraph: { title, description, type: "website", locale: "zh_TW", images: bike.photos.slice(0, 1).map((p) => shareImage({ ...p, publicUrl: p.src })) },
   };
 }
 

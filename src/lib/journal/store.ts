@@ -9,7 +9,7 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { dropPhoto, memoryPhoto, photoDigest, putPhoto, resetMemoryBlobs } from "@/lib/journal/blobs";
+import { dropPhoto, keepPhoto, memoryPhoto, photoDigest, resetMemoryBlobs } from "@/lib/journal/blobs";
 import { buildDeterministicCopy, generateJournalCopy } from "@/lib/journal/copywriter";
 import { cleanManual, cleanParts, mergeParts, readNoteFields } from "@/lib/journal/note-fields";
 import { inOwnerOrder, preparePhoto, type Arrival } from "@/lib/journal/photo";
@@ -656,16 +656,11 @@ export async function addPhotoToDraft(
     throw new JournalError("too_many_photos", `每篇最多 ${MAX_PHOTOS_PER_DRAFT} 張照片。`);
   const clean = await preparePhoto(input);
   const id = `jp_${randomUUID().replaceAll("-", "")}`;
-  const ext = clean.mimeType === "image/png" ? "png" : clean.mimeType === "image/webp" ? "webp" : "jpg";
-  const storagePath = `${draftId}/${id}.${ext}`;
+  const { kept, settle } = await keepPhoto("journal_photos", id, draftId, clean);
   const photo: JournalPhoto = {
     id,
     draftId,
-    storagePath,
-    publicUrl: await putPhoto(id, storagePath, clean.buffer, clean.mimeType),
-    mimeType: clean.mimeType,
-    width: clean.width,
-    height: clean.height,
+    ...kept,
     sortOrder: arrival.sentAt || arrival.setId ? 0 : draft.photos.length,
     exifStripped: true,
     createdAt: new Date().toISOString(),
@@ -675,22 +670,26 @@ export async function addPhotoToDraft(
     setIndex: arrival.setIndex ?? null,
     sha256: clean.sha256,
   };
-  return attachPhoto(photo);
+  return attachPhoto(photo, dropPhoto, settle);
 }
 
-/** Puts an already stored photo on a draft. Also used to move one from a vehicle listing. */
-export async function attachPhoto(photo: JournalPhoto) {
+/**
+ * Puts an already stored photo on a draft. When one is moved here from a vehicle
+ * listing, `drop` does nothing: its file belongs to the old place until that lets go.
+ */
+export async function attachPhoto(photo: JournalPhoto, drop: typeof dropPhoto = async () => {}, settle = async () => {}) {
   const b = backend();
   const added = await b.insertPhoto(photo).catch(async (error) => {
-    await dropPhoto(photo.id, photo.storagePath);
+    await drop(photo.id, photo.storagePath);
     throw error;
   });
-  if (!added) await dropPhoto(photo.id, photo.storagePath);
+  if (added) await settle();
+  else await drop(photo.id, photo.storagePath);
   let draft = await requireDraft(photo.draftId);
   // Published while this photo was on its way: nobody has checked it, so it must not appear.
   if (added && !ACTIVE.includes(draft.status)) {
     await b.deletePhoto(photo.id);
-    await dropPhoto(photo.id, photo.storagePath);
+    await drop(photo.id, photo.storagePath);
     throw new JournalError("invalid_state", CLOSED);
   }
   // A new photo makes the preview, and any earlier plate check, out of date.
@@ -699,13 +698,18 @@ export async function attachPhoto(photo: JournalPhoto) {
   return { draft, photo, added };
 }
 
-/** Takes photos off a draft without deleting the files. */
-export async function detachPhotos(draftId: string, photoIds: string[]): Promise<JournalPhoto[]> {
+/** Hands photos over to `take`, one by one. A photo leaves the draft only once it has arrived. */
+export async function movePhotosFromDraft(draftId: string, photoIds: string[], take: (photo: JournalPhoto) => Promise<boolean>): Promise<number> {
   const draft = await requireDraft(draftId);
-  if (!ACTIVE.includes(draft.status)) return [];
-  const moving = draft.photos.filter((p) => photoIds.includes(p.id));
-  for (const p of moving) await backend().deletePhoto(p.id);
-  return moving;
+  if (!ACTIVE.includes(draft.status)) return 0;
+  let moved = 0;
+  for (const p of draft.photos.filter((p) => photoIds.includes(p.id))) {
+    const added = await take(p);
+    await backend().deletePhoto(p.id);
+    if (added) moved++;
+    else await dropPhoto(p.id, p.storagePath);
+  }
+  return moved;
 }
 
 export async function removePhotoFromDraft(draftId: string, photoId: string) {

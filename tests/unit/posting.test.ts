@@ -71,9 +71,9 @@ it("genuine parts and the manual come only from labelled lines", () => {
 });
 
 describe("a photo on its way in", () => {
-  it("turns an iPhone HEIC into a clean JPEG", async () => {
+  it("turns an iPhone HEIC into a clean WebP", async () => {
     const out = await preparePhoto({ data: readFileSync("tests/fixtures/phone.heic"), mimeType: "image/heic" });
-    expect(out).toMatchObject({ mimeType: "image/jpeg", width: 320, height: 240 });
+    expect(out).toMatchObject({ mimeType: "image/webp", width: 320, height: 240 });
     const { data } = await sharp(out.buffer).raw().toBuffer({ resolveWithObject: true });
     const at = (x: number, y: number) => [...data.subarray((y * 320 + x) * 3, (y * 320 + x) * 3 + 3)];
     expect(at(60, 50)[0]).toBeGreaterThan(180); // the red box is where it was, and red
@@ -87,7 +87,7 @@ describe("a photo on its way in", () => {
     const out = await preparePhoto({ data: jpegWithMetadata(flat, 6), mimeType: "image/jpeg" });
     expect(out.buffer.includes(Buffer.from(GPS_MARKER))).toBe(false);
     expect(out.buffer.includes(exifApp1().subarray(4, 10))).toBe(false);
-    expect([out.width, out.height]).toEqual([1200, 2400]);
+    expect([out.width, out.height]).toEqual([1024, 2048]);
   });
   it("orders by what the owner picked, and lets a chosen cover win", () => {
     const p = (id: string, x: object) => ({ id, sortOrder: 0, createdAt: "2026-12-24T00:00:00Z", ...x });

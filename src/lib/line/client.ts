@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cleanBike, cleanText } from "@/lib/check/options";
 import { shopInfo } from "@/lib/data";
 import { photoDigest } from "@/lib/journal/blobs";
+import { signedJpeg } from "@/lib/journal/photo-jpeg";
 import { sourceLabel, type JournalDraft } from "@/lib/journal/types";
 
 // ---------------------------------------------------------------------------
@@ -150,8 +151,8 @@ function postbackButton(label: string, action: string, draftId: string, style: "
 }
 
 /** Rows of three square photos, so plates and faces can be checked without leaving LINE. */
-export function photoGrid(photos: { publicUrl: string }[], base: string, max: number) {
-  const urls = photos.map((p) => absolute(p.publicUrl, base)).filter((u) => u.startsWith("https://")).slice(0, max);
+export function photoGrid(photos: { id: string; publicUrl: string }[], base: string, max: number) {
+  const urls = photos.map((p) => absolute(signedJpeg(p), base)).filter((u) => u.startsWith("https://")).slice(0, max);
   const rows = [];
   for (let i = 0; i < urls.length; i += 3)
     rows.push({
@@ -170,7 +171,7 @@ export function buildDraftPreviewFlex(draft: JournalDraft, base: string = siteUr
   const seen = photoDigest(draft.photos);
   const more = photoGrid(draft.photos.slice(1), base, 9);
   const photoCount = draft.photos.length;
-  const cover = draft.photos[0] ? absolute(draft.photos[0].publicUrl, base) : null;
+  const cover = draft.photos[0] ? absolute(signedJpeg(draft.photos[0]), base) : null;
   const title = draft.title || "（尚未產生標題）";
   const igSnippet = clip(draft.igCaption.replace(/\s+/g, " "), 90);
   const row = (label: string, value: string) => ({

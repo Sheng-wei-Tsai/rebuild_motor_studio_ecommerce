@@ -13,7 +13,7 @@ export function JournalCard({ post, lead, level = 3 }: { post: JournalView; lead
     <Link className={`journal-card${lead ? " journal-lead" : ""}${photo ? "" : " no-photo"}`} href={`/journal/${post.slug}`} style={{ "--r": photo ? ratio(photo) : 1.2 } as CSSProperties}>
       {photo && (
         <span className="journal-print">
-          <Image src={photo.publicUrl} alt="" width={photo.width ?? 800} height={photo.height ?? 600} unoptimized loading={lead ? "eager" : "lazy"} fetchPriority={lead ? "high" : undefined} />
+          <Image src={photo.publicUrl} alt="" width={photo.width ?? 800} height={photo.height ?? 600} sizes={lead ? "(max-width:899px) 100vw, 800px" : `(max-width:899px) min(100vw, ${Math.round(ratio(photo) * 306)}px), ${Math.round(ratio(photo) * 450)}px`} loading={lead ? "eager" : "lazy"} fetchPriority={lead ? "high" : undefined} />
         </span>
       )}
       <span className="journal-caption">
