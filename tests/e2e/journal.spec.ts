@@ -59,7 +59,7 @@ test("owner console: demo login, upload, privacy check, publish to /journal", as
   await page.goto("/admin");
   await page.getByRole("link", { name: "維修日誌後台 →" }).click();
   await expect(page).toHaveURL(/\/admin\/journal$/);
-  await page.getByRole("button", { name: "示範登入" }).click();
+  await page.getByRole("button", { name: "以示範模式登入" }).click();
   await expect(page.getByRole("heading", { name: "維修日誌後台" })).toBeVisible();
 
   await page.locator('input[name="photos"]').setInputFiles({

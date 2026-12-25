@@ -39,9 +39,9 @@
 | `LINE_OWNER_USER_IDS` | 店家 LINE userId（逗號分隔） | 所有人都視為車主，不會建立草稿 |
 | `LINE_STAFF_GROUP_IDS`（選用） | 員工群組 ID（逗號分隔） | 群組裡的訊息一律不理會 |
 | `LINE_OFFICIAL_ACCOUNT_ID` | 官網「加入 LINE」按鈕，填已確認的官方帳號 ID（含 `@`） | 不顯示加好友按鈕，改為致電門市 |
-| `DEMO_PAGES_ENABLED`（選用） | 只有填 `true` 才在本機正式模式預覽模擬頁。Vercel Production 一律關閉 | 開發與測試開啟，其他環境回 404 |
+| `DEMO_PAGES_ENABLED`（選用） | 只影響開發環境：填 `true` 以外的值就關閉模擬頁。任何正式版（含預覽部署）一律關閉 | 開發與測試開啟，其他環境回 404 |
 | `JOURNAL_SHORTCUT_TOKEN` | iPhone 捷徑上傳用 Bearer 權杖 | `/api/journal/shortcut-upload` 回 503 |
-| `JOURNAL_ADMIN_TOKEN` | `/admin/journal`、`/admin/vehicles` 後台登入權杖 | 正式環境回 503；本機需按「示範登入」 |
+| `ADMIN_RP_ID`／`ADMIN_ORIGIN` | 後台登入（刷臉或指紋）使用的網域與網址，見 [`security.md`](./security.md) | 正式環境回 503；本機按「以示範模式登入」 |
 | `SUPABASE_URL`／`SUPABASE_SERVICE_ROLE_KEY` | 永久儲存（Postgres＋Storage） | 改用伺服器記憶體（重啟即清空，只適合本機） |
 | `INSTAGRAM_PUBLISH_ENABLED`／`INSTAGRAM_ACCESS_TOKEN`（選用） | 自動發 IG（第 5 節）。開關要填 `true` | 不發 IG，後台仍可複製文案 |
 | `GOOGLE_DRIVE_FOLDER_ID`／`GOOGLE_SERVICE_ACCOUNT_EMAIL`／`GOOGLE_SERVICE_ACCOUNT_KEY`（選用） | 共用資料夾（第 7 節） | 不檢查資料夾 |
@@ -183,14 +183,14 @@ curl -X POST https://<你的網域>/api/journal/shortcut-upload \
 
 ## 4. 後台 `/admin/journal`
 
-- 正式環境設定 `JOURNAL_ADMIN_TOKEN` 後，用權杖登入（httpOnly、SameSite=Strict cookie，8 小時有效）；程式也可用 `Authorization: Bearer <JOURNAL_ADMIN_TOKEN>` 呼叫 `/api/admin/journal`。
-- 正式環境未設定權杖 → 後台與 API 一律回 `503`，不會開放匿名操作。
-- 本機／測試環境未設定權杖 → 必須按「示範登入」才能操作。
+- 每個人用自己的手機刷臉或按指紋登入，登入一次就能用全部後台工具。設定、加手機與手機不見時的做法見 [`security.md`](./security.md)。舊的共用權杖 `JOURNAL_ADMIN_TOKEN` 已停用，程式也不能再用它呼叫 API。
+- 正式環境沒有設定好，後台與 API 一律回 `503`，不會開放匿名操作。
+- 本機／測試環境要按「以示範模式登入」才能操作。正式版沒有這個按鈕。
 - 功能：檢視 LINE／捷徑／後台上傳的草稿、逐張檢查已清除 EXIF 的照片並移除不適合的照片、勾選「已確認無車牌與人臉」（未勾選不能發布）、編輯標題／摘要／內文／IG 文案、**一鍵複製 IG 文案＋Hashtags**、發布、取消、上傳照片、填寫原廠零件與手冊、發到 IG 或重試。
 
 ### 後台 `/admin/vehicles`
 
-同一組權杖。登記與修改二手車和新車、換封面、移除照片、上架、已售出、下架、重新上架、發到 IG。下方「手機發文」可以產生登入用的 QR code、看有哪些手機登入、停用某一支手機，也會顯示 Instagram 與共用資料夾有沒有連結。
+同一次登入。登記與修改二手車和新車、換封面、移除照片、上架、已售出、下架、重新上架、發到 IG。下方「手機發文」可以產生登入用的 QR code、看有哪些手機登入、停用某一支手機，也會顯示 Instagram 與共用資料夾有沒有連結。
 
 ---
 
@@ -249,7 +249,7 @@ Google 搜尋「我的商家」→ **要求評論**（Ask for reviews）→ 複�
 
 ### 6.5 日常使用 `/admin/marketing`
 
-- 登入方式與 `/admin/journal` 相同（`JOURNAL_ADMIN_TOKEN`）。
+- 登入方式與 `/admin/journal` 相同。
 - **評論回覆**：貼上評論 → 產生草稿 → 核對、修改 → 複製，再自行貼到 Google 商家。系統不會自動送出。
 - **管道連結**：選頁面與管道 → 複製，放到 Google 商家檔案、IG 自介、Threads 或 LINE 圖文選單。
 - **交車感謝卡片**：`buildDeliveryThanksFlex()` 目前只產生 LINE 訊息內容，尚未接上自動發送。之後接上時，只能發給已加入官方帳號並同意接收的車主。

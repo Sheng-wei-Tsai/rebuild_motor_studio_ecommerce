@@ -12,9 +12,11 @@ import { memoryBookingStore, resetMemoryBookings } from "@/lib/booking/store";
 import { newBookingToken } from "@/lib/booking/token";
 import { resetMemoryJournalStore } from "@/lib/journal/store";
 import { handleLineWebhook } from "@/lib/line/webhook";
+import { audit } from "@/lib/admin/tables";
+import { resetMemoryTables } from "@/lib/store/table";
+import { adminHeaders } from "../fixtures/admin";
 
 const secret = () => randomBytes(32).toString("hex");
-const ADMIN = secret();
 const CHANNEL = secret();
 const OWNER = `U${randomBytes(16).toString("hex")}`;
 const OTHER = `U${randomBytes(16).toString("hex")}`;
@@ -25,10 +27,11 @@ let logs: string[];
 
 beforeEach(() => {
   resetMemoryBookings();
+  resetMemoryTables();
   resetMemoryJournalStore();
   const env = {
     SUPABASE_URL: "", SUPABASE_SERVICE_ROLE_KEY: "", BOOKING_ONLINE_ENABLED: "true", BOOKING_NOTICE_APPROVED: BOOKING_CONSENT_VERSION,
-    JOURNAL_ADMIN_TOKEN: ADMIN, LINE_CHANNEL_SECRET: CHANNEL, LINE_CHANNEL_ACCESS_TOKEN: secret(),
+    LINE_CHANNEL_SECRET: CHANNEL, LINE_CHANNEL_ACCESS_TOKEN: secret(),
     LINE_OWNER_USER_IDS: OWNER, NEXT_PUBLIC_SITE_URL: "https://haofada.test",
   };
   for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
@@ -52,8 +55,8 @@ const form = (patch: Record<string, unknown> = {}) => ({
   token: newBookingToken(), serviceId: "maintenance", brandId: "sym", model: "MODEL-MARK", note: "NOTE-MARK", name: "NAME-MARK",
   phone: "0900000000", date: dayA.isoDate, time: "10:00", consent: true, ...patch,
 });
-const admin = (body: unknown) => adminAct(request("/api/admin/bookings", body, { authorization: `Bearer ${ADMIN}` }));
-const list = async () => (await adminList(new Request("http://localhost/api/admin/bookings", { headers: { authorization: `Bearer ${ADMIN}` } }))).json();
+const admin = async (body: unknown) => adminAct(request("/api/admin/bookings", body, await adminHeaders()));
+const list = async () => (await adminList(new Request("http://localhost/api/admin/bookings", { headers: await adminHeaders() }))).json();
 const send = async (patch?: Record<string, unknown>) => {
   const body = form(patch);
   const response = await create(request("/api/booking", body));
@@ -239,7 +242,6 @@ describe("owner API", () => {
   it("is closed to visitors and cross-site writes", async () => {
     expect((await adminList(new Request("http://localhost/api/admin/bookings"))).status).toBe(401);
     expect((await adminAct(request("/api/admin/bookings", { action: "confirm" }))).status).toBe(401);
-    vi.stubEnv("JOURNAL_ADMIN_TOKEN", "");
     vi.stubEnv("NODE_ENV", "production");
     expect((await adminList(new Request("http://localhost/api/admin/bookings"))).status).toBe(503);
   });
@@ -258,9 +260,8 @@ describe("owner API", () => {
 });
 
 describe("customer records", () => {
-  const headers = { authorization: `Bearer ${ADMIN}` };
-  const search = async (q: unknown, h: Record<string, string> = headers) => adminSearch(request("/api/admin/bookings/search", { q }, h));
-  const customer = (run: typeof adminExport, body: unknown, h: Record<string, string> = headers) => run(request("/api/admin/bookings/x", body, h));
+  const search = async (q: unknown, h?: Record<string, string>, all = "") => adminSearch(request(`/api/admin/bookings/search${all}`, { q }, h ?? (await adminHeaders())));
+  const customer = async (run: typeof adminExport, body: unknown, h?: Record<string, string>) => run(request("/api/admin/bookings/x", body, h ?? (await adminHeaders())));
 
   it("answers nobody but the shop", async () => {
     await send();
@@ -296,8 +297,37 @@ describe("customer records", () => {
     expect(logs.join()).not.toMatch(/MARK|0900/);
   });
 
+  it("refuses a copy, an erasure and a long list without a fresh passkey check", async () => {
+    for (let n = 1; n <= 6; n++) await send({ phone: `090000000${n}`, time: ["10:00", "11:00", "13:30"][n % 3] });
+    const stale = await adminHeaders({ fresh: false });
+    const [{ id }] = (await list()).bookings;
+    for (const answer of [await customer(adminExport, { id }, stale), await customer(adminErase, { id, visits: 1 }, stale), await search("mark", stale, "?all")]) {
+      expect(answer.status).toBe(403);
+      const text = await answer.text();
+      expect(JSON.parse(text).code).toBe("fresh_passkey");
+      expect(text).not.toMatch(/MARK|0900/);
+    }
+    expect((await list()).bookings).toHaveLength(6);
+    // Everyday use does not ask again: a few customers open, many answer only with their number.
+    const many = await (await search("mark", stale)).text();
+    expect(JSON.parse(many)).toEqual({ customers: [], count: 6, more: false, held: true });
+    expect((await (await search("0900000003", stale)).json()).customers).toHaveLength(1);
+    expect((await (await search("mark", undefined, "?all")).json()).customers).toHaveLength(6);
+  });
+
+  it("writes down who copied, listed or erased, with internal ids only", async () => {
+    await send();
+    const [{ id }] = (await list()).bookings;
+    await search("name-mark", undefined, "?all");
+    await customer(adminExport, { id });
+    await customer(adminErase, { id, visits: 1 });
+    const lines = (await audit.find({})).filter((l) => l.event.startsWith("customers."));
+    expect(lines.map((l) => [l.event, l.about])).toEqual([["customers.list", null], ["customers.export", id], ["customers.erase", id]]);
+    expect(JSON.stringify(lines)).not.toMatch(/MARK|0900/);
+  });
+
   it("survives anything sent as a search or an id", async () => {
-    for (const q of [null, 5, {}, "x".repeat(5000)]) expect(await (await search(q)).json()).toEqual({ customers: [], more: false });
+    for (const q of [null, 5, {}, "x".repeat(5000)]) expect(await (await search(q)).json()).toEqual({ customers: [], count: 0, more: false, held: false });
     for (const id of [undefined, 5, "nope", "' or 1=1"]) expect((await customer(adminExport, { id })).status).toBe(404);
   });
 

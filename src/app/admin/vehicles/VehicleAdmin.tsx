@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { SignIn } from "@/components/admin/SignIn";
+import { adminFetch } from "@/components/admin/api";
 import { shrink } from "@/app/post/upload";
 import { KIND_NAME, STATUS_NAME, vehiclePath, type Vehicle, type VehicleKind } from "@/lib/vehicles/types";
 import "../journal/journal-admin.css";
@@ -10,11 +12,11 @@ import { Phones } from "./Phones";
 /** `seen`: fingerprint of the photos on screen. Publishing sends it back. */
 type Listed = Vehicle & { seen: string };
 type Data = { mode: string; storage: string; instagram: boolean; vehicles: Listed[]; igErrors: Record<string, string> };
-type Load = { state: "loading" } | { state: "login"; mode: string } | { state: "unavailable" } | ({ state: "ready" } & Data);
+type Load = { state: "loading" } | { state: "login" } | ({ state: "ready" } & Data);
 type Act = (body: Record<string, unknown>, done: string, method?: string) => Promise<{ vehicle?: Vehicle; message?: string } | null>;
 
 export async function call(path: string, method = "GET", body?: unknown) {
-  const res = await fetch(`/api/admin/${path}`, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+  const res = await adminFetch(`/api/admin/${path}`, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   return { res, data: await res.json().catch(() => ({})) };
 }
 const base64 = (blob: Blob) =>
@@ -33,8 +35,7 @@ export function VehicleAdmin({ focus }: { focus?: string }) {
 
   const refresh = useCallback(async () => {
     const { res, data } = await call("vehicles");
-    if (res.status === 401) setLoad({ state: "login", mode: data.mode });
-    else if (res.status === 503 && data.mode) setLoad({ state: "unavailable" });
+    if (res.status === 401 || (res.status === 503 && data.mode)) setLoad({ state: "login" });
     else if (res.ok) setLoad({ state: "ready", ...data });
     else setProblem(data.error ?? "暫時讀不到資料，請重新整理。");
   }, []);
@@ -59,24 +60,11 @@ export function VehicleAdmin({ focus }: { focus?: string }) {
   };
 
   if (load.state === "loading") return <div className="hub container"><p role="status">{problem || "載入中…"}</p></div>;
-  if (load.state === "unavailable")
-    return <div className="hub container"><h1>二手車、新車</h1><p className="notice">正式環境尚未設定 JOURNAL_ADMIN_TOKEN，後台已停用。設定方式見 docs/line-journal-setup.md。</p></div>;
   if (load.state === "login")
     return (
       <div className="hub container jadmin-login">
         <h1>二手車、新車</h1>
-        <form onSubmit={async (e) => {
-          e.preventDefault();
-          const token = new FormData(e.currentTarget).get("token");
-          const { res } = await call("journal", "POST", load.mode === "token" ? { action: "login", token } : { action: "login", demo: true });
-          if (!res.ok) return setProblem("登入失敗，請確認權杖。");
-          setProblem("");
-          await refresh();
-        }}>
-          {load.mode === "token" ? <label>管理權杖（JOURNAL_ADMIN_TOKEN）<input name="token" type="password" autoComplete="current-password" required /></label> : <p>本機環境未設定權杖。示範登入只在非正式環境有效，資料存在伺服器記憶體。</p>}
-          <button className="primary">{load.mode === "token" ? "登入" : "示範登入"}</button>
-        </form>
-        {problem && <p className="jadmin-problem" role="alert">{problem}</p>}
+        <SignIn onSignedIn={refresh} />
       </div>
     );
 

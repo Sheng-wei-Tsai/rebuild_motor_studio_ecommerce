@@ -51,7 +51,7 @@ for (const [name, database] of [["no database", ""], ["an unreachable database",
         stdio: "ignore",
         env: {
           ...process.env, NODE_ENV: "production", BOOKING_ONLINE_ENABLED: "true", BOOKING_NOTICE_APPROVED: BOOKING_CONSENT_VERSION,
-          SUPABASE_URL: database, SUPABASE_SERVICE_ROLE_KEY: database && secret(), JOURNAL_ADMIN_TOKEN: secret(),
+          SUPABASE_URL: database, SUPABASE_SERVICE_ROLE_KEY: database && secret(), ADMIN_RP_ID: "localhost", ADMIN_ORIGIN: `http://localhost:${port}`,
           LINE_CHANNEL_ACCESS_TOKEN: "", LINE_OWNER_USER_IDS: "",
         },
       });

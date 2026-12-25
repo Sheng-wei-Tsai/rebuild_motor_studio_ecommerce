@@ -13,7 +13,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!blob) return new Response(null, { status: 404 });
   const status = (await getDraftByPhoto(id))?.status ?? (await getVehicleByPhoto(id))?.status;
   const isPublic = status === "published" || status === "sold";
-  if (!isPublic && !checkAdmin(request).ok && !(await readDevice(request))) return new Response(null, { status: 404 });
+  if (!isPublic && !(await checkAdmin(request)).ok && !(await readDevice(request))) return new Response(null, { status: 404 });
   return new Response(new Uint8Array(blob.data), {
     headers: {
       "content-type": blob.mimeType,

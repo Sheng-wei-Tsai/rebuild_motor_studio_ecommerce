@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as route from "@/app/api/admin/quote/route";
@@ -7,6 +6,7 @@ import {
   addDays, bikeName, findBikes, findParts, labourName, listBikes, listParts, partKey, partTotal, QUOTE_LIMITS, quoteProblems, quoteText,
   quoteTotal, readPrice, readQty, totalLabel, validDay, type LabourLine, type PartLine, type Quote,
 } from "@/lib/quote";
+import { adminHeaders } from "../fixtures/admin";
 
 const { parts: rows, seriesOf } = await readCatalog();
 const bikes = listBikes(rows, seriesOf);
@@ -153,11 +153,9 @@ describe("finding a bike and its parts", () => {
 });
 
 describe("/api/admin/quote", () => {
-  const ADMIN = randomBytes(32).toString("hex");
-  const get = (query = "", headers: Record<string, string> = { authorization: `Bearer ${ADMIN}` }) =>
-    route.GET(new Request(`http://localhost/api/admin/quote${query}`, { headers }));
+  const get = async (query = "", headers?: Record<string, string>) =>
+    route.GET(new Request(`http://localhost/api/admin/quote${query}`, { headers: headers ?? (await adminHeaders()) }));
   beforeEach(() => {
-    vi.stubEnv("JOURNAL_ADMIN_TOKEN", ADMIN);
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("no network in this test"); }));
   });
   afterEach(() => {
@@ -165,12 +163,11 @@ describe("/api/admin/quote", () => {
     vi.unstubAllGlobals();
   });
 
-  it("is closed signed out, and in production without a token", async () => {
+  it("is closed signed out, and in production without the sign-in set up", async () => {
     expect((await get("", {})).status).toBe(401);
     expect((await get("?brand=SYM&model=x", { authorization: "Bearer wrong" })).status).toBe(401);
-    vi.stubEnv("JOURNAL_ADMIN_TOKEN", "");
     vi.stubEnv("NODE_ENV", "production");
-    expect((await get()).status).toBe(503);
+    expect((await get("", {})).status).toBe(503);
   });
 
   it("returns bikes and part numbers, never a price, never cached", async () => {

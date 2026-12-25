@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { adminFetch } from "@/components/admin/api";
 import { bookingRef, brandName, serviceName, slotLabel, STATUS_LABELS } from "@/lib/booking";
 import type { AdminBooking } from "@/lib/booking/store";
 
-type Found = { customers: AdminBooking[][]; more: boolean };
+/** `held`: many fit, so only their number came back. */
+type Found = { customers: AdminBooking[][]; count: number; more: boolean; held: boolean };
 
 const post = (path: string, body: unknown, signal?: AbortSignal) =>
-  fetch(`/api/admin/bookings/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store", signal });
+  adminFetch(`/api/admin/bookings/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal });
 
 /** The names one phone number has booked under, newest first. */
 const names = (visits: AdminBooking[]) => [...new Set(visits.map((v) => v.name))];
@@ -103,14 +105,31 @@ export function CustomerSearch({ onChanged }: { onChanged: () => void }) {
     return () => { clearTimeout(timer); stop.abort(); };
   }, [query, round]);
 
+  async function listAll() {
+    const asked = query;
+    const res = await post("search?all", { q: asked }).catch(() => null);
+    // The box may have changed while the passkey was being checked.
+    if (box.current?.value !== asked) return;
+    if (res?.ok) setFound(await res.json());
+    else if (res?.status !== 403) setMessage("查不到資料庫，請再試一次。");
+  }
+
   const shown = query.trim() ? found : null;
+  const status = () => {
+    if (message) return message;
+    if (!shown) return "電話打後三碼也可以。所有紀錄都查得到，不限最近。";
+    if (shown.held) return `有 ${shown.count} 位${shown.more ? "以上" : ""}符合，多打幾個字就會列出來。`;
+    if (shown.count === 0) return "沒有符合的客人。少打幾個字再試。";
+    return shown.more ? `先列出最近的 ${shown.count} 位，多打幾個字可以縮小範圍。` : `找到 ${shown.count} 位`;
+  };
   return (
     <section className="panel bk-search" aria-label="找客人">
       <h2>找客人</h2>
       <input ref={box} aria-label="稱呼、電話、車款或預約編號" type="search" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={80} autoComplete="off" enterKeyHint="search" placeholder="稱呼、電話、車款或編號" />
       <p role="status" className="bk-count">
-        {message || (shown ? shown.customers.length === 0 ? "沒有符合的客人。少打幾個字再試。" : shown.more ? `先列出最近的 ${shown.customers.length} 位，多打幾個字可以縮小範圍。` : `找到 ${shown.customers.length} 位` : "電話打後三碼也可以。所有紀錄都查得到，不限最近。")}
+        {status()}
       </p>
+      {shown?.held && !message && <div className="pills"><button type="button" onClick={listAll}>全部列出（要再確認是你本人）</button></div>}
       {shown && shown.customers.length > 0 && (
         <ul className="bk-list">
           {shown.customers.map((visits) => (
