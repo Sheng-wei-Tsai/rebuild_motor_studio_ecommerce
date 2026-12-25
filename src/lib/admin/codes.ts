@@ -66,7 +66,7 @@ export async function findCode(typed: string): Promise<CodeRow | null> {
 }
 
 /** Uses the code up. False when somebody else just did. */
-export async function useUpCode(id: string): Promise<boolean> {
+export async function spendCode(id: string): Promise<boolean> {
   const now = iso(Date.now());
   return (await codes.update({ id, used_at: null, revoked_at: null, expires_at: { gt: now } }, { used_at: now })).length > 0;
 }
