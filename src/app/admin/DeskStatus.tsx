@@ -24,6 +24,7 @@ export function DeskStatus() {
     <div className="desk-who">
       <span><b>{who.person}</b>　用 {who.device} 登入中</span>
       <div>
+        <a href="/admin/launch">上線體檢</a>
         <Link href="/admin/access">誰能登入</Link>
         <button type="button" onClick={async () => { if (await signOut()) setWho({ signedIn: false }); }}>登出</button>
       </div>
