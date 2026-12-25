@@ -4,7 +4,7 @@
 
 維修日誌、二手車、新車走同一條路：
 
-1. 照片從任何一個入口進來，先清除 GPS／EXIF／XMP／IPTC，HEIC 轉成 JPEG，相同的照片只留一張。
+1. 照片從任何一個入口進來，先清除 GPS／EXIF／XMP／IPTC、轉正，再存成一個 WebP（最長邊 2048，約為原檔的三分之二，HEIC 也一樣），相同的照片只留一份。LINE 預覽卡、分享縮圖與 Instagram 另給 JPEG。
 2. 變成**草稿**。維修日誌由一句施工說明產生文章，車子由一句話讀出車名、年份、里程、價格。沒說的不猜，官網顯示「請洽門市」。
 3. 店裡的人看過預覽，確認沒有車牌和人臉，按一次才公開。官網下一次開啟就是新的。
 4. 有開 Instagram 的話，接著發到 IG。IG 失敗不影響官網。
@@ -126,6 +126,7 @@ NEXT_PUBLIC_SITE_URL=https://你的網域 LINE_CHANNEL_ACCESS_TOKEN=... node scr
    ```
 3. 在 Vercel 設定 `SUPABASE_URL` 與 `SUPABASE_SERVICE_ROLE_KEY`（service role key 只能放後端）。
 4. 照片路徑是隨機 ID，且上傳前已清除 EXIF/GPS。注意：公開 bucket 中「未發布」照片只要知道網址也能讀取，所以發布前仍請在後台移除拍到車牌或人臉的照片。
+5. 清理沒人用的照片檔（選用）：`npx tsx scripts/photo-cleanup.ts` 只列出放超過 30 天、已沒有任何文章或車輛使用的檔案，不會刪除。看過清單沒問題，再加 `--delete`。最短 7 天，還在用的、不是本站命名的一律不動，資料庫沒回應就停手。
 
 ---
 

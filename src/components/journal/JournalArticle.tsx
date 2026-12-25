@@ -30,7 +30,7 @@ export function JournalArticle({ post, guides, more }: { post: JournalView; guid
             </div>
             {lead && (
               <figure className="journal-figure">
-                <Image src={lead.publicUrl} alt={`${post.title} 施工照片 1`} width={lead.width ?? 800} height={lead.height ?? 600} unoptimized loading="eager" fetchPriority="high" />
+                <Image src={lead.publicUrl} alt={`${post.title} 施工照片 1`} width={lead.width ?? 800} height={lead.height ?? 600} sizes="(max-width:899px) 100vw, 800px" loading="eager" fetchPriority="high" />
               </figure>
             )}
           </div>

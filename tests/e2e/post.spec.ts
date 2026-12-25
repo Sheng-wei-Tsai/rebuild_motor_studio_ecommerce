@@ -105,7 +105,7 @@ test("a workshop post: many photos at once with an iPhone file, preview, publish
   const srcs = await page.locator(".post-big img").evaluateAll((all) => all.map((i) => (i as HTMLImageElement).getAttribute("src")!));
   const stranger = await playwrightRequest.newContext({ baseURL });
   expect((await stranger.get(srcs[0])).status()).toBe(404);
-  expect((await page.request.get(srcs[7])).headers()["content-type"]).toBe("image/jpeg");
+  expect((await page.request.get(srcs[7])).headers()["content-type"]).toBe("image/webp");
   await page.locator(".post-big button").nth(2).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await shot(page, "zoom", false);

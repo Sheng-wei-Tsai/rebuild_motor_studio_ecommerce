@@ -22,6 +22,8 @@ const literal = (v: unknown): string =>
 export class LocalPostgres {
   dir = "";
   files = new Map<string, Buffer>();
+  /** When a stored file was made, for tests of the clean-up. Now, unless set. */
+  fileDates = new Map<string, string>();
   constructor(private readonly bin: string) {}
 
   start(migrations: string[]) {
@@ -108,6 +110,17 @@ export class LocalPostgres {
     if (init.method === "DELETE") {
       for (const p of (JSON.parse(String(init.body)) as { prefixes: string[] }).prefixes) this.files.delete(`${path}/${p}`);
       return Response.json([]);
+    }
+    if (path.startsWith("list/")) {
+      const { prefix = "", limit = 100, offset = 0 } = JSON.parse(String(init.body)) as { prefix?: string; limit?: number; offset?: number };
+      const top = `${path.slice(5)}/${prefix ? `${prefix}/` : ""}`;
+      const found = new Map<string, object>();
+      for (const key of this.files.keys()) {
+        if (!key.startsWith(top)) continue;
+        const [name, more] = key.slice(top.length).split("/");
+        found.set(name, more === undefined ? { name, id: key, created_at: this.fileDates.get(key) ?? new Date().toISOString(), metadata: { size: this.files.get(key)!.length } } : { name, id: null, created_at: null, metadata: null });
+      }
+      return Response.json([...found.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(offset, offset + limit).map(([, v]) => v));
     }
     if (init.method === "POST") {
       this.files.set(path, Buffer.from(await new Response(init.body).arrayBuffer()));

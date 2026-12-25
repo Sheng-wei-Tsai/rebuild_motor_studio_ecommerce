@@ -199,6 +199,7 @@ it("renews the token by itself and stores it encrypted", async () => {
 it("serves Instagram an upright JPEG in an allowed shape, and only for public photos", async () => {
   const { draft } = await ingestBatch({ source: "admin", ownerRef: "test", photos: [await photo(1, 600, 1400)], note: "迪爵 換機油" });
   const ask = () => igPhoto(new Request("http://x"), { params: Promise.resolve({ file: `${draft.photos[0].id}.jpg` }) });
+  expect(draft.photos[0].mimeType).toBe("image/webp"); // what is stored; Meta is never given this
   expect((await ask()).status).toBe(404);
   await publishJournal(draft.id, { confirmPrivacy: true });
   const res = await ask();
