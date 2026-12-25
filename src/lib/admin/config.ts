@@ -8,6 +8,8 @@
 // the domain changes, so both values are written down, never guessed from the
 // request. A half-filled or wrong setting closes the desk instead of falling back.
 
+import { siteUrl } from "@/lib/line/client";
+
 export type AdminMode = "passkey" | "demo" | "unavailable";
 export type PasskeyConfig = { rpId: string; origin: string };
 type Env = Record<string, string | undefined>;
@@ -34,6 +36,9 @@ export function adminMode(env: Env = process.env): AdminMode {
   }
   return !production && (env.NODE_ENV === "development" || env.NODE_ENV === "test") ? "demo" : "unavailable";
 }
+
+/** Links to the desk always use the address its passkeys belong to. */
+export const deskUrl = () => passkeyConfig()?.origin ?? siteUrl();
 
 /** The real sign-in is set up: people, not the demo button, can open the desk. */
 export const adminReady = () => adminMode() === "passkey";
