@@ -11,8 +11,8 @@ export type QuoteParts = { ok: true; parts: QuotePart[] };
  * There is no way to send a quote here: it stays in the shop's own browser.
  */
 export async function GET(request: Request) {
-  const auth = checkAdmin(request);
-  if (!auth.ok) return fail(auth.status === 503 ? "admin_not_configured" : "unauthorized", auth.status, { mode: auth.mode });
+  const auth = await checkAdmin(request);
+  if (!auth.ok) return fail(auth.error, auth.status, { mode: auth.mode });
   try {
     const { parts, seriesOf } = await readCatalog();
     const query = new URL(request.url).searchParams;

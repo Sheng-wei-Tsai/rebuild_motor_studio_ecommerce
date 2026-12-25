@@ -1,0 +1,3 @@
+.hub .jadmin-problem {background:#fdecec;color:#8e1610;padding:12px 14px;border-radius:8px}
+.fresh {margin:auto;padding:26px;border:0;border-radius:14px;width:min(420px,calc(100vw - 32px));background:white;box-shadow:0 24px 80px #0007}
+.fresh::backdrop {background:#101113b8}

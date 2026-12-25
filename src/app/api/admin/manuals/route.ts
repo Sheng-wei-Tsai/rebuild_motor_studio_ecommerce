@@ -1,5 +1,5 @@
 import { fail, json } from "@/lib/booking/http";
-import { checkAdmin, writeAllowed } from "@/lib/journal/admin-auth";
+import { forAdmin } from "@/lib/journal/admin-http";
 import { library } from "@/lib/manuals/library";
 import { getManualStore, type ManualStore } from "@/lib/manuals/store";
 import type { ShopManual, SourceState } from "@/lib/manuals/types";
@@ -13,12 +13,6 @@ const shown = {
     id, brand, kind, title, publisher, url, edition, language, access, lastChecked, check: { mode: check.mode, why: check.why },
   })),
 };
-
-function gate(request: Request) {
-  const auth = checkAdmin(request);
-  if (auth.ok) return auth;
-  return fail(auth.status === 503 ? "admin_not_configured" : "unauthorized", auth.status, { mode: auth.mode });
-}
 
 /** The library must open even when the database is down: only the shop's own notes go missing. */
 async function shopSide(store: ManualStore | null) {
@@ -44,25 +38,23 @@ export type ManualsData = typeof shown & {
 };
 
 export async function GET(request: Request) {
-  const auth = gate(request);
-  if (auth instanceof Response) return auth;
-  return json({ ok: true, mode: auth.mode, ...shown, ...(await shopSide(getManualStore())) } satisfies ManualsData & { ok: true });
+  return forAdmin(request, async ({ mode }) => json({ ok: true, mode, ...shown, ...(await shopSide(getManualStore())) } satisfies ManualsData & { ok: true }));
 }
 
 export async function POST(request: Request) {
-  const auth = gate(request);
-  if (auth instanceof Response) return auth;
-  if (!writeAllowed(request, auth)) return fail("forbidden", 403);
   const raw = await request.text().catch(() => "");
-  if (!raw || raw.length > MAX_BODY) return fail("bad_request", 400);
-  let body: Record<string, unknown>;
+  let body: Record<string, unknown> | null = null;
   try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return fail("bad_request", 400);
-    body = parsed as Record<string, unknown>;
+    const parsed: unknown = raw.length > MAX_BODY ? null : JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) body = parsed as Record<string, unknown>;
   } catch {
-    return fail("bad_request", 400);
+    // Answered below, after the sign-in check.
   }
+  const removing = body?.action === "remove";
+  return forAdmin(request, async () => (body ? change(body) : fail("bad_request", 400)), removing ? { fresh: true, log: "manual.remove" } : {});
+}
+
+async function change(body: Record<string, unknown>): Promise<Response> {
   const store = getManualStore();
   if (!store) return fail("not_configured", 503);
 

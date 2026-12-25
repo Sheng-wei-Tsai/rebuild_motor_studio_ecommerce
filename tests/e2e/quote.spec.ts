@@ -93,7 +93,7 @@ test("find the parts, type prices, copy the text", async ({ page, context }, inf
   // Only sign-in is ever posted, and nothing of the quote is kept.
   for (const r of sent) {
     expect(r).not.toMatch(/1600|LR7D|更換工資|%E6%9B%B4/);
-    if (/\/api\//.test(r) && r.startsWith("POST")) expect(r).toContain("/api/admin/journal");
+    if (/\/api\//.test(r) && r.startsWith("POST")) expect(r).toContain("/api/admin/session");
   }
   expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie]))).not.toMatch(/LR7D|1600|更換工資/);
 });

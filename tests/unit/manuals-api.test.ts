@@ -4,18 +4,20 @@ import { GET, POST } from "@/app/api/admin/manuals/route";
 import { GET as cron } from "@/app/api/cron/manual-sources/route";
 import { library } from "@/lib/manuals/library";
 import { memoryManualStore, resetMemoryManuals } from "@/lib/manuals/store";
+import { adminHeaders } from "../fixtures/admin";
 
 const secret = () => randomBytes(32).toString("hex");
-const ADMIN = secret();
 const CRON = secret();
 let logs: string[];
+let owner: { cookie: string };
 
-beforeEach(() => {
+beforeEach(async () => {
   resetMemoryManuals();
-  for (const [k, v] of Object.entries({ SUPABASE_URL: "", SUPABASE_SERVICE_ROLE_KEY: "", JOURNAL_ADMIN_TOKEN: ADMIN, CRON_SECRET: CRON })) vi.stubEnv(k, v);
+  for (const [k, v] of Object.entries({ SUPABASE_URL: "", SUPABASE_SERVICE_ROLE_KEY: "", CRON_SECRET: CRON })) vi.stubEnv(k, v);
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("no network in this test"); }));
   logs = [];
   for (const level of ["log", "info", "warn", "error"] as const) vi.spyOn(console, level).mockImplementation((...args) => void logs.push(args.join(" ")));
+  owner = await adminHeaders();
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -23,9 +25,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const bearer = { authorization: `Bearer ${ADMIN}` };
-const read = (headers: Record<string, string> = bearer) => GET(new Request("http://localhost/api/admin/manuals", { headers }));
-const send = (body: unknown, headers: Record<string, string> = bearer) =>
+const read = (headers: Record<string, string> = owner) => GET(new Request("http://localhost/api/admin/manuals", { headers }));
+const send = (body: unknown, headers: Record<string, string> = owner) =>
   POST(new Request("http://localhost/api/admin/manuals", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: { "content-type": "application/json", ...headers } }));
 const own = { action: "add", brand: "kymco", model: "GP 125", title: "GP 125 維修手冊", edition: "", location: "辦公室", link: "", by: "王師傅" };
 const source = library.sources[0].id;
@@ -35,7 +36,6 @@ describe("/api/admin/manuals", () => {
     expect((await read({})).status).toBe(401);
     expect((await read({ authorization: "Bearer wrong" })).status).toBe(401);
     expect((await send(own, {})).status).toBe(401);
-    vi.stubEnv("JOURNAL_ADMIN_TOKEN", "");
     vi.stubEnv("NODE_ENV", "production");
     expect((await read()).status).toBe(503);
   });
@@ -49,10 +49,7 @@ describe("/api/admin/manuals", () => {
     expect(text).not.toMatch(/sha256|baseline/);
   });
 
-  it("still serves every value when the database is missing or down", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    expect(await (await read()).json()).toMatchObject({ ok: true, storage: false });
-    expect((await send(own)).status).toBe(503);
+  it("still serves every value when the shop's own notes cannot be read", async () => {
     vi.stubEnv("SUPABASE_URL", "http://127.0.0.1:9");
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", secret());
     const down = await (await read()).json();
@@ -94,11 +91,9 @@ describe("/api/admin/manuals", () => {
     for (const body of ["", "[]", "{", "x".repeat(5000), { action: "set", value: "9 公升" }]) expect((await send(body)).status).toBe(400);
   });
 
-  it("wants a same-origin request when the login is a cookie", async () => {
-    const { sessionCookie } = await import("@/lib/journal/admin-auth");
-    const cookie = sessionCookie("token").split(";")[0];
-    expect((await read({ cookie })).status).toBe(200);
-    expect((await send(own, { cookie, host: "localhost", origin: "https://evil.test", "sec-fetch-site": "cross-site" })).status).toBe(403);
+  it("wants a same-origin request, and a fresh passkey check to delete", async () => {
+    expect((await send({ action: "remove", id: "1" }, await adminHeaders({ fresh: false }))).status).toBe(403);
+    expect((await send(own, { ...owner, host: "localhost", origin: "https://evil.test", "sec-fetch-site": "cross-site" })).status).toBe(403);
   });
 });
 
@@ -106,7 +101,7 @@ describe("/api/cron/manual-sources", () => {
   const call = (headers: Record<string, string> = {}) => cron(new Request("http://localhost/api/cron/manual-sources", { headers }));
   it("needs the secret, and a place to write", async () => {
     expect((await call()).status).toBe(401);
-    expect((await call({ authorization: `Bearer ${ADMIN}` })).status).toBe(401);
+    expect((await call({ authorization: `Bearer ${secret()}` })).status).toBe(401);
     vi.stubEnv("NODE_ENV", "production");
     expect((await call({ authorization: `Bearer ${CRON}` })).status).toBe(503);
     vi.stubEnv("CRON_SECRET", "");

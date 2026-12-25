@@ -1,5 +1,4 @@
-import { acceptsDemo } from "@/lib/demo-request";
-import { checkAdmin, loginAccepted, sessionCookie, writeAllowed } from "@/lib/journal/admin-auth";
+import { adminJson as json, forAdmin } from "@/lib/journal/admin-http";
 import { decodeBase64Photo, ingestBatch, type IncomingPhoto } from "@/lib/journal/pipeline";
 import {
   cancelDraft,
@@ -11,7 +10,6 @@ import {
   setCoverPhoto,
   updateDraftForAdmin,
 } from "@/lib/journal/store";
-import { JournalError } from "@/lib/journal/types";
 import { photoDigest } from "@/lib/journal/blobs";
 import { instagramReady } from "@/lib/instagram/account";
 import { getJob } from "@/lib/instagram/queue";
@@ -19,58 +17,23 @@ import { postToInstagram, publishJournal } from "@/lib/post/publish";
 
 export const maxDuration = 60;
 
-const headers = { "cache-control": "private, no-store" };
-const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
-  Response.json(body, { status, headers: { ...headers, ...extra } });
-
-function denied(status: 401 | 503, mode: string) {
-  return json(
-    {
-      error: status === 503 ? "JOURNAL_ADMIN_TOKEN is not configured" : "unauthorized",
-      mode,
-    },
-    status,
-  );
-}
-
-function failure(error: unknown) {
-  if (error instanceof JournalError) {
-    const status = error.code === "not_found" ? 404 : 409;
-    return json({ error: error.message, code: error.code }, status);
-  }
-  throw error;
-}
-
 export async function GET(request: Request) {
-  const auth = checkAdmin(request);
-  if (!auth.ok) return denied(auth.status, auth.mode);
-  const drafts = await listDraftsForAdmin();
-  const jobs = await Promise.all(drafts.filter((d) => d.igStatus === "failed" || d.igStatus === "pending").map((d) => getJob("journal", d.id).catch(() => null)));
-  return json({
-    mode: auth.mode, storage: getStorageMode(), instagram: instagramReady(),
-    drafts: drafts.map((d) => ({ ...d, seen: photoDigest(d.photos) })),
-    igErrors: Object.fromEntries(jobs.flatMap((j) => (j?.last_error ? [[j.ref_id, j.last_error]] : []))),
+  return forAdmin(request, async ({ mode }) => {
+    const drafts = await listDraftsForAdmin();
+    const jobs = await Promise.all(drafts.filter((d) => d.igStatus === "failed" || d.igStatus === "pending").map((d) => getJob("journal", d.id).catch(() => null)));
+    return {
+      mode, storage: getStorageMode(), instagram: instagramReady(),
+      drafts: drafts.map((d) => ({ ...d, seen: photoDigest(d.photos) })),
+      igErrors: Object.fromEntries(jobs.flatMap((j) => (j?.last_error ? [[j.ref_id, j.last_error]] : []))),
+    };
   });
 }
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!body || typeof body.action !== "string") return json({ error: "bad request" }, 400);
-
-  if (body.action === "login" || body.action === "logout") {
-    const auth = checkAdmin(request);
-    if (auth.mode === "unavailable") return denied(503, auth.mode);
-    if (!acceptsDemo(request)) return json({ error: "forbidden" }, 403);
-    if (body.action === "logout") return json({ ok: true }, 200, { "set-cookie": sessionCookie(auth.mode, true) });
-    if (!loginAccepted(body)) return denied(401, auth.mode);
-    return json({ ok: true, mode: auth.mode }, 200, { "set-cookie": sessionCookie(auth.mode) });
-  }
-
-  const auth = checkAdmin(request);
-  if (!auth.ok) return denied(auth.status, auth.mode);
-  if (!writeAllowed(request, auth)) return json({ error: "forbidden" }, 403);
-  const id = typeof body.id === "string" ? body.id : "";
-  try {
+  return forAdmin(request, async () => {
+    if (!body || typeof body.action !== "string") return json({ error: "bad request" }, 400);
+    const id = typeof body.id === "string" ? body.id : "";
     switch (body.action) {
       case "publish":
         return json({ draft: await publishJournal(id, { instagram: body.scheduleInstagram === true, seen: typeof body.seen === "string" ? body.seen : undefined }) });
@@ -109,19 +72,14 @@ export async function POST(request: Request) {
       default:
         return json({ error: "unknown action" }, 400);
     }
-  } catch (error) {
-    return failure(error);
-  }
+  });
 }
 
 export async function PATCH(request: Request) {
-  const auth = checkAdmin(request);
-  if (!auth.ok) return denied(auth.status, auth.mode);
-  if (!writeAllowed(request, auth)) return json({ error: "forbidden" }, 403);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!body || typeof body.id !== "string") return json({ error: "bad request" }, 400);
-  try {
-    return json({
+  return forAdmin(request, async () => {
+    if (!body || typeof body.id !== "string") return json({ error: "bad request" }, 400);
+    return {
       draft: await updateDraftForAdmin(body.id, {
         title: body.title as string | undefined,
         summary: body.summary as string | undefined,
@@ -133,8 +91,6 @@ export async function PATCH(request: Request) {
         genuineParts: body.genuineParts,
         manualRef: body.manualRef,
       }),
-    });
-  } catch (error) {
-    return failure(error);
-  }
+    };
+  });
 }

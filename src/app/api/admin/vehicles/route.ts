@@ -13,7 +13,7 @@ import {
 export const maxDuration = 60;
 
 export async function GET(request: Request) {
-  return forAdmin(request, async (mode) => {
+  return forAdmin(request, async ({ mode }) => {
     const vehicles = await listVehicles(["draft", "published", "sold", "unlisted"]);
     const jobs = await Promise.all(vehicles.filter((v) => v.igStatus === "failed" || v.igStatus === "pending").map((v) => getJob("vehicle", v.id)));
     return { mode, storage: getStorageMode(), instagram: instagramReady(), vehicles: vehicles.map((v) => ({ ...v, seen: photoDigest(v.photos) })), igErrors: Object.fromEntries(jobs.flatMap((j) => (j?.last_error ? [[j.ref_id, j.last_error]] : []))) };
@@ -22,10 +22,10 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!body || typeof body.action !== "string") return adminJson({ error: "bad request" }, 400);
-  const text = (key: string) => (typeof body[key] === "string" ? (body[key] as string) : "");
-  const id = text("id");
   return forAdmin(request, async () => {
+    if (!body || typeof body.action !== "string") return adminJson({ error: "bad request" }, 400);
+    const text = (key: string) => (typeof body[key] === "string" ? (body[key] as string) : "");
+    const id = text("id");
     switch (body.action) {
       case "create":
         return { vehicle: await createVehicle({ kind: body.kind === "new" ? "new" : "used", source: "admin", ownerRef: "admin:console", text: text("text") }) };
@@ -57,6 +57,8 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   const body = (await request.json().catch(() => null)) as { id?: unknown; facts?: Record<string, unknown> } | null;
-  if (!body || typeof body.id !== "string") return adminJson({ error: "bad request" }, 400);
-  return forAdmin(request, async () => ({ vehicle: await updateVehicle(body.id as string, cleanFacts(body.facts ?? {})) }));
+  return forAdmin(request, async () => {
+    if (!body || typeof body.id !== "string") return adminJson({ error: "bad request" }, 400);
+    return { vehicle: await updateVehicle(body.id, cleanFacts(body.facts ?? {})) };
+  });
 }
