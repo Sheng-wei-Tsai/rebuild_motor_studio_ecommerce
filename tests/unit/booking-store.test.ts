@@ -1,4 +1,4 @@
-// One contract, two backends: process memory, and 005_bookings.sql on a
+// One contract, two backends: process memory, and the SQL of 005 and 010 on a
 // throwaway local Postgres (unix socket only). The Postgres half is skipped
 // when the server binaries are not installed.
 import { execFile, execFileSync } from "node:child_process";
@@ -7,8 +7,8 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { bookingDays } from "@/lib/booking";
-import { memoryBookingStore, resetMemoryBookings, supabaseBookingStore, type BookingStore, type NewBooking } from "@/lib/booking/store";
+import { bookingDays, bookingRef, PLACES_PER_SLOT } from "@/lib/booking";
+import { memoryBookingStore, phoneKey, resetMemoryBookings, supabaseBookingStore, type BookingStore, type NewBooking } from "@/lib/booking/store";
 
 const run = promisify(execFile);
 const hash = () => randomBytes(32).toString("hex");
@@ -29,7 +29,7 @@ const bin = postgresBin();
 let dir = "";
 const psqlArgs = (sql: string) => ["-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-h", dir, "-U", "postgres", "-d", "postgres", "-c", sql];
 const psql = async (sql: string) => (await run(join(bin!, "psql"), psqlArgs(sql))).stdout.trim();
-const literal = (value: unknown) => (value === null ? "null" : `'${String(value).replaceAll("'", "''")}'`);
+const literal = (value: unknown) => (value === null ? "null" : `'${(typeof value === "object" ? JSON.stringify(value) : String(value)).replaceAll("'", "''")}'`);
 
 /** The slice of PostgREST that supabase-js rpc() uses, always as service_role. */
 const postgrest = async (url: string | URL | Request, init?: RequestInit) => {
@@ -124,6 +124,25 @@ function contract(make: () => BookingStore, shift: (id: string, days: number) =>
     expect(moves.map((m) => m.result).sort()).toEqual(["full", "ok"]);
   });
 
+  it("sells the second place once, to a new booking or to a move, whoever comes first", async () => {
+    for (let round = 0; round < 3; round++) {
+      await reset();
+      const time = "10:00";
+      const book = (patch: Partial<NewBooking>) => { const data = booking(patch); return store.create(data).then((r) => ({ ...r, tokenHash: data.tokenHash })); };
+      expect((await book({ time })).result).toBe("created");
+      const movers = await Promise.all(["11:00", "11:00", "13:30", "13:30"].map((from) => book({ time: from, date: dayB.isoDate })));
+      expect(movers.map((m) => m.result)).toEqual(Array(4).fill("created"));
+      // No capacity is given: this is the shop's real number.
+      const outcomes = await Promise.all(movers.flatMap((m) => [
+        store.reschedule(m.tokenHash, 1, dayA.isoDate, time).then((r) => r.result),
+        book({ time }).then((r) => r.result),
+      ]));
+      expect(outcomes.filter((r) => r === "ok" || r === "created")).toHaveLength(1);
+      expect(outcomes.filter((r) => r === "full")).toHaveLength(7);
+      expect((await store.load(dayA.isoDate, dayA.isoDate))).toEqual([{ date: dayA.isoDate, time, held: PLACES_PER_SLOT }]);
+    }
+  });
+
   it("records arrival only after confirmation and counts the week", async () => {
     const { booking: b } = await create();
     expect((await store.act(b!.id, 1, "complete")).result).toBe("closed");
@@ -154,16 +173,59 @@ function contract(make: () => BookingStore, shift: (id: string, days: number) =>
     expect((await store.reschedule(tokenHash, 1, dayB.isoDate, "11:00", 1)).result).toBe("closed");
   });
 
-  it("erases contact details and the link after the owner's number of days", async () => {
-    const old = await create();
-    const recent = await create({ time: "11:00" });
-    await shift(old.booking!.id, -20);
-    await store.cancel(recent.tokenHash);
-    expect(await store.purge(30)).toBe(0);
-    expect(await store.purge(10)).toBe(1);
-    expect(await store.purge(10)).toBe(0);
-    expect((await store.list()).bookings.map((b) => b.id)).toEqual([recent.booking!.id]);
-    expect((await store.act(old.booking!.id, 1, "confirm")).result).toBe("not_found");
+  const visitIds = (visits: { id: string }[]) => visits.map((v) => v.id).sort();
+
+  it("keeps old records for good, and finds them although the working list has moved on", async () => {
+    const { booking: b, tokenHash } = await create({ name: "測試甲" });
+    await store.cancel(tokenHash);
+    await store.act(b!.id, 2, "ack");
+    expect((await store.list()).bookings).toHaveLength(1);
+    await shift(b!.id, -4000);
+    expect((await store.list()).bookings).toHaveLength(0);
+    expect((await store.search("測試甲")).customers.map(visitIds)).toEqual([[b!.id]]);
+  });
+
+  it("finds a customer by name, phone, bike, brand or number, and shows every visit", async () => {
+    const first = await create({ name: "Test Wang", phone: "0900-000-001", model: "Sample 125" });
+    const second = await create({ name: "測試王", phone: "+886 900 000 001", model: "Other 150", brandId: "yamaha", time: "11:00" });
+    const other = await create({ name: "測試李", phone: "0900000002", model: "Sample 125", time: "13:30" });
+    const both = [first.booking!.id, second.booking!.id].sort();
+    const find = async (q: string) => (await store.search(q)).customers.map(visitIds);
+    for (const q of ["test wang", "TEST", "測試王", "0900000001", "0900-000-001", "0900 000 001", "+886900000001", "Other", "山葉", "yamaha", "ＴＥＳＴ",
+      bookingRef(second.booking!.id), bookingRef(first.booking!.id).slice(4).toLowerCase(), "wang 001 sample"])
+      expect(await find(q), q).toEqual([both]);
+    expect((await find("sample")).flat().sort()).toEqual([...both, other.booking!.id].sort());
+    // Every word must fit the same visit, and "%" or "_" are not wildcards.
+    for (const q of ["", "   ", "%", "_", "wang other", "nobody", "0900000009", "'; drop table bookings;--"]) expect(await find(q), q).toEqual([]);
+    expect(visitIds(await store.customer(second.booking!.id))).toEqual(both);
+    expect(await store.customer(randomUUID())).toEqual([]);
+  });
+
+  it("says when there are more customers than it shows", async () => {
+    const made = (n: number) => create({ phone: `09000001${String(n).padStart(2, "0")}` }, 99);
+    await Promise.all(Array.from({ length: 20 }, (_, n) => made(n)));
+    expect(await store.search("測試")).toMatchObject({ more: false, customers: { length: 20 } });
+    await made(20);
+    expect(await store.search("測試")).toMatchObject({ more: true, customers: { length: 20 } });
+  });
+
+  it("erases one customer completely, only as seen, and gives open places back", async () => {
+    const a = await create({ note: "marker" }, 1);
+    const b = await create({ time: "11:00", phone: "+886-900-000-000" });
+    const other = await create({ time: "13:30", phone: "0900000009" });
+    expect(await store.erase(a.booking!.id, 1)).toEqual({ result: "changed" });
+    expect(await store.customer(a.booking!.id)).toHaveLength(2);
+    expect(await store.erase(a.booking!.id, 2)).toEqual({ result: "ok", erased: 2 });
+    expect(await store.erase(a.booking!.id, 2)).toEqual({ result: "not_found" });
+    expect((await store.erase(randomUUID(), 0)).result).toBe("not_found");
+    for (const gone of [a, b]) {
+      expect(await store.view(gone.tokenHash)).toBeNull();
+      expect(await store.customer(gone.booking!.id)).toEqual([]);
+      expect((await store.act(gone.booking!.id, 2, "confirm")).result).toBe("not_found");
+    }
+    expect((await store.search("測試")).customers.map(visitIds)).toEqual([[other.booking!.id]]);
+    expect(visitIds((await store.list()).bookings)).toEqual([other.booking!.id]);
+    expect(await store.load(dayA.isoDate, dayA.isoDate)).toEqual([{ date: dayA.isoDate, time: "13:30", held: 1 }]);
   });
 }
 
@@ -173,12 +235,14 @@ describe("memory booking store", () => {
     async (id, days) => {
       const row = globalThis.__hfdBookings!.get(id)!;
       row.date = new Date(Date.parse(row.date) + days * 86_400_000).toISOString().slice(0, 10);
+      if (row.closedAt) row.closedAt = new Date(Date.parse(row.closedAt) + days * 86_400_000).toISOString();
     },
     async () => resetMemoryBookings(),
   );
 });
 
-describe.skipIf(!bin)("005_bookings.sql on Postgres", () => {
+describe.skipIf(!bin)("005 and 010 on Postgres", () => {
+  let carried = "";
   beforeAll(() => {
     dir = mkdtempSync("/tmp/hfd-pg-");
     const env = { ...process.env, LC_ALL: "C" };
@@ -190,7 +254,12 @@ describe.skipIf(!bin)("005_bookings.sql on Postgres", () => {
       alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
       alter default privileges in schema public grant all on functions to anon, authenticated, service_role;`;
     execFileSync(join(bin!, "psql"), psqlArgs(roles));
-    execFileSync(join(bin!, "psql"), psqlArgs(readFileSync("supabase/migrations/005_bookings.sql", "utf8")));
+    const now = (sql: string) => execFileSync(join(bin!, "psql"), psqlArgs(sql), { encoding: "utf8" }).trim();
+    now(readFileSync("supabase/migrations/005_bookings.sql", "utf8"));
+    // A booking from before 010 must be findable after it.
+    now(`select public.booking_create('${hash()}', '${dayA.isoDate}', '10:00', 'maintenance', 'sym', 'Sample', '', 'Before', '+886 900-000-000', 'test', 2)`);
+    now(readFileSync("supabase/migrations/010_booking_records.sql", "utf8"));
+    carried = now(`select public.booking_search('[{"text": "0900000000", "brands": []}]')`);
   }, 60_000);
   afterAll(() => {
     if (!dir) return;
@@ -203,14 +272,16 @@ describe.skipIf(!bin)("005_bookings.sql on Postgres", () => {
 
   contract(
     () => supabaseBookingStore("http://127.0.0.1:9", randomBytes(16).toString("hex"), postgrest as typeof fetch),
-    async (id, days) => void (await psql(`update public.bookings set slot_date = slot_date + ${days} where id = '${id}'`)),
+    async (id, days) => void (await psql(`update public.bookings set slot_date = slot_date + ${days}, closed_at = closed_at + interval '${days} days' where id = '${id}'`)),
     async () => void (await psql("truncate public.bookings")),
   );
 
-  it("waits for an uncommitted request before counting places", async () => {
+  it("waits for an uncommitted request before counting places, also for the second one", async () => {
+    await psql("truncate public.bookings");
     const call = (time: string) => `select public.booking_create(p_token_hash := '${hash()}', p_date := '${dayA.isoDate}', p_time := '${time}',
       p_service_id := 'maintenance', p_brand_id := 'sym', p_model := 'Sample', p_note := '', p_name := 'Test', p_phone := '0900000000',
-      p_consent_version := 'test', p_capacity := 1)->>'result'`;
+      p_consent_version := 'test', p_capacity := ${PLACES_PER_SLOT})->>'result'`;
+    expect(await psql(call("16:00"))).toBe("created");
     const slow = psql(`begin; ${call("16:00")}; select pg_sleep(0.8); commit;`);
     await new Promise((done) => setTimeout(done, 300));
     const start = Date.now();
@@ -221,10 +292,10 @@ describe.skipIf(!bin)("005_bookings.sql on Postgres", () => {
 
   it("denies anon and authenticated every read, write and function", async () => {
     const functions = (await psql("select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'booking%'")).split("\n");
-    expect(functions.length).toBeGreaterThanOrEqual(9);
+    expect(functions.length).toBeGreaterThanOrEqual(16);
     expect(await psql("select relrowsecurity from pg_class where oid = 'public.bookings'::regclass")).toBe("t");
     for (const role of ["anon", "authenticated"]) {
-      for (const sql of ["select * from public.bookings", "insert into public.bookings default values", "update public.bookings set rev = 2", "delete from public.bookings", "select public.booking_admin_list()"])
+      for (const sql of ["select * from public.bookings", "insert into public.bookings default values", "update public.bookings set rev = 2", "delete from public.bookings", "select public.booking_admin_list()", "select public.booking_search('[]')"])
         await expect(psql(`set role ${role}; ${sql}`), `${role}: ${sql}`).rejects.toThrow(/permission denied/);
       for (const f of functions) expect(await psql(`select has_function_privilege('${role}', '${f}', 'execute')`), `${role} ${f}`).toBe("f");
     }
@@ -235,12 +306,27 @@ describe.skipIf(!bin)("005_bookings.sql on Postgres", () => {
     await psql(`revoke select on public.bookings from anon`);
   });
 
-  it("clears every personal column when purging", async () => {
+  it("leaves nothing personal in any column after erasing", async () => {
     await psql("truncate public.bookings");
     const store = supabaseBookingStore("http://127.0.0.1:9", "x", postgrest as typeof fetch);
-    const { booking: b } = await store.create(booking({ note: "marker" }), 1);
-    await psql(`update public.bookings set slot_date = slot_date - 20 where id = '${b!.id}'`);
-    await store.purge(1);
-    expect(await psql("select row_to_json(b) from public.bookings b")).not.toMatch(/測試|0900000000|Sample|marker|[0-9a-f]{64}/);
+    const { booking: b } = await store.create(booking({ note: "marker" }));
+    await store.erase(b!.id, 1);
+    expect(await psql("select row_to_json(b) from public.bookings b")).not.toMatch(/測試|900000000|Sample|marker|[0-9a-f]{64}/);
+  });
+
+  it("has no way left to erase by age, and the server may not delete rows", async () => {
+    expect(await psql("select count(*) from pg_proc where proname = 'booking_purge'")).toBe("0");
+    await expect(psql("set role service_role; delete from public.bookings")).rejects.toThrow(/permission denied/);
+  });
+
+  it("finds bookings made before 010 was applied", () => {
+    expect(JSON.parse(carried)).toMatchObject([[{ name: "Before", phone: "+886 900-000-000" }]]);
+  });
+
+  it("spells a phone number the same way as the server code", async () => {
+    for (const phone of ["0900-000-000", "+886 900 000 000", "886900000000", "+886 (0)900 000 000", "002886900000000", "(02) 0000-0000", "+886 2 0000 0000", "+886 37 000 000", "02-00000000#12", "88600000", "+81 90 0000 0000"])
+      expect(await psql(`select public.booking_phone_key('${phone}')`), phone).toBe(phoneKey(phone));
+    expect(phoneKey("+886 (0)900 000 000")).toBe("0900000000");
+    expect(phoneKey("+886 2 0000 0000")).toBe("0200000000");
   });
 });

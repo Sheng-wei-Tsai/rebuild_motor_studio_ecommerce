@@ -58,7 +58,7 @@ test("rider checks 六代勁戰 and carries it into a booking that is not submit
   await expect(page.getByLabel("車型年份")).toHaveValue("六代勁戰");
   await expect(page.getByLabel("症狀或備註（選填）")).toHaveValue(`症狀：${LAUNCH}；里程約 12,000 km`);
   await expect(page.getByRole("status")).toHaveCount(0);
-  await page.getByLabel("希望時段").selectOption("10:00");
+  await page.getByRole("radio", { name: "10:00" }).check();
   await page.getByRole("button", { name: "整理預約需求" }).click();
   await expect(page.getByRole("status")).toContainText(LAUNCH);
   await expect(page.getByRole("status")).toContainText("尚未送出預約");

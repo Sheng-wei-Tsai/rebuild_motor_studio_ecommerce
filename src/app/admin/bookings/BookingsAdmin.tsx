@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { bookingRef, brandName, serviceName, slotLabel, STATUS_LABELS } from "@/lib/booking";
 import type { AdminBooking, BookingWeek, OwnerAction } from "@/lib/booking/store";
+import { CustomerSearch } from "./CustomerSearch";
 import "../journal/journal-admin.css";
 import "./bookings-admin.css";
 
@@ -23,7 +24,7 @@ const BUTTONS: Partial<Record<AdminBooking["status"], [OwnerAction, string][]>> 
 const FAILURES: Record<string, string> = {
   stale: "客人剛改過這筆預約，沒有套用變更。已載入最新內容，請再確認一次。",
   closed: "這筆預約的狀態已不同，沒有套用變更。已載入最新內容。",
-  not_found: "找不到這筆預約，可能已清除。",
+  not_found: "找不到這筆預約，可能已刪除。",
 };
 
 function Card({ b, busy, act }: { b: AdminBooking; busy: boolean; act: Act }) {
@@ -118,7 +119,7 @@ export function BookingsAdmin() {
       ["待處理", bookings.filter(todo)],
       ["已確認", bookings.filter((b) => b.status === "confirmed")],
       ["等客人改期", bookings.filter((b) => b.status === "reschedule_requested")],
-      ["已結案", bookings.filter((b) => closed(b) && !todo(b))],
+      ["最近 30 天結案", bookings.filter((b) => closed(b) && !todo(b))],
     ];
     return (
       <div className="hub container bk">
@@ -139,6 +140,7 @@ export function BookingsAdmin() {
           <div><dt>門市確認</dt><dd>{week.confirmed}</dd></div>
           <div><dt>實際到店</dt><dd>{week.completed}</dd></div>
         </dl>
+        <CustomerSearch onChanged={refresh} />
         {groups.map(([title, items]) => (
           <section className="panel" key={title} aria-label={title}>
             <h2>{title}（{items.length}）</h2>
@@ -159,7 +161,7 @@ export function BookingsAdmin() {
       {problem ? <p className="jadmin-problem" role="alert">{problem}</p> : null}
       {load.state === "loading" ? <p>讀取中…</p> : null}
       {load.state === "unavailable" ? <p className="jadmin-problem">後台尚未設定登入權杖，無法使用。請先設定 JOURNAL_ADMIN_TOKEN。</p> : null}
-      {load.state === "storage" ? <p className="jadmin-problem">讀不到預約資料。請確認 Supabase 已恢復並套用 005_bookings.sql。</p> : null}
+      {load.state === "storage" ? <p className="jadmin-problem">讀不到預約資料。請確認 Supabase 已恢復並套用 005 與 010 的預約資料表。</p> : null}
       {load.state === "error" ? <p className="jadmin-problem">讀取失敗。</p> : null}
       {load.state === "error" || load.state === "storage" ? <button type="button" onClick={refresh}>再試一次</button> : null}
       {load.state === "login" && load.mode === "demo" ? (

@@ -139,7 +139,7 @@ export async function launchChecks(env: Env = process.env, transport: typeof fet
     driveConfig(env) ? "在手機發文頁按「檢查有沒有新照片」確認讀得到。" : "不用也能發文。要用時備妥資料夾 ID、服務帳號信箱與金鑰。",
     "https://developers.google.com/workspace/drive/api/guides/about-sdk"));
   checks.push(row("每日排程", configured.CRON_SECRET ? "就緒" : "未設定",
-    configured.CRON_SECRET ? "確認 /api/cron/sync 與 /api/cron/booking-retention 已在 Vercel 執行成功。" : "設定 CRON_SECRET。沒有排程，Instagram 重試與權杖更新只會在有人發文時執行。",
+    configured.CRON_SECRET ? "確認 /api/cron/sync 與 /api/cron/manual-sources 已在 Vercel 執行成功。" : "設定 CRON_SECRET。沒有排程，Instagram 重試與權杖更新只會在有人發文時執行。",
     "https://vercel.com/docs/cron-jobs/manage-cron-jobs"));
   checks.push(await instagram());
   return { configured, checks };

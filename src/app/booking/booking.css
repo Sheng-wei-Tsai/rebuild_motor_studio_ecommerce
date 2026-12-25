@@ -16,6 +16,20 @@
 .booking-drawer .figures {display:block;color:var(--fg);font-size:clamp(1.75rem,1.3rem + 1.6vw,2.5rem);line-height:1.2}
 @media (prefers-reduced-motion:no-preference) {.booking-drawer img {animation:drawer-out var(--slow) var(--glide)}}
 @keyframes drawer-out {from {transform:translateY(-46%)}}
+/* Every time of the day, stamped like tags on the key board. A full one stays on the board. */
+.slots {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;padding:0;border:0;min-width:0}
+.slots legend {padding:0;margin-bottom:8px;font-weight:600}
+.slots label {position:relative;display:grid;cursor:pointer}
+.slots input {position:absolute;z-index:1;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:inherit}
+.slots span {display:grid;align-content:center;justify-items:center;min-height:72px;padding:8px 4px;border:1.5px solid #7b7e82;border-radius:3px;background:#fff;line-height:1.25;transition:transform .16s,background .16s,color .16s}
+.slots strong {font-size:1.75rem;font-weight:400}
+.slots small {font-size:.9375rem;font-weight:600}
+.slots input:checked + span {border-color:var(--ink);background:var(--ink);color:var(--chalk)}
+.slots input:focus-visible + span {outline:3px solid var(--focus,var(--ink));outline-offset:3px}
+.slots input:not(:disabled):active + span {transform:translateY(2px)}
+.slots label:has(:disabled) {cursor:not-allowed}
+.slots input:disabled + span {border-style:dashed;background:none;color:var(--fg-2)}
+.slots input:disabled + span strong {text-decoration:line-through;text-decoration-thickness:2px}
 .booking-notice {border-block:1px solid var(--line-c)}
 .booking-notice summary {display:flex;align-items:center;min-height:48px;font-weight:600;text-decoration:underline;text-underline-offset:.22em;cursor:pointer}
 .booking-notice ul {margin:0;padding:0 0 16px 1.2em;font-size:1rem;line-height:1.7}

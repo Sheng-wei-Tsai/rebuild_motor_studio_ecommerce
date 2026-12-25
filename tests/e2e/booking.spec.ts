@@ -1,6 +1,6 @@
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { bookingDays } from "../../src/lib/booking";
+import { BOOKING_CONSENT_VERSION, bookingDays } from "../../src/lib/booking";
 import { newBookingToken } from "../../src/lib/booking/token";
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -28,12 +28,12 @@ test.describe("phone only (default)", () => {
     await page.getByLabel("品牌").selectOption({ label: "三陽" });
     await page.getByLabel("車型年份").fill("Sample125");
     await page.getByLabel("希望日期").selectOption({ index: 1 });
-    await page.getByLabel("希望時段").selectOption("10:00");
+    await page.getByRole("radio", { name: "10:00" }).check();
     await page.getByRole("button", { name: "整理預約需求" }).click();
     await expect(page.getByRole("main").getByRole("status")).toContainText("Sample125");
     await expect(page.getByRole("main").getByRole("status")).toContainText("尚未送出預約");
     await expect(page.getByRole("main").getByRole("status").locator("a")).toHaveAttribute("href", /^tel:/);
-    await expect(page.locator("input")).toHaveCount(1);
+    await expect(page.locator("input:not([type=radio])")).toHaveCount(1);
     expect(posts).toEqual([]);
   });
 
@@ -47,7 +47,7 @@ test.describe("phone only (default)", () => {
       const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
       expect(weekday).not.toBe(0);
       await page.getByLabel("希望日期").selectOption(day);
-      const times = await page.getByLabel("希望時段").locator("option:not([disabled])").allTextContents();
+      const times = await page.getByRole("radio").evaluateAll((all) => all.map((r) => (r as HTMLInputElement).value));
       expect(times.length).toBeGreaterThan(0);
       expect(times.includes("17:00")).toBe(weekday !== 6);
       for (const time of times) expect(Date.parse(`${day}T${time}:00+08:00`)).toBeGreaterThan(Date.now() - 60_000);
@@ -63,13 +63,14 @@ test.describe("phone only (default)", () => {
   });
 
   test.describe("without JavaScript", () => {
-    test.use({ javaScriptEnabled: false });
+    // Smooth scrolling without scripts leaves the test tool waiting for a frame that never comes.
+    test.use({ javaScriptEnabled: false, contextOptions: { reducedMotion: "reduce" } });
     test("booking fields cannot be submitted into the URL", async ({ page }) => {
       await page.goto("/booking");
       await expect(page.locator("form")).toHaveCount(0);
       await page.getByLabel("服務項目").selectOption("maintenance");
       await page.getByLabel("品牌").selectOption({ label: "三陽" });
-      await page.getByLabel("希望時段").selectOption("10:00");
+      await page.getByRole("radio", { name: "10:00" }).check();
       await page.getByLabel("車型年份").fill("Sample125");
       await page.getByLabel("車型年份").press("Enter");
       await page.getByRole("button", { name: "整理預約需求" }).click();
@@ -90,7 +91,7 @@ test.describe("online intake", () => {
 
   const write = (enabled: boolean) => {
     const blank = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "LINE_CHANNEL_ACCESS_TOKEN", "LINE_CHANNEL_SECRET", "LINE_OWNER_USER_IDS", "JOURNAL_ADMIN_TOKEN"];
-    writeFileSync(envFile, [`BOOKING_ONLINE_ENABLED=${enabled}`, "BOOKING_SLOT_CAPACITY=1", "BOOKING_RETENTION_DAYS=30", ...blank.map((k) => `${k}=`), ""].join("\n"));
+    writeFileSync(envFile, [`BOOKING_ONLINE_ENABLED=${enabled}`, `BOOKING_NOTICE_APPROVED=${BOOKING_CONSENT_VERSION}`, ...blank.map((k) => `${k}=`), ""].join("\n"));
   };
 
   test.beforeAll(async ({ playwright, baseURL }) => {
@@ -126,7 +127,7 @@ test.describe("online intake", () => {
     await page.getByLabel("車型年份").fill("Sample125");
     const day = await page.getByLabel("希望日期").locator("option").nth(2).getAttribute("value");
     await page.getByLabel("希望日期").selectOption(day);
-    await page.getByLabel("希望時段").selectOption("10:00");
+    await page.getByRole("radio", { name: "10:00" }).check();
     await page.getByLabel("稱呼").fill("測試車主");
     await page.getByLabel("聯絡電話").fill("0900000000");
     const submit = page.getByRole("button", { name: "送出預約需求" });
@@ -144,6 +145,9 @@ test.describe("online intake", () => {
     await submit.click();
     await expect(page.getByRole("heading", { name: "已收到，待門市確認" })).toBeVisible();
     await expect(page.getByRole("main")).not.toContainText("預約成功");
+    const [ticket] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "存下預約單" }).click()]);
+    expect(ticket.suggestedFilename()).toMatch(/^HFD-[0-9A-F]{6}\.png$/);
+    await ticket.saveAs(`test-results/booking-ticket-${testInfo.project.name}.png`);
     await shot("received");
     const link = await page.getByRole("link", { name: "查看、改期或取消" }).getAttribute("href");
     expect(link).toMatch(/^\/booking\/status#[\w-]{43}$/);
@@ -176,8 +180,8 @@ test.describe("online intake", () => {
 
     await page.getByRole("button", { name: "改期", exact: true }).click();
     await page.getByLabel("希望日期").selectOption(day);
-    await expect(page.getByLabel("希望時段").locator("option", { hasText: "10:00" })).toHaveCount(0);
-    await page.getByLabel("希望時段").selectOption("11:00");
+    await expect(page.getByRole("radio", { name: "10:00 原時段" })).toBeDisabled();
+    await page.getByRole("radio", { name: "11:00" }).check();
     await shot("move");
     await page.getByRole("button", { name: "送出新時段" }).click();
     await expect(status).toContainText("已收到，待門市確認");
@@ -197,10 +201,93 @@ test.describe("online intake", () => {
     await desk.getByRole("button", { name: "重新整理" }).click();
     await expect(desk.getByRole("region", { name: "待處理" })).toContainText("已取消");
     await desk.getByRole("region", { name: "待處理" }).getByRole("button", { name: "我知道了" }).click();
-    await expect(desk.getByRole("region", { name: "已結案" })).toContainText("測試車主");
+    await expect(desk.getByRole("region", { name: "最近 30 天結案" })).toContainText("測試車主");
     await shop.close();
 
     expect(requested.filter((r) => r.includes(token))).toEqual([]);
+  });
+
+  test("a time with two bikes is shown as full before anything is filled in", async ({ page, request }, testInfo) => {
+    const day = bookingDays(new Date())[testInfo.project.name === "desktop" ? 4 : 5];
+    const send = (time: string) => request.post("/api/booking", { data: form({ date: day.isoDate, time }), headers: { "x-forwarded-for": newBookingToken() } });
+    for (const time of ["11:00", "11:00", "13:30"]) expect((await send(time)).status()).toBe(201);
+    expect((await send("11:00")).status()).toBe(409);
+
+    await page.goto("/booking");
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator(".booking-form h2").first()).toHaveText("哪天方便");
+    await page.getByLabel("希望日期").selectOption(day.isoDate);
+    await expect(page.getByRole("radio", { name: "11:00 已滿" })).toBeDisabled();
+    await expect(page.getByRole("radio", { name: "13:30 剩 1 位" })).toBeEnabled();
+    await expect(page.getByRole("radio", { name: "10:00", exact: true })).toBeEnabled();
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/booking-full-${testInfo.project.name}.png` });
+
+    // Someone else takes the last place while this customer is typing.
+    await page.getByRole("radio", { name: "13:30" }).check();
+    expect((await send("13:30")).status()).toBe(201);
+    await page.getByLabel("服務項目").selectOption("maintenance");
+    await page.getByLabel("品牌").selectOption({ label: "三陽" });
+    await page.getByLabel("車型年份").fill("Sample125");
+    await page.getByLabel("稱呼").fill("測試");
+    await page.getByLabel("聯絡電話").fill("0900000000");
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "送出預約需求" }).click();
+    await expect(page.locator(".booking-form [role=alert]")).toContainText("剛被約滿");
+    await expect(page.getByRole("radio", { name: "13:30 已滿" })).toBeDisabled();
+    await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+    await expect(page.getByLabel("車型年份")).toHaveValue("Sample125");
+  });
+
+  test("the shop finds a customer, hands over a copy and erases them on request", async ({ page, request }, testInfo) => {
+    const name = `測試${testInfo.project.name}`;
+    const phone = testInfo.project.name === "desktop" ? "0900-000-771" : "0900-000-882";
+    const day = bookingDays(new Date())[testInfo.project.name === "desktop" ? 6 : 7];
+    const send = (patch: object) => request.post("/api/booking", { data: form({ date: day.isoDate, name, phone, ...patch }), headers: { "x-forwarded-for": newBookingToken() } });
+    expect((await send({ model: "Sample 125" })).status()).toBe(201);
+    expect((await send({ model: "Sample 125", time: "11:00", phone: `+886 ${phone.slice(1)}`, note: "起步會抖" })).status()).toBe(201);
+
+    const urls: string[] = [];
+    page.on("request", (r) => urls.push(r.url()));
+    await page.goto("/admin/bookings");
+    await page.getByRole("button", { name: "以示範模式登入" }).click();
+    const panel = page.getByRole("region", { name: "找客人" });
+    await panel.getByRole("searchbox").fill(`${phone.slice(-3)} sample`);
+    await expect(panel.getByRole("status")).toHaveText("找到 1 位");
+    await expect(panel.getByRole("heading", { name })).toBeVisible();
+    await expect(panel.locator(".bk-visits > li")).toHaveCount(2);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/booking-search-${testInfo.project.name}.png` });
+
+    const [download] = await Promise.all([page.waitForEvent("download"), panel.getByRole("button", { name: "下載副本給客人" }).click()]);
+    expect(download.suggestedFilename()).toMatch(/^HFD-[0-9A-F]{6}\.txt$/);
+    const copy = readFileSync(await download.path(), "utf8");
+    for (const part of [name, phone, "起步會抖", "共 2 筆"]) expect(copy).toContain(part);
+
+    await panel.getByRole("button", { name: "客人要求刪除" }).click();
+    await expect(panel.getByRole("group", { name: "確認刪除" })).toContainText("全部 2 筆");
+    await page.screenshot({ path: `test-results/booking-erase-${testInfo.project.name}.png` });
+    await panel.getByRole("button", { name: "確定刪除 2 筆" }).click();
+    await expect(panel.getByRole("status")).toContainText("沒有符合的客人");
+    await expect(page.getByRole("main")).not.toContainText(name);
+    expect(urls.filter((url) => /0900|sample|%E6%B8%AC/i.test(url))).toEqual([]);
+  });
+
+  // On its own page: a full-page screenshot turns touch off, and the page then offers a download instead.
+  test("a phone hands the ticket to its share sheet, without the private link", async ({ page, request }, testInfo) => {
+    test.skip(!testInfo.project.use.hasTouch, "phones only");
+    const data = form({ time: "16:00" });
+    expect((await request.post("/api/booking", { data, headers: { "x-forwarded-for": newBookingToken() } })).status()).toBe(201);
+    await page.addInitScript(() => {
+      navigator.canShare = () => true;
+      navigator.share = async (shared) => {
+        const [file] = shared!.files!;
+        document.title = `${Object.keys(shared!).join()} ${file.name} ${file.type} ${file.size}`;
+      };
+    });
+    await page.goto(`/booking/status#${data.token}`);
+    await page.getByRole("button", { name: "存下預約單" }).click();
+    await expect(page).toHaveTitle(/^files HFD-[0-9A-F]{6}\.png image\/png \d{5,}$/);
   });
 
   test("a wrong link reveals nothing", async ({ page }) => {

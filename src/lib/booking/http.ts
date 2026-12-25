@@ -27,6 +27,12 @@ export function createReader(limit: number) {
   };
 }
 
+/** The booking an owner's request is about, or null when it is not an id at all. */
+export const bookingId = (body: unknown): string | null => {
+  const id = (body as { id?: unknown } | null)?.id;
+  return typeof id === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id) ? id : null;
+};
+
 export type LinkBooking = { status: "cancelled" } | {
   ref: string;
   rev: number;
