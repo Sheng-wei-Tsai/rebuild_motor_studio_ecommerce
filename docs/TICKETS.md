@@ -129,6 +129,9 @@
 | `#P8-3` | 真實預約閉環 | `blocked-by #P8-1` | 否 | H1、H2、H3、H6、H7 | `#P8-1` |
 | `#P8-4` | 免個資保養行事曆 | `code-complete` | 否 | 無 | `#P8-2` |
 | `#P8-5` | 純原廠目錄與現場估價單 | `code-complete` | 否 | H3 | `#P8-2` |
+| `#P8-6` | 手機刷臉或指紋登入後台 | `code-complete` | 否 | 後台網址、migration 008、Vercel 設定、兩支手機 | `#P8-2` |
+| `#P8-7` | 零件快速搜尋 | `code-complete` | 否 | `#P8-6` 的登入 | `#P8-5`、`#P8-6` |
+| `#P8-8` | 預約名額、客人紀錄與照片空間 | `code-complete` | 否 | H1、H3、H7、migration 010、店主同意告知內容 | `#P8-3`、`#P8-6` |
 
 H1–H7 為店主待辦，定義在 `PLAN.md` 8.2。
 
@@ -300,3 +303,81 @@ H1–H7 為店主待辦，定義在 `PLAN.md` 8.2。
   - [x] Python 測試：匯入白名單外來源會失敗；含舊料號的帳本仍可讀取與核帳
   - [x] Vitest：金額為整數元、缺價不算 0 元、數量與長度有上限
   - [x] Playwright 手機 390：查料 → 填價 → 複製，內容正確；未登入 401，正式環境未設權杖 503
+
+---
+
+### Ticket #P8-6 — 後台改用手機刷臉或指紋登入，並補強安全
+- **Phase**: `Phase 8`
+- **Status**: `code-complete`，尚未在正式環境設定，也還沒有用真的手機測試
+- **成果**: 每個人用自己的手機登入（通行密鑰），共用權杖停用。`/admin/access` 管理人、手機、登入與備用代碼，`/admin/join` 加入手機。全站安全標頭，後台與發文頁使用嚴格規則。任何正式版都沒有示範登入。每個 API 都有測試確認有人看守。`/admin` 與 `/post` 只在後台自己的網址開放，公開網站的網頁碰不到。邀請、加手機、備用代碼、停用與移除，每次都要重新刷臉或按指紋。
+- **仍缺（店主提供）**:
+  - [ ] 決定後台自己的網址（與公開網站分開；後台網址換了，手機要重新加入，公開網站換網域則不用）
+  - [ ] Supabase、Vercel、GitHub、LINE、Apple／Google 帳號開啟兩步驟驗證
+  - [ ] 同意套用 migration 008
+  - [ ] 部署前在 Vercel Production 設定 `ADMIN_RP_ID`、`ADMIN_ORIGIN`、`NEXT_PUBLIC_SITE_URL`，上線確認後刪除舊的 `JOURNAL_ADMIN_TOKEN`
+  - [ ] 執行 `npm run admin:setup`，加入兩支手機，印出備用代碼
+- **Owner**: `agent:claude`
+- **Branch**: `Sheng-wei-Tsai/p8-signin`
+- **Why**: 後台會有客人的姓名與電話。一組共用密碼被看到一次，就擋不住任何人，也查不出是誰。
+- **Owned files**: `src/lib/admin/*`、`src/lib/journal/admin-*.ts`、`src/components/admin/*`、`src/app/admin/{access,join}`、`src/app/api/admin/{access,enrol,session}`、`src/proxy.ts`、`src/lib/csp.mjs`、`supabase/migrations/008_admin_signin.sql`、`scripts/admin-setup-code.ts`、`docs/security.md`
+- **Guardrails**:
+  - 設定不完整時後台一律關閉（503），不退回示範登入
+  - 匯出、刪除、大量讀取客人資料要用 `forAdmin(..., { fresh: true, log })`
+  - 新的 API 要列入 `tests/unit/route-guards.test.ts`
+- **檢查**: 兩次獨立檢查，第二次攻擊測試後再驗修正，舊問題 9 項全部關閉
+- **說明文件**: `docs/security.md`
+
+---
+
+### Ticket #P8-7 — 零件快速搜尋 `/admin/quote`、`/admin/stock`
+- **Phase**: `Phase 8` · **Status**: `code-complete`，未在實體手機、條碼槍與真實輸入法上試過 · **外部憑證**: 開發不需要，正式使用需 #P8-6 的後台登入
+- **Owner**: `agent:claude` · **Branch**: `Sheng-wei-Tsai/p8-parts-search`
+- **Why**: 師傅在車旁找料，每打一個字都要馬上看到結果。店裡的叫法和原廠目錄印的字不同，常用的料也不該每次重打。
+- **做什麼**:
+  1. 整份原廠目錄在瀏覽器裡搜尋，車款、品名、料號可以混著打。結果一定寫出原廠列了哪些車款。
+  2. 店內叫法對照表，未經店主確認的有標記，頁面會說明也找了哪些字。
+  3. 常用字、常用零件與釘選，只記在這台裝置，可一鍵清除。
+  4. 條碼槍、鍵盤、注音與倉頡、螢幕報讀都能用。
+- **Owned files**:
+  - `src/lib/parts-search/*`、`src/lib/quote.ts`、`src/app/admin/quote/*`、`src/app/admin/stock/*`、`src/app/admin/parts-search.css`、`src/app/api/admin/quote/route.ts`
+  - `data/hfd-parts-index.json`、`scripts/build-parts-index.ts`、`scripts/parts-bench/*`
+  - `tests/unit/parts-search.test.ts`、`tests/unit/quote.test.ts`、`tests/e2e/parts-search.spec.ts`、`tests/e2e/quote.spec.ts`、`tests/prod/quote.spec.ts`
+- **現況**: 索引檔 102 KB，壓縮後約 21 KB。目錄 CSV 更新後要執行 `npm run parts:index`，忘記時測試會失敗。
+- **待店主決定**: 13 組店內叫法是否正確；`/admin/stock` 的公開目錄要不要改成登入才能看。
+- **Guardrails**:
+  - 每筆結果都要真的符合。別的車款才有的料號只能說明，不能加進估價。
+  - 叫法對照只管用字，不代表適用車款。
+  - 不存、不建議價格。常用紀錄不送出，不記像電話或車牌的字。
+  - 登出、登入過期或手機被停用後，瀏覽器裡的估價目錄要刪掉。
+- **Done when**:
+  - [x] 3,800 次隨機搜尋與逐列比對的結果完全相同
+  - [x] 索引檔與 CSV 不一致時測試失敗
+  - [x] Playwright 390 與 1440：混打、條碼、鍵盤、輸入法、常用、登出後清除
+  - [x] 正式版在後台的內容安全政策下可搜尋，沒有被擋下的項目
+  - [x] 390 px、CPU 慢 4 倍：每次按鍵到結果更新，p95 低於 16 毫秒（三輪實測 9–15 毫秒）
+  - [ ] 估價頁打開後的第一個按鍵仍要 19–24 毫秒；第一次開頁比舊版慢約 1 秒（含新的登入）
+  - [ ] 實體手機、條碼槍與真實輸入法測試
+  - [ ] 店主確認 13 組叫法
+
+---
+
+### Ticket #P8-8 — 預約名額、客人紀錄與照片空間
+- **Phase**: `Phase 8` · **Status**: `code-complete` · **外部憑證**: 開發不需要，正式收件需 H1、H3、H7 與店主同意告知內容
+- **Owner**: `agent:claude` · **Branch**: `Sheng-wei-Tsai/p8-booking-photos`
+- **Why**: 店主決定每個時段收 2 台，客人資料保留到客人要求刪除，後台要找得到，而且不能出現在公開網站。照片也要省空間。
+- **做什麼**:
+  1. 每時段 2 台，只寫在一處。已滿的時段在填表前就看得到。
+  2. 移除自動清除。後台可用稱呼、電話、車款或編號找客人，看每次預約，並依要求給副本或刪除。
+  3. 客人可把預約單存成圖片。連結與圖片都不含稱呼、電話與備註。
+  4. 告知內容改版（`2026-12-booking-v2`）。店主同意該版本前，線上收件維持關閉。
+  5. 店主可更正客人的稱呼與電話（該客人的每次預約一起改），或單筆的車款與備註，都要重新確認是本人。
+  6. 照片改存 WebP，相同照片只存一份，並有工具找出沒用到的檔案。
+- **Owned files**: `src/lib/booking.ts`、`src/lib/booking/*`、`src/app/booking/*`、`src/app/admin/bookings/*`、`src/app/api/booking/*`、`src/app/api/admin/bookings/*`、`src/components/BookingForm.tsx`、`src/components/BookingTicket.tsx`、`src/lib/journal/photo*.ts`、`src/lib/journal/blobs.ts`、`src/app/photo/*`、`scripts/photo-cleanup.ts`、`supabase/migrations/010_booking_records.sql`、`docs/service-privacy.md`
+- **Guardrails**: 不自動刪除客人資料。不把稱呼、電話、車款、備註或車牌放進公開頁面、網址、日誌、快取或 LINE。副本與刪除要重新確認是本人。
+- **Done when**:
+  - [x] 第二個名額同時被搶時只成功一筆，新預約與改期混合也一樣（Postgres）
+  - [x] anon 與 authenticated 不能讀、寫或呼叫任何預約函式
+  - [x] 正式版的公開頁面、API、標頭、快取與日誌都找不到做了記號的假客人
+  - [x] 副本、刪除與列出超過 5 位客人須重新確認通行金鑰，並留下操作紀錄
+  - [ ] 店主同意告知內容，並請顧問看過
+  - [ ] 套用 010，確認資料庫有備份，Supabase 與 Vercel 已開兩步驟驗證
