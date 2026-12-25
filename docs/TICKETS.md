@@ -1,13 +1,13 @@
 # Haofada Motor Studio — Central Ticket Board (main → subagents)
 
 > **Main (Coordinator)** owns this file. Subagents only pick `ready-for-agent` tickets with their owner.  
-> Branch: `orca/<slug>` · `t3/<slug>` · Base branch: `master` (`029a0fd`)  
+> Branch: `orca/<slug>` · `t3/<slug>` · Base branch: `master`
 > Rules: One ticket = one owner = one branch = one PR/merge. Never edit outside ticket scope. Never commit secrets, fake prices, or unverified part numbers. Follow `docs/service-privacy.md`.
 
 ## How main opens work
-1. Pick a `ready-for-agent` ticket below (Phase 8 order: `#P8-1` → `#P8-2` ∥ `#P8-3` → `#P8-4` ∥ `#P8-5`；`#P7-4` waits for credentials).
+1. Check the current Phase 8 launch checklist in [PLAN.md](../PLAN.md) before assigning work. #P7-4 still requires credentials.
 2. Check live quotas via `agent-router status` and spawn one child worktree from `--base-branch master`.
-3. Verify diff + full QA (`npm audit`, `npm run typecheck`, `npx eslint src tests --max-warnings=0`（`#P8-1` 合併後改用 `npm run lint`）, `npm test`, `npm run build`, `npx playwright test`, `python3 -m unittest discover -s scripts -p 'test_hfd_*.py'`) before requesting human approval.
+3. Verify diff + full QA (`npm audit`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run test:e2e`, `npm run test:prod`, `python3 -m unittest discover -s scripts -p 'test_hfd_*.py'`) before requesting human approval.
 
 ---
 
@@ -124,9 +124,9 @@
 
 | 工單 | 名稱 | 狀態 | 開發需憑證 | 正式啟用需要 | 先決工單 |
 |---|---|---|---|---|---|
-| `#P8-1` | 上線止血與體檢頁 | `ready-for-agent` | 否 | H3 才能登入正式後台 | 無 |
-| `#P8-2` | 公開站只留真的 | `blocked-by #P8-1` | 否 | H2、H6 補真資料，缺少時安全降級 | `#P8-1` |
-| `#P8-3` | 真實預約閉環 | `blocked-by #P8-1` | 否 | H1、H2、H3、H6、H7 | `#P8-1` |
+| `#P8-1` | 上線止血與體檢頁 | `code-complete` | 否 | H3 才能登入正式後台 | 無 |
+| `#P8-2` | 公開站只留真的 | `code-complete` | 否 | H2、H6 補真資料，缺少時安全降級 | `#P8-1` |
+| `#P8-3` | 真實預約閉環 | `code-complete` | 否 | H1、H2、H3、H6、H7 | `#P8-1` |
 | `#P8-4` | 免個資保養行事曆 | `code-complete` | 否 | 無 | `#P8-2` |
 | `#P8-5` | 純原廠目錄與現場估價單 | `code-complete` | 否 | H3 | `#P8-2` |
 | `#P8-6` | 手機刷臉或指紋登入後台 | `code-complete` | 否 | 後台網址、migration 008、Vercel 設定、兩支手機 | `#P8-2` |
@@ -153,7 +153,7 @@ H1–H7 為店主待辦，定義在 `PLAN.md` 8.2。
 ---
 
 ### Ticket #P8-1 — 上線止血：修復 `/journal`、`/admin/launch` 體檢頁、QA 全綠
-- **Phase**: `Phase 8` · **Status**: `ready-for-agent` · **外部憑證**: 不需要
+- **Phase**: `Phase 8` · **Status**: `code-complete` · **外部憑證**: 不需要
 - **Owner**: `agent:claude` · **Branch**: `orca/p8-launch-readiness`
 - **Why**: 正式站 `/journal` 現在回 500，這是客人與 Google 都看得到的故障。老闆也沒有地方知道哪個設定沒完成。先止血並補上正式模式測試，後面的工單才驗得準。
 - **做什麼**:
@@ -189,7 +189,7 @@ H1–H7 為店主待辦，定義在 `PLAN.md` 8.2。
 ---
 
 ### Ticket #P8-2 — 公開站只留真的：下架模擬資料、校正 LINE 入口、老偉士實績詢價
-- **Phase**: `Phase 8` · **Status**: `blocked-by #P8-1` · **外部憑證**: 開發不需要（H2、H6 之後補真資料）
+- **Phase**: `Phase 8` · **Status**: `code-complete` · **外部憑證**: 開發不需要（H2、H6 之後補真資料）
 - **Owner**: `agent:claude` · **Branch**: `orca/p8-public-truth`
 - **Why**: 客人若照假的候時跑一趟，或詢問不存在的二手車，信任就沒了。同樣的版位改放真實老偉士施工案例，才會帶來高單價詢問。
 - **做什麼**:
@@ -219,7 +219,7 @@ H1–H7 為店主待辦，定義在 `PLAN.md` 8.2。
 ---
 
 ### Ticket #P8-3 — 真實預約閉環：線上送出 → LINE 接單 → 客人免登入查詢與改期
-- **Phase**: `Phase 8` · **Status**: `blocked-by #P8-1` · **外部憑證**: 開發不需要，正式收件需 H1、H2、H3、H6、H7
+- **Phase**: `Phase 8` · **Status**: `code-complete` · **外部憑證**: 開發不需要，正式收件需 H1、H2、H3、H6、H7
 - **Owner**: `agent:claude` · **Branch**: `orca/p8-booking-loop`
 - **Why**: Phase 7 帶來的流量最後都停在「請自己打電話」。打烊後、師傅手上有油時的客人會流失。這張是流量變成進廠的關鍵。
 - **做什麼**:
