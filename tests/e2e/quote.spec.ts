@@ -3,10 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 const signIn = async (page: Page) => {
   await page.goto("/admin/quote");
   await page.getByRole("button", { name: "以示範模式登入" }).click();
-  await expect(page.getByRole("searchbox", { name: "車款或型式代碼" })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "車款、零件或料號" })).toBeVisible();
 };
 const pickBike = async (page: Page, model: string) => {
-  await page.getByRole("searchbox", { name: "車款或型式代碼" }).fill(model);
+  await page.getByRole("searchbox", { name: "車款、零件或料號" }).fill(model);
   await page.locator(".qx-bike .qx-list").getByRole("button", { name: model }).first().click();
   await expect(page.getByRole("searchbox", { name: "品名或料號" })).toBeVisible();
 };
@@ -37,7 +37,7 @@ test("find the parts, type prices, copy the text", async ({ page, context }, inf
   await expect(total(page)).toContainText("還沒有項目");
   await page.screenshot({ path: `test-results/quote-1-bike-${info.project.name}.png` });
 
-  await page.getByRole("searchbox", { name: "車款或型式代碼" }).fill("活力");
+  await page.getByRole("searchbox", { name: "車款、零件或料號" }).fill("活力");
   await page.screenshot({ path: `test-results/quote-2-found-${info.project.name}.png` });
   await pickBike(page, "活力 125 FX12T5");
   await tick(page, "LR7D").check();
@@ -95,7 +95,10 @@ test("find the parts, type prices, copy the text", async ({ page, context }, inf
     expect(r).not.toMatch(/1600|LR7D|更換工資|%E6%9B%B4/);
     if (/\/api\//.test(r) && r.startsWith("POST")) expect(r).toContain("/api/admin/journal");
   }
-  expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie]))).not.toMatch(/LR7D|1600|更換工資/);
+  const kept = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie]));
+  expect(kept).not.toMatch(/1600|250|更換工資/);
+  // The one thing kept is which part numbers are often used, on this device.
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /LR7D/.test(localStorage[k])))).toEqual(["hfd-parts-habits"]);
 });
 
 test("a wrong tap costs nothing", async ({ page }) => {
@@ -118,7 +121,7 @@ test("a wrong tap costs nothing", async ({ page }) => {
 
   // Another bike asks first.
   await page.getByRole("button", { name: "換車款" }).click();
-  await page.getByRole("searchbox", { name: "車款或型式代碼" }).fill("GP125");
+  await page.getByRole("searchbox", { name: "車款、零件或料號" }).fill("GP125");
   await page.locator(".qx-bike .qx-list").getByRole("button").first().click();
   const ask = page.getByRole("dialog");
   await expect(ask).toContainText("會清掉");
@@ -162,8 +165,14 @@ test("a list of 700 part numbers stays quick and the total stays in view", async
   await signIn(page);
   await pickBike(page, "NXC125N 1MS3");
   const boxes = page.getByRole("checkbox");
-  expect(await boxes.count()).toBeGreaterThan(600);
-  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  // The first rows are drawn at once and the rest while scrolling, until all of them are there.
+  const all = Number((await page.locator(".qx-parts .qx-count").innerText()).match(/\d+/)![0]);
+  expect(all).toBeGreaterThan(600);
+  // Instant: the site scrolls smoothly, and asking again every 50 ms would keep restarting that.
+  await expect.poll(async () => {
+    await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+    return boxes.count();
+  }, { intervals: [50] }).toBe(all);
   await boxes.last().check();
   await expect(total(page)).toContainText("1 項待確認");
   await expect(total(page)).toBeInViewport({ ratio: 1 });
@@ -202,7 +211,7 @@ test("the sign-in can run out without losing the quote", async ({ page, context 
   await page.getByRole("list", { name: "工資" }).getByLabel("單價（元）").fill("300");
   await context.clearCookies();
   await step(page, /車款/);
-  await page.getByRole("searchbox", { name: "車款或型式代碼" }).fill("FX12T5");
+  await page.getByRole("searchbox", { name: "車款、零件或料號" }).fill("FX12T5");
   await page.locator(".qx-bike .qx-list").getByRole("button").first().click();
   const again = page.getByRole("region", { name: "重新登入" });
   await expect(again).toContainText("估價還在");
@@ -214,7 +223,7 @@ test("the sign-in can run out without losing the quote", async ({ page, context 
 
 test("a bike the factory data does not have is said plainly", async ({ page }) => {
   await signIn(page);
-  await page.getByRole("searchbox", { name: "車款或型式代碼" }).fill("Vespa");
+  await page.getByRole("searchbox", { name: "車款、零件或料號" }).fill("Vespa");
   await expect(page.getByText("請用車身號碼問原廠")).toBeVisible();
   await page.getByRole("button", { name: "只估工資" }).click();
   await expect(page.getByText("還沒選車款")).toBeVisible();

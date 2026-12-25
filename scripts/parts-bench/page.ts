@@ -125,15 +125,16 @@ async function run(kind: string) {
       await page.locator(field).first().waitFor();
       const ready = await page.evaluate(() => performance.now());
       // Typed as soon as it is there: a field that is not listening yet loses the key, so it is typed again.
-      for (let i = 0; i < 200; i++) {
+      let found = false;
+      for (let i = 0; i < 200 && !found; i++) {
         await page.locator(field).first().fill("");
         await page.locator(field).first().fill("皮帶");
-        if (await page.locator(result).first().filter({ hasText: "皮帶" }).isVisible()) break;
-        await page.waitForTimeout(20);
+        found = await page.locator(result).first().filter({ hasText: "皮帶" }).isVisible();
+        if (!found) await page.waitForTimeout(20);
       }
       const shown = await page.evaluate(() => performance.now());
       await page.waitForLoadState("networkidle");
-      console.log(`| ${path} | ${visit} | ${ms(ready)} | ${ms(shown)} | ${(bytes / 1024).toFixed(0)} KB |`);
+      console.log(`| ${path} | ${visit} | ${ms(ready)} | ${found ? ms(shown) : "none"} | ${(bytes / 1024).toFixed(0)} KB |`);
       cdp.off("Network.loadingFinished", count);
     }
   }

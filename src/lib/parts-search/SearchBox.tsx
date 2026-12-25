@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { highlight } from "./fold";
 
 /** Typed by hand, the fastest keys are about 60 ms apart. A scanner sends them within a few. */
@@ -101,7 +101,7 @@ export function Marked({ text, words }: { text: string; words: string[] }): Reac
 
 /** The first rows are drawn with the keystroke. The rest follow when the end of the list comes near. */
 export const FIRST_ROWS = 7;
-export const MORE_ROWS = 30;
+export const MORE_ROWS = 60;
 
 export function More({ as: Tag = "li", onNear }: { as?: "li" | "div"; onNear: () => void }) {
   const end = useRef<HTMLDivElement>(null);
@@ -113,4 +113,11 @@ export function More({ as: Tag = "li", onNear }: { as?: "li" | "div"; onNear: ()
     return () => seen.disconnect();
   }, []);
   return <Tag ref={end as never} className="ps-more" aria-hidden="true" />;
+}
+
+/** The same function on every render, so rows that did not change are not drawn again. */
+export function useSteady<A extends unknown[]>(work: (...args: A) => void): (...args: A) => void {
+  const latest = useRef(work);
+  useEffect(() => { latest.current = work; });
+  return useCallback((...args: A) => latest.current(...args), []);
 }

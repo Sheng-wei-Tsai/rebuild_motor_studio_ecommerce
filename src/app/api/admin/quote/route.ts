@@ -21,8 +21,8 @@ function answer(mode: string) {
 }
 
 /**
- * The whole factory catalogue for the quote page. The browser keeps it under its content hash, but
- * has to ask here every time (no-cache): signed in and unchanged is an empty 304, signed out is a 401.
+ * The whole factory catalogue for the quote page. The page keeps it under its content hash and asks
+ * here every time: signed in and unchanged is an empty 304, signed out is a 401. See parts-search/kept.ts.
  * There is no way to send a quote here: it stays in the shop's own browser.
  */
 export async function GET(request: Request) {
@@ -35,7 +35,6 @@ export async function GET(request: Request) {
     if (!guard.ok) return guard;
     const headers = new Headers(guard.headers);
     headers.delete("content-length");
-    headers.set("cache-control", "private, no-cache");
     headers.set("etag", found.etag);
     // A proxy that compresses the answer may mark the hash as weak (W/).
     const known = (request.headers.get("if-none-match") ?? "").split(",").some((tag) => tag.trim().replace(/^W\//, "") === found.etag);

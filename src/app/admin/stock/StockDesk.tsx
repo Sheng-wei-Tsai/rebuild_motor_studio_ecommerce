@@ -182,7 +182,11 @@ export default function StockDesk({ pack }: { pack: Pack }) {
     [catalog, known],
   );
   /** The rows of a part as the dialog lists them, the bikes that were searched for first. */
-  const rowsOf = (id: number, terms: Term[] = []): Part[] => {
+  const rowsOf = (
+    id: number,
+    terms: Term[] = [],
+    order: Order | null | undefined = activeOrder,
+  ): Part[] => {
     const { brand, partNo: no, item } = catalog.parts[id];
     if (id >= known)
       return [
@@ -198,7 +202,7 @@ export default function StockDesk({ pack }: { pack: Pack }) {
         },
       ];
     return listingsFor(catalog, id, terms)
-      .rows.filter((l) => !activeOrder || l.place.model === activeOrder.model)
+      .rows.filter((l) => !order || l.place.model === order.model)
       .map(({ place, url }) => ({
         brand,
         no,
@@ -487,7 +491,7 @@ export default function StockDesk({ pack }: { pack: Pack }) {
                         show(
                           catalog.parts
                             .filter((p) => p.id < known && p.key === r.ref)
-                            .flatMap((p) => rowsOf(p.id)),
+                            .flatMap((p) => rowsOf(p.id, [], null)),
                         );
                         setAction("receive");
                       }}
