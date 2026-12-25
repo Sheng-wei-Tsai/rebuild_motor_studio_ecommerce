@@ -1,3 +1,4 @@
+import { Feedback } from "@/components/ServiceRail";
 import type { Metadata } from "next";
 import { ShopPhoto } from "@/components/Photos";
 import { GoogleReviewsSection } from "@/components/GoogleReviewsSection";
@@ -57,6 +58,7 @@ export default function ContactPage() {
           </div>
         </div>
       </section>
+      <Feedback />
       <GoogleReviewsSection variant="card" />
     </>
   );
