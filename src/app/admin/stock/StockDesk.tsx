@@ -1,7 +1,41 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useRef, useEffect, type FormEvent } from "react";
+import {
+  startTransition,
+  useMemo,
+  useState,
+  useRef,
+  useEffect,
+  type FormEvent,
+} from "react";
+import {
+  countPart,
+  countWord,
+  orderBy,
+  shopUse,
+  togglePin,
+  topUses,
+} from "@/lib/parts-search/habits";
+import type { Pack } from "@/lib/parts-search/pack";
+import {
+  BRANDS,
+  listingsFor,
+  marks,
+  openCatalog,
+  partRef,
+  search,
+  withNumber,
+  type Term,
+} from "@/lib/parts-search/search";
+import { FIRST_ROWS, hitKeys, Marked, More, SearchBox } from "@/lib/parts-search/SearchBox";
+import {
+  changeHabits,
+  habitsNow,
+  useHabits,
+  useInBrowser,
+} from "@/lib/parts-search/useHabits";
+import "../parts-search.css";
 import "./stock.css";
 
 type Part = {
@@ -56,12 +90,9 @@ type Book = {
   ledger: Entry[];
   user: string;
 };
-const brands: Record<string, string> = {
-  SYM: "三陽",
-  KYMCO: "光陽",
-  SUZUKI: "台鈴",
-  YAMAHA: "山葉",
-};
+const brands: Record<string, string> = BRANDS;
+/** Offered before anything is typed, until this device has its own common words. */
+const COMMON_WORDS = ["火星塞", "電瓶", "皮帶", "機油", "煞車", "燈泡"];
 const actions: Record<string, string> = {
   receive: "進貨",
   quote: "登錄報價",
@@ -80,6 +111,8 @@ const offered = (p: Part) =>
     p.retired ? oldActions.includes(k) : k !== "sell_off",
   );
 const oldNote = "舊料號，不在台灣原廠目錄。只能盤點與出清，不能進貨。";
+/** Rows shown before 「顯示更多」. While typing, the first few are drawn with the keystroke. */
+const PAGE = 24;
 const kinds = {
   ...actions,
   wo_open: "開工單",
@@ -90,15 +123,16 @@ const norm = (s: string) =>
   s.normalize("NFKC").toUpperCase().replace(/[\s-]/g, "");
 const cash = (n: number | string) =>
   "$" + Number(n).toLocaleString("zh-TW", { maximumFractionDigits: 2 });
-const refOf = (p: Part) => p.brand + ":" + p.no.toUpperCase();
+const refOf = (p: Part) => partRef(p.brand, p.no);
+const shopUseNow = () => shopUse(habitsNow(), Date.now());
 
-export default function StockDesk({ rows }: { rows: Part[] }) {
+export default function StockDesk({ pack }: { pack: Pack }) {
   const [work, setWork] = useState("");
   const [brand, setBrand] = useState(""),
     [text, setText] = useState(""),
     [filter, setFilter] = useState("");
   const [book, setBook] = useState<Book | null>(null),
-    [limit, setLimit] = useState(24);
+    [limit, setLimit] = useState(PAGE);
   const [selection, select] = useState<Part[]>([]),
     [index, setIndex] = useState(0);
   const [action, setAction] = useState("receive"),
@@ -122,73 +156,120 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
   const activeOrder = book?.orders.find(
     (o) => o.wo === work && o.status === "open",
   );
-  const parts = useMemo(
-    () => [
-      ...rows,
-      ...(book?.stock ?? [])
-        .filter((b) => b.retired)
-        .map((b): Part => {
-          const cut = b.ref.indexOf(":");
+  // Old part numbers come with the ledger. They can be looked up, never bought.
+  const old = JSON.stringify(
+    (book?.stock ?? []).filter((b) => b.retired).map((b) => [b.ref, b.item]),
+  );
+  const catalog = useMemo(
+    () =>
+      openCatalog(
+        pack,
+        (JSON.parse(old) as [string, string][]).map(([ref, item]) => {
+          const cut = ref.indexOf(":");
           return {
-            brand: b.ref.slice(0, cut),
-            no: b.ref.slice(cut + 1),
-            item: b.item,
-            model: "",
-            source: "舊料號",
-            url: "",
-            series: "",
-            retired: true,
+            brand: ref.slice(0, cut),
+            partNo: ref.slice(cut + 1),
+            item,
+            words: "舊料號",
           };
         }),
-    ],
-    [rows, book],
+      ),
+    [pack, old],
   );
+  const known = pack.parts.length;
+  const numbers = useMemo(
+    () => new Set(catalog.parts.slice(0, known).map((p) => p.key)).size,
+    [catalog, known],
+  );
+  /** The rows of a part as the dialog lists them, the bikes that were searched for first. */
+  const rowsOf = (id: number, terms: Term[] = []): Part[] => {
+    const { brand, partNo: no, item } = catalog.parts[id];
+    if (id >= known)
+      return [
+        {
+          brand,
+          no,
+          item,
+          model: "",
+          source: "舊料號",
+          url: "",
+          series: "",
+          retired: true,
+        },
+      ];
+    return listingsFor(catalog, id, terms)
+      .rows.filter((l) => !activeOrder || l.place.model === activeOrder.model)
+      .map(({ place, url }) => ({
+        brand,
+        no,
+        item,
+        model: place.model,
+        source: place.source,
+        url,
+        series: place.series,
+      }));
+  };
   // A work order opened for a model that left the catalog can still be finished.
-  const oldOrder =
-    !!activeOrder &&
-    !rows.some(
-      (p) => p.brand === activeOrder.brand && p.model === activeOrder.model,
+  const orderPlaces = useMemo(
+    () =>
+      activeOrder &&
+      catalog.places
+        .filter(
+          (p) => p.brand === activeOrder.brand && p.model === activeOrder.model,
+        )
+        .map((p) => p.id),
+    [catalog, activeOrder],
+  );
+  const oldOrder = !!activeOrder && !orderPlaces?.length;
+  const inBrowser = useInBrowser();
+  const habits = useHabits();
+  // In the ledger first, then what the shop uses, as it was when the page opened or the ledger changed.
+  const order = useMemo(() => {
+    const use = inBrowser ? shopUseNow() : new Map<string, number>();
+    return orderBy(
+      catalog.parts,
+      new Map(
+        catalog.parts.map((p) => [
+          p.key,
+          (balances.has(p.key) ? 1e12 : 0) + (use.get(p.key) ?? 0),
+        ]),
+      ),
     );
-  const results = useMemo(() => {
-    const terms = text.trim().split(/\s+/).map(norm);
-    const found = new Map<string, Part[]>();
-    for (const p of parts) {
-      const ref = refOf(p),
-        b = balances.get(ref);
-      if (
-        activeOrder &&
-        (p.retired
-          ? !oldOrder
-          : p.brand !== activeOrder.brand || p.model !== activeOrder.model)
-      )
-        continue;
-      if (brand && brand !== p.brand) continue;
-      if (
-        (filter === "on" && !b?.on_hand) ||
-        (filter === "zero" && b?.on_hand !== 0) ||
-        (filter === "none" && b)
-      )
-        continue;
-      const str = norm(
-        [
-          p.brand,
-          brands[p.brand],
-          p.no,
-          p.item,
-          p.series,
-          p.model,
-          p.source,
-        ].join("|"),
-      );
-      if (!terms.every((t) => str.includes(t))) continue;
-      if (!found.has(ref)) found.set(ref, []);
-      found.get(ref)!.push(p);
+  }, [catalog, balances, inBrowser]);
+  const keep = useMemo(
+    () =>
+      Uint8Array.from(catalog.parts, (p) => {
+        const b = balances.get(p.key);
+        return Number(
+          !(brand && brand !== p.brand) &&
+            !(oldOrder && p.id < known) &&
+            !(
+              (filter === "on" && !b?.on_hand) ||
+              (filter === "zero" && b?.on_hand !== 0) ||
+              (filter === "none" && b)
+            ),
+        );
+      }),
+    [catalog, balances, brand, filter, oldOrder, known],
+  );
+  const { results, terms } = useMemo(() => {
+    const at = orderPlaces?.length ? orderPlaces : undefined;
+    const found = search(catalog, text, { order, keep, at });
+    // One line for a number, whatever names it has.
+    const byRef = new Map<string, number[]>();
+    for (const id of found.ids) {
+      const key = catalog.parts[id].key;
+      const same = byRef.get(key);
+      if (same) same.push(id);
+      else byRef.set(key, [id]);
     }
-    return [...found.values()].sort(
-      (a, b) =>
-        Number(balances.has(refOf(b[0]))) - Number(balances.has(refOf(a[0]))),
-    );
-  }, [parts, text, brand, filter, balances, activeOrder, oldOrder]);
+    return { results: [...byRef.values()], terms: found.terms };
+  }, [catalog, text, order, keep, orderPlaces]);
+  const words = useMemo(() => marks(terms), [terms]);
+  const also = terms.flatMap((t) => t.also);
+  const commonWords = [
+    ...new Set([...topUses(habits.words), ...COMMON_WORDS]),
+  ].slice(0, 8);
   const openOrders =
     book?.orders.filter(
       (o) =>
@@ -215,6 +296,11 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
     return () => clearTimeout(timeout);
   }, [!!book]); // eslint-disable-line react-hooks/exhaustive-deps
   function show(parts: Part[]) {
+    if (parts.length)
+      changeHabits((h) => {
+        const now = Date.now();
+        return countWord(countPart(h, refOf(parts[0]), now), text, now);
+      });
     select(parts);
     setIndex(0);
     setAction(
@@ -325,7 +411,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
       <section className="metrics">
         <div>
           <span>本地目錄料號</span>
-          <strong>{new Set(rows.map(refOf)).size.toLocaleString()}</strong>
+          <strong>{numbers.toLocaleString()}</strong>
         </div>
         <div>
           <span>有庫存品項</span>
@@ -355,7 +441,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
             onClick={() => {
               setHistory(!history);
               setText("");
-              setLimit(24);
+              setLimit(PAGE);
             }}
           >
             {history ? "返回材料" : "異動紀錄"}
@@ -398,7 +484,11 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                     <button
                       onClick={() => {
                         setWork("");
-                        show(rows.filter((p) => refOf(p) === r.ref));
+                        show(
+                          catalog.parts
+                            .filter((p) => p.id < known && p.key === r.ref)
+                            .flatMap((p) => rowsOf(p.id)),
+                        );
                         setAction("receive");
                       }}
                     >
@@ -424,7 +514,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
               setText("");
               setBrand("");
               setFilter("");
-              setLimit(24);
+              setLimit(PAGE);
             }}
           >
             <option value="">全部材料</option>
@@ -455,18 +545,27 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
         </p>
       )}
       <div className="searchRow">
-        <input
-          type="search"
-          aria-label="搜尋材料"
+        <SearchBox
+          id="desk-search"
+          label="搜尋材料"
+          hits="desk-parts"
           placeholder={
             history
               ? "搜尋料號、供應商、單號、工單"
               : "搜尋料號、車型、品名，例如 迪爵 火星塞"
           }
           value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            setLimit(24);
+          onText={(typed) => {
+            setText(typed);
+            setLimit(FIRST_ROWS);
+          }}
+          onEnter={(typed) => {
+            if (history) return false;
+            const scanned = withNumber(catalog, typed)
+              .filter((id) => keep[id])
+              .flatMap((id) => rowsOf(id));
+            if (scanned.length) show(scanned);
+            return scanned.length > 0;
           }}
         />
         {!history && book && (
@@ -475,7 +574,7 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
             value={filter}
             onChange={(e) => {
               setFilter(e.target.value);
-              setLimit(24);
+              setLimit(PAGE);
             }}
           >
             <option value="">全部庫存狀態</option>
@@ -515,6 +614,25 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
         </>
       ) : (
         <>
+          <div className="deskWords" role="group" aria-label="常用字">
+            {commonWords.map((w) => (
+              <button
+                key={w}
+                aria-pressed={text === w}
+                onClick={() => {
+                  setText(text === w ? "" : w);
+                  setLimit(PAGE);
+                }}
+              >
+                {w}
+              </button>
+            ))}
+            {Object.keys(habits.words).length > 0 && (
+              <button className="plain" onClick={() => changeHabits(null)}>
+                清除常用
+              </button>
+            )}
+          </div>
           <div className="deskBrands">
             {["", ...Object.keys(brands)].map((b) => (
               <button
@@ -523,13 +641,18 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
                 disabled={!!activeOrder && !!b && b !== activeOrder.brand}
                 onClick={() => {
                   setBrand(b);
-                  setLimit(24);
+                  setLimit(PAGE);
                 }}
               >
                 {brands[b] || "全部"}
               </button>
             ))}
-            <span>{results.length} 筆料號</span>
+            <span aria-live="polite">
+              {results.length} 筆料號
+              {also.length > 0 && results.length > 0 && (
+                <small>也找了「{also.join("」「")}」</small>
+              )}
+            </span>
           </div>
           <div className="partLine titles">
             <span>品牌與料號</span>
@@ -537,45 +660,63 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
             <span>{label}</span>
             <span>{book ? "平均成本" : "資料來源"}</span>
           </div>
-          {results.slice(0, limit).map((list) => {
-            const p = list[0],
-              ref = refOf(p),
-              b = balances.get(ref);
-            return (
-              <button className="partLine" key={ref} onClick={() => show(list)}>
-                <span>
-                  <small>
-                    {brands[p.brand]} · {p.brand}
-                  </small>
-                  <b>{p.no}</b>
-                </span>
-                <span>
-                  {p.item}
-                  {book && (
+          <div id="desk-parts" onKeyDown={hitKeys("desk-search")}>
+            {results.slice(0, limit).map((ids, i) => {
+              const rows = ids.flatMap((id) => rowsOf(id, terms)),
+                p = rows[0],
+                ref = refOf(p),
+                b = balances.get(ref),
+                bikes = new Set(rows.map((r) => r.model)).size,
+                model = (
+                  <>
+                    <Marked text={p.model} words={words} />
+                    {bikes > 1 ? ` 等 ${bikes} 款` : ""}
+                  </>
+                );
+              return (
+                <button
+                  className="partLine"
+                  data-hit=""
+                  key={i}
+                  onClick={() => show(rows)}
+                >
+                  <span>
                     <small>
-                      {p.retired ? "舊料號，只盤點與出清" : p.model}
-                      {list.length > 1 ? " 等" : ""}
+                      {brands[p.brand]} · {p.brand}
+                      {habits.pins.includes(ref) ? " · ★" : ""}
                     </small>
-                  )}
-                </span>
-                <span>
-                  {book
-                    ? b
-                      ? b.on_hand + " 件"
-                      : "未入帳"
-                    : p.model +
-                      (list.length > 1 ? " 等 " + list.length + " 筆" : "")}
-                </span>
-                <span>
-                  {book ? (b?.avg_cost ? cash(b.avg_cost) : "—") : p.source}
-                  　↗
-                </span>
-              </button>
-            );
-          })}
+                    <b>
+                      <Marked text={p.no} words={words} />
+                    </b>
+                  </span>
+                  <span>
+                    <Marked text={p.item} words={words} />
+                    {book && (
+                      <small>
+                        {p.retired ? "舊料號，只盤點與出清" : model}
+                      </small>
+                    )}
+                  </span>
+                  <span>
+                    {book ? (b ? b.on_hand + " 件" : "未入帳") : model}
+                  </span>
+                  <span>
+                    {book ? (b?.avg_cost ? cash(b.avg_cost) : "—") : p.source}
+                    　↗
+                  </span>
+                </button>
+              );
+            })}
+          </div>
           {!results.length && <p>查無材料，請調整關鍵字或篩選條件。</p>}
-          {results.length > limit && (
-            <button className="more" onClick={() => setLimit(limit + 24)}>
+          {results.length > limit && limit < PAGE && (
+            <More
+              as="div"
+              onNear={() => startTransition(() => setLimit(PAGE))}
+            />
+          )}
+          {results.length > limit && limit >= PAGE && (
+            <button className="more" onClick={() => setLimit(limit + PAGE)}>
               顯示更多 ↓
             </button>
           )}
@@ -593,6 +734,15 @@ export default function StockDesk({ rows }: { rows: Part[] }) {
       >
         <div className="deskTop">
           <h2>{item ? item.no : "店主登入"}</h2>
+          {item && (
+            <button
+              className="pin"
+              aria-pressed={habits.pins.includes(refOf(item))}
+              onClick={() => changeHabits((h) => togglePin(h, refOf(item)))}
+            >
+              {habits.pins.includes(refOf(item)) ? "★ 已釘選" : "☆ 釘選"}
+            </button>
+          )}
           <button
             aria-label="關閉"
             disabled={busy}
