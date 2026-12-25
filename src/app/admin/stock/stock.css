@@ -97,14 +97,49 @@
   padding: 10px;
   margin-bottom: 12px;
 }
-.searchRow input {
+.desk .searchRow .ps-search {
+  display: flex;
   flex: 1 1 340px;
+  position: static;
+  background: none;
+  padding: 0;
+}
+.searchRow .ps-search button {
+  flex: none;
+}
+.searchRow input {
+  flex: 1;
   padding: 15px 16px;
   border: 1.5px solid #7b858a;
 }
 .deskBrands {
   justify-content: flex-start;
   margin: 16px 0;
+}
+/* One line that slides sideways, so the results always start at the same height. */
+.deskWords {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin-top: 12px;
+  padding-bottom: 4px;
+}
+.desk .deskWords button {
+  flex: none;
+  min-height: 48px;
+  border-radius: 24px;
+}
+.desk .deskWords button[aria-pressed="true"] {
+  background: #192027;
+  color: white;
+}
+.desk .deskWords .plain {
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.desk .pin {
+  margin-left: auto;
 }
 .deskBrands span {
   margin-left: auto;

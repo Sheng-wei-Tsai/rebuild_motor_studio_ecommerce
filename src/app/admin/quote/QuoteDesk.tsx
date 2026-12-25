@@ -1,29 +1,31 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { QuoteParts } from "@/app/api/admin/quote/route";
+import { countPart, countWord } from "@/lib/parts-search/habits";
+import { partRef, type Catalog } from "@/lib/parts-search/search";
+import { changeHabits } from "@/lib/parts-search/useHabits";
 import {
-  addDays, bikeName, BRANDS, dayLabel, findBikes, findParts, GENERATION, labourName, money, PART_GROUPS, partKey, partTotal,
+  addDays, bikeKey as keyOf, bikeName, dayLabel, labourName, listBikes, money, partFor, partKey, partTotal,
   QUOTE_LIMITS, quoteProblems, quoteText, quoteTotal, readPrice, readQty, sourceLine, today,
-  type LabourLine, type PartLine, type Quote, type QuoteBike, type QuoteBrand, type QuotePart,
+  type LabourLine, type PartLine, type Quote, type QuoteBike, type QuotePart,
 } from "@/lib/quote";
+import { FindBike } from "./FindBike";
+import { FindParts } from "./FindParts";
 
 type View = "bike" | "parts" | "quote";
 type Question = { title: string; body: string; stay: string; go: string; run: () => void };
-type Loaded = { key: string; parts?: QuotePart[] };
 /** Unticking keeps what was typed, so a wrong tap costs nothing. */
 type Picked = PartLine & { on: boolean };
 
 const VALID = [[0, "今天"], [3, "3 天"], [7, "7 天"], [14, "14 天"]] as const;
 
-/** The whole quote is React state in this component. Nothing is sent or stored. */
-export function QuoteDesk({ bikes, signIns, onExpired, logout, children }: {
-  bikes: QuoteBike[]; signIns: number; onExpired: () => void; logout: () => void; children: ReactNode;
+/** The whole quote is React state in this component. Nothing of it is sent or stored. */
+export function QuoteDesk({ catalog, onChoose, logout, children }: {
+  /** null while signed out. */
+  catalog: Catalog | null; onChoose: () => void; logout: () => void; children: ReactNode;
 }) {
   const [view, setView] = useState<View>("bike");
   const [bike, setBike] = useState<QuoteBike | null>(null);
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [tries, setTries] = useState(0);
   const [picked, setPicked] = useState<Record<string, Picked>>({});
   const [labour, setLabour] = useState<LabourLine[]>([]);
   const [validUntil, setValidUntil] = useState("");
@@ -45,26 +47,10 @@ export function QuoteDesk({ bikes, signIns, onExpired, logout, children }: {
   const problems = checked ? quoteProblems(quote) : [];
   const problemAt = (at: string) => problems.find((p) => p.at === at)?.message;
 
-  // ---- The parts of the chosen bike ----
-  const bikeKey = bike ? `${bike.brand}:${bike.model}` : "";
-  useEffect(() => {
-    if (!bike) return;
-    const stop = new AbortController();
-    (async () => {
-      const key = `${bike.brand}:${bike.model}`;
-      try {
-        const res = await fetch(`/api/admin/quote?${new URLSearchParams({ brand: bike.brand, model: bike.model })}`, { cache: "no-store", signal: stop.signal });
-        if (res.status === 401) onExpired();
-        setLoaded(res.ok ? { key, parts: ((await res.json()) as QuoteParts).parts } : { key });
-      } catch {
-        if (!stop.signal.aborted) setLoaded({ key });
-      }
-    })();
-    return () => stop.abort();
-    // onExpired is a new function on every render of the parent.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bike, signIns, tries]);
-  const current = loaded?.key === bikeKey ? loaded : null;
+  const bikes = useMemo(() => (catalog ? listBikes(catalog) : []), [catalog]);
+  const bikeKey = bike ? keyOf(bike) : "";
+  // The bike as the catalogue in use has it: its place numbers change with new data.
+  const current = bikes.find((b) => keyOf(b) === bikeKey);
 
   // ---- Moving between the three steps. The phone's back button goes one step back. ----
   function go(next: View) {
@@ -78,7 +64,9 @@ export function QuoteDesk({ bikes, signIns, onExpired, logout, children }: {
   useLayoutEffect(() => {
     if (!moved.current) return;
     window.scrollTo({ top: places.current[view] ?? 0, behavior: "instant" });
-    document.getElementById(`qx-${view}`)?.focus({ preventScroll: true });
+    // With a mouse or a scanner the field is ready to type in. A phone's keyboard would cover the common parts.
+    const field = view !== "quote" && window.matchMedia("(pointer: fine)").matches && document.getElementById(view === "bike" ? "qx-q" : "qx-p");
+    (field || document.getElementById(`qx-${view}`))?.focus({ preventScroll: true });
   }, [view]);
 
   const leave = (href: string): Question => ({
@@ -137,14 +125,19 @@ export function QuoteDesk({ bikes, signIns, onExpired, logout, children }: {
   }, []);
 
   // ---- Changing the quote ----
-  function choose(next: QuoteBike) {
+  /** `first` is a part that was found before its bike. */
+  function choose(next: QuoteBike, first?: QuotePart) {
+    onChoose();
     const start = () => {
       setBike(next);
-      setPicked({});
-      setNote(null);
+      setPicked(first ? { [partKey(first)]: { part: first, qty: "1", price: "", on: true } } : {});
+      setNote(first ? { text: `已加入「${first.item}」${first.partNo}` } : null);
       go("parts");
     };
-    if (bike && bikeKey === `${next.brand}:${next.model}`) go("parts");
+    if (bike && bikeKey === keyOf(next)) {
+      if (first) add(first);
+      go("parts");
+    }
     else if (lines.length) setQuestion({
       title: `換成 ${bikeName(next)}？`, body: `會清掉 ${bikeName(bike!)} 已選的 ${lines.length} 項零件，因為料號不一定相同。工資會留著。`,
       stay: "不換", go: "換車款", run: start,
@@ -154,11 +147,13 @@ export function QuoteDesk({ bikes, signIns, onExpired, logout, children }: {
   const setPart = (key: string, change: Partial<Picked>) => setPicked((all) => ({ ...all, [key]: { ...all[key], ...change } }));
   function toggle(part: QuotePart) {
     const key = partKey(part);
-    if (picked[key]?.on) {
-      setPart(key, { on: false });
-      setNote({ text: `已拿掉「${part.item}」`, undo: () => setPart(key, { on: true }) });
-      return;
-    }
+    if (!picked[key]?.on) return add(part);
+    setPart(key, { on: false });
+    setNote({ text: `已拿掉「${part.item}」`, undo: () => setPart(key, { on: true }) });
+  }
+  function add(part: QuotePart) {
+    const key = partKey(part);
+    if (picked[key]?.on) return setNote({ text: `「${part.item}」${part.partNo} 已在估價裡` });
     if (lines.length >= QUOTE_LIMITS.parts) return setNote({ text: `一張估價最多 ${QUOTE_LIMITS.parts} 項零件，請分成兩張。` });
     setPicked((all) => ({ ...all, [key]: { part, qty: all[key]?.qty ?? "1", price: all[key]?.price ?? "", on: true } }));
     setNote(null);
@@ -228,8 +223,16 @@ export function QuoteDesk({ bikes, signIns, onExpired, logout, children }: {
 
       <div className="qx-body">
         <section className="qx-panel qx-bike" aria-labelledby="qx-bike">
-          <h2 id="qx-bike" tabIndex={-1}>找車款</h2>
-          <BikeList bikes={bikes} chosen={bikeKey} choose={choose} labourOnly={() => go("quote")} />
+          <h2 id="qx-bike" tabIndex={-1}>找車款或零件</h2>
+          {catalog ? (
+            <FindBike catalog={catalog} bikes={bikes} chosen={bikeKey} choose={(next) => choose(next)} labourOnly={() => go("quote")}
+              choosePart={(id, next, typed) => {
+                const part = partFor(catalog, id, next);
+                if (!part) return;
+                remember(next, part, typed);
+                choose(next, part);
+              }} />
+          ) : null}
         </section>
 
         <section className="qx-panel qx-parts" aria-labelledby="qx-parts">
@@ -237,10 +240,18 @@ export function QuoteDesk({ bikes, signIns, onExpired, logout, children }: {
           {bike ? (
             <>
               <button type="button" className="qx-swap" onClick={() => go("bike")}>換車款</button>
-              {current?.parts ? <PartList key={bikeKey} parts={current.parts} picked={picked} toggle={toggle} />
-                : current ? (
-                  <div className="qx-none" role="alert"><strong>讀不到這台車的零件</strong><p>已選的項目還在。</p><button type="button" onClick={() => { setLoaded(null); setTries((n) => n + 1); }}>再試一次</button></div>
-                ) : <p>讀取零件中…</p>}
+              {catalog && current ? (
+                <FindParts key={bikeKey} catalog={catalog} bike={current} picked={picked}
+                  toggle={(part, typed) => {
+                    if (!picked[partKey(part)]?.on) remember(current, part, typed);
+                    toggle(part);
+                  }}
+                  add={(part, typed) => {
+                    remember(current, part, typed);
+                    add(part);
+                  }} />
+              ) : null}
+              {catalog && !current ? <div className="qx-none"><strong>新的目錄沒有這台車</strong><p>已選的項目還在。請用車身號碼問原廠。</p></div> : null}
             </>
           ) : null}
         </section>
@@ -313,101 +324,11 @@ export function QuoteDesk({ bikes, signIns, onExpired, logout, children }: {
   );
 }
 
-/** A shorter list would end above the screen; bring its start back under the search box. */
-function toListStart(id: string) {
-  const start = document.getElementById(id);
-  if (start && start.getBoundingClientRect().top < 0) start.scrollIntoView({ behavior: "instant" });
-}
-
-function BikeList({ bikes, chosen, choose, labourOnly }: { bikes: QuoteBike[]; chosen: string; choose: (b: QuoteBike) => void; labourOnly: () => void }) {
-  const [typed, setTyped] = useState("");
-  const [brand, setBrand] = useState<QuoteBrand | null>(null);
-  const type = (text: string) => { setTyped(text); toListStart("qx-bikes-top"); };
-  const looking = Boolean(typed.trim() || brand);
-  const found = looking ? findBikes(bikes, typed, brand) : [];
-  return (
-    <>
-      <div id="qx-bikes-top" />
-      <form className="qx-search" role="search" onSubmit={(e) => {
-        e.preventDefault();
-        (document.activeElement as HTMLElement | null)?.blur(); // puts the phone keyboard away
-        if (found.length === 1) choose(found[0]);
-      }}>
-        <label className="vh" htmlFor="qx-q">車款或型式代碼</label>
-        <input id="qx-q" type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="GP125、勁戰、FX12T5" value={typed} onChange={(e) => type(e.target.value)} />
-        {typed ? <button type="button" onClick={() => type("")}>清除</button> : null}
-      </form>
-      <div className="qx-brands" role="group" aria-label="品牌">
-        {(Object.keys(BRANDS) as QuoteBrand[]).map((b) => <button key={b} type="button" aria-pressed={brand === b} onClick={() => setBrand(brand === b ? null : b)}>{BRANDS[b]}</button>)}
-      </div>
-      {looking ? <p className="qx-count" role="status">{found.length ? `${found.length} 個車款。先對行照或車身上的型式。` : "目錄沒有這台車"}</p> : <p>打車款，或先選品牌。同名車有不同型式，請先對行照或車身上的型式。</p>}
-      {typed.match(GENERATION) && found.some((b) => b.series === "勁戰") ? <p className="qx-warn">山葉的零件目錄沒有標示第幾代，所以列出全部勁戰型式。</p> : null}
-      {found.length ? (
-        <ul className="qx-list">
-          {found.map((b) => (
-            <li key={`${b.brand}:${b.model}`}>
-              <button type="button" aria-current={chosen === `${b.brand}:${b.model}` ? "true" : undefined} onClick={() => choose(b)}>
-                <b>{b.model}</b>
-                <span>{BRANDS[b.brand]}{b.series ? `　${b.series}` : ""}　{b.count} 個原廠料號</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {looking && !found.length ? (
-        <div className="qx-none">
-          <strong>請用車身號碼問原廠</strong>
-          <p>這裡只有四家原廠在台灣公開的料號。不要拿相近車款的料號代替。工資可以先估。</p>
-          <button type="button" onClick={labourOnly}>只估工資</button>
-        </div>
-      ) : null}
-    </>
-  );
-}
-
-function PartList({ parts, picked, toggle }: { parts: QuotePart[]; picked: Record<string, Picked>; toggle: (p: QuotePart) => void }) {
-  const [typed, setTyped] = useState("");
-  const [group, setGroup] = useState("");
-  const type = (text: string) => { setTyped(text); toListStart("qx-parts-top"); };
-  const groups = useMemo(() => PART_GROUPS.filter((g) => parts.some((p) => g.pattern.test(p.item))), [parts]);
-  const chosen = parts.filter((p) => picked[partKey(p)]?.on);
-  const pattern = groups.find((g) => g.name === group)?.pattern;
-  const found = findParts(group === "已選" ? chosen : pattern ? parts.filter((p) => pattern.test(p.item)) : parts, typed);
-  return (
-    <>
-      <div id="qx-parts-top" />
-      <form className="qx-search" role="search" onSubmit={(e) => {
-        e.preventDefault();
-        (document.activeElement as HTMLElement | null)?.blur();
-      }}>
-        <label className="vh" htmlFor="qx-p">品名或料號</label>
-        <input id="qx-p" type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="品名或料號" value={typed} onChange={(e) => type(e.target.value)} />
-        {typed ? <button type="button" onClick={() => type("")}>清除</button> : null}
-      </form>
-      {groups.length > 1 || chosen.length ? (
-        <div className="qx-groups" role="group" aria-label="常用零件">
-          {[...groups.map((g) => g.name), ...(chosen.length ? ["已選"] : [])].map((name) => (
-            <button key={name} type="button" aria-pressed={group === name} onClick={() => setGroup(group === name ? "" : name)}>{name}{name === "已選" ? ` ${chosen.length}` : ""}</button>
-          ))}
-        </div>
-      ) : null}
-      <p className="qx-count" role="status">{found.length ? `${found.length} 個原廠料號` : "這台車的原廠資料沒有這個零件，請用車身號碼問原廠。"}</p>
-      <ul className="qx-list qx-ticks">
-        {found.map((p) => {
-          const key = partKey(p);
-          return (
-            <li key={key}>
-              <label>
-                <input type="checkbox" checked={Boolean(picked[key]?.on)} onChange={() => toggle(p)} />
-                <span><b>{p.item}</b><em>{p.partNo}</em><small>{sourceLine(p)}</small></span>
-              </label>
-            </li>
-          );
-        })}
-      </ul>
-    </>
-  );
-}
+/** Counts a chosen part and the words that found it, on this device. See parts-search/habits.ts. */
+const remember = (bike: QuoteBike, part: QuotePart, typed: string) => changeHabits((h) => {
+  const now = Date.now();
+  return countWord(countPart(h, partRef(bike.brand, part.partNo), now), typed, now);
+});
 
 function Price({ value, set, at }: { value: string; set: (v: string) => void; at: string }) {
   const id = useId();

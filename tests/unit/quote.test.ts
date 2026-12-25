@@ -3,15 +3,20 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as route from "@/app/api/admin/quote/route";
 import { OFFICIAL_PART_HOSTS, readCatalog } from "@/lib/guides";
+import { readPack } from "@/lib/parts-search/file";
+import { openCatalog, search } from "@/lib/parts-search/search";
 import {
-  addDays, bikeName, findBikes, findParts, labourName, listBikes, listParts, partKey, partTotal, QUOTE_LIMITS, quoteProblems, quoteText,
-  quoteTotal, readPrice, readQty, totalLabel, validDay, type LabourLine, type PartLine, type Quote,
+  addDays, bikeName, findBikes, labourName, listBikes, partFor, partKey, partTotal, QUOTE_LIMITS, quoteProblems, quoteText,
+  quoteTotal, readPrice, readQty, totalLabel, validDay, type LabourLine, type PartLine, type Quote, type QuoteBike, type QuotePart,
 } from "@/lib/quote";
 
-const { parts: rows, seriesOf } = await readCatalog();
-const bikes = listBikes(rows, seriesOf);
+const { parts: rows } = await readCatalog();
+const catalog = openCatalog(await readPack());
+const bikes = listBikes(catalog);
+const findParts = (b: QuoteBike, text: string): QuotePart[] => search(catalog, text, { places: b.places }).ids.map((id) => partFor(catalog, id, b)!);
+const listParts = (b: QuoteBike) => findParts(b, "");
 const bike = bikes.find((b) => b.model === "活力 125 FX12T5")!;
-const offered = listParts(rows, bike.brand, bike.model);
+const offered = listParts(bike);
 const plug = offered.find((p) => p.partNo === "LR7D")!;
 const battery = offered.find((p) => p.partNo === "GTX7A-BS")!;
 const NOW = new Date("2026-12-25T17:00:00Z"); // already the 26th in Taipei
@@ -113,7 +118,7 @@ describe("the text for LINE", () => {
   });
 
   it("fits one LINE message at the limit of every field", () => {
-    const longest = bikes.map((b) => ({ b, parts: listParts(rows, b.brand, b.model) }))
+    const longest = bikes.map((b) => ({ b, parts: listParts(b) }))
       .map(({ b, parts }) => quoteText(quote({
         bike: b,
         parts: [...parts].sort((x, y) => JSON.stringify(y).length - JSON.stringify(x).length).slice(0, QUOTE_LIMITS.parts).map((p) => part({ part: p, qty: "99", price: "999999" })),
@@ -136,19 +141,29 @@ describe("finding a bike and its parts", () => {
   });
 
   it("matches the shop's words to the catalogue's", () => {
-    const force = listParts(rows, "YAMAHA", "NXC125N 1MS3");
-    expect(force.length).toBeGreaterThan(600);
+    const force = bikes.find((b) => b.model === "NXC125N 1MS3")!;
+    expect(listParts(force).length).toBeGreaterThan(600);
     const pads = findParts(force, "來令片");
     expect(pads.length).toBeGreaterThan(0);
     for (const p of pads) expect(p.item).toMatch(/[剎煞]車[片塊]組/);
-    expect(findParts(offered, "電瓶").every((p) => /電瓶/.test(p.item))).toBe(true);
-    expect(findParts(offered, "lr7d")).toEqual([plug]);
-    expect(findParts(offered, "排氣管")).toEqual([]);
+    expect(findParts(bike, "電瓶").every((p) => /電瓶/.test(p.item))).toBe(true);
+    expect(findParts(bike, "lr7d")).toEqual([plug]);
+    expect(findParts(bike, "排氣管")).toEqual([]);
+  });
+
+  it("keeps the source and page of every row", () => {
+    for (const b of bikes) for (const p of listParts(b)) {
+      const own = rows.filter((r) => r.brand === b.brand && r.model === b.model && r.partNo === p.partNo && r.item === p.item);
+      expect([p.source, p.url]).toEqual([own[0].source, own[0].url]);
+      expect(p.pages).toEqual([...new Set(own.map((r) => Number(r.url.split("#page=")[1] ?? 0)).filter(Boolean))].sort((x, y) => x - y));
+    }
+    const other = catalog.parts.find((p) => p.brand === "YAMAHA")!;
+    expect(partFor(catalog, other.id, bike)).toBeNull(); // not listed for this bike
   });
 
   it("names every bike once", () => {
     expect(new Set(bikes.map(bikeName)).size).toBe(bikes.length);
-    expect(bikes.reduce((n, b) => n + listParts(rows, b.brand, b.model).length, 0)).toBe(bikes.reduce((n, b) => n + b.count, 0));
+    expect(bikes.reduce((n, b) => n + listParts(b).length, 0)).toBe(bikes.reduce((n, b) => n + b.count, 0));
   });
 });
 
@@ -173,14 +188,25 @@ describe("/api/admin/quote", () => {
     expect((await get()).status).toBe(503);
   });
 
-  it("returns bikes and part numbers, never a price, never cached", async () => {
-    for (const query of ["", `?${new URLSearchParams({ brand: bike.brand, model: bike.model })}`]) {
-      const res = await get(query);
-      expect(res.status).toBe(200);
-      expect(res.headers.get("cache-control")).toContain("no-store");
-      expect(await res.text()).not.toMatch(/price|cost|NT\$|"qty"/i);
+  it("returns the catalogue without a price, to be kept privately and checked every time", async () => {
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("private, no-cache");
+    const text = await res.text();
+    expect(text).not.toMatch(/price|cost|NT\$|"qty"/i);
+    expect(JSON.parse(text).catalog).toEqual(await readPack());
+
+    const tag = res.headers.get("etag")!;
+    for (const known of [tag, `W/${tag}`, `"old", ${tag}`]) {
+      const again = await get("", { authorization: `Bearer ${ADMIN}`, "if-none-match": known });
+      expect([again.status, await again.text(), again.headers.get("etag")]).toEqual([304, "", tag]);
     }
-    expect((await get("?brand=SYM&model=nope")).status).toBe(404);
+    expect((await get("", { authorization: `Bearer ${ADMIN}`, "if-none-match": '"old"' })).status).toBe(200);
+    // Knowing the hash is not a sign-in.
+    const out = await get("", { "if-none-match": tag });
+    expect(out.status).toBe(401);
+    expect(out.headers.get("cache-control")).toContain("no-store");
+    expect(await out.text()).not.toContain("parts");
   });
 
   it("has no way to receive a quote", () => {
@@ -188,8 +214,9 @@ describe("/api/admin/quote", () => {
   });
 });
 
-it("the page keeps nothing and asks for nobody's details", () => {
-  const code = ["QuoteDesk.tsx", "QuoteAdmin.tsx"].map((f) => readFileSync(`src/app/admin/quote/${f}`, "utf8")).join("\n") + readFileSync("src/lib/quote.ts", "utf8");
+it("the page keeps nothing of a quote and asks for nobody's details", () => {
+  const code = ["QuoteDesk.tsx", "QuoteAdmin.tsx", "FindBike.tsx", "FindParts.tsx", "shared.tsx"].map((f) => readFileSync(`src/app/admin/quote/${f}`, "utf8")).join("\n") + readFileSync("src/lib/quote.ts", "utf8");
+  // Common parts and words are kept by parts-search/useHabits.ts, tested in parts-search.test.ts.
   expect(code).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie|sendBeacon/);
   expect(code).not.toMatch(/type="tel"|name="(phone|plate|customer)"/);
 });
