@@ -32,7 +32,7 @@ export default async function GuideIndex({ searchParams }: { searchParams: Promi
           <LetteredHeading id="guide" text="天母騎士的保養指南" />
           <div>
             <p>什麼時候該檢查、該看哪裡、料號怎麼對。車款規格取自台灣官方手冊，每一筆都附出處。</p>
-            <p>不確定哪裡有問題，先用<Link href="/check">車況快篩</Link>。</p>
+            <p>不確定哪裡有問題，先用<Link href="/check">車況快篩</Link>。怕忘記時間，就把下次保養和定檢存進<Link href="/care">保養行事曆</Link>。</p>
           </div>
         </div>
       </section>

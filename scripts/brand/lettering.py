@@ -22,6 +22,7 @@ TITLES = {
     "cases": [("施工案例", "roof")],
     "journal": [("今天，在天母", "roof"), ("修了什麼", "keel")],
     "guide": [("天母騎士的", "roof"), ("保養指南", "keel")],
+    "care": [("保養行事曆", "roof")],
     "check": [("車款規格", "roof"), ("與症狀快篩", "keel")],
     "new": [("新車", "roof")],
     "used": [("二手車", "roof")],
