@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as adminList, POST as adminAct } from "@/app/api/admin/bookings/route";
 import { POST as create } from "@/app/api/booking/route";
 import { POST as manage } from "@/app/api/booking/manage/route";
+import { POST as adminCorrect } from "@/app/api/admin/bookings/correct/route";
 import { POST as adminErase } from "@/app/api/admin/bookings/erase/route";
 import { POST as adminExport } from "@/app/api/admin/bookings/export/route";
 import { POST as adminSearch } from "@/app/api/admin/bookings/search/route";
@@ -324,6 +325,49 @@ describe("customer records", () => {
     const lines = (await audit.find({})).filter((l) => l.event.startsWith("customers."));
     expect(lines.map((l) => [l.event, l.about])).toEqual([["customers.list", null], ["customers.export", id], ["customers.erase", id]]);
     expect(JSON.stringify(lines)).not.toMatch(/MARK|0900/);
+  });
+
+  it("corrects a customer or one visit, by the rules of the booking form", async () => {
+    await send();
+    await send({ time: "11:00" });
+    await send({ time: "13:30", name: "OTHER-MARK", phone: "0900000009" });
+    const { bookings } = await list();
+    const { id } = bookings.find((b: { time: string }) => b.time === "10:00");
+    const correct = (body: object, h?: Record<string, string>) => customer(adminCorrect, { id, visits: 2, ...body }, h);
+    const now = async () => (await list()).bookings.find((b: { id: string }) => b.id === id);
+    const to = { name: "NEW-MARK", phone: "0900-000-007" };
+
+    for (const [answer, status] of [[await correct({ customer: to }, {}), 401], [await correct({ customer: to }, await adminHeaders({ fresh: false })), 403]] as const) {
+      expect(answer.status).toBe(status);
+      expect(await answer.text()).not.toMatch(/MARK|0900/);
+    }
+    const refused: [object, number][] = [
+      [{ customer: { ...to, name: " " } }, 400], [{ customer: { ...to, phone: "12345" } }, 400], [{ customer: { ...to, phone: "0900000000 x" } }, 400],
+      [{ customer: {} }, 400], [{ visit: { model: "A", note: "" } }, 400], [{ visit: {} }, 400], [{ visits: 1, customer: to }, 409], [{ visits: 3, visit: { model: "Sample", note: "" } }, 409],
+      [{ visits: "2", customer: to }, 404], [{ id: "nope", customer: to }, 404], [{}, 404], [{ customer: "x" }, 404], [{ customer: to, visit: { model: "Sample", note: "" } }, 404],
+    ];
+    for (const [body, status] of refused) expect((await correct(body)).status, JSON.stringify(body)).toBe(status);
+    expect(await now()).toMatchObject({ name: "NAME-MARK", phone: "0900000000", model: "MODEL-MARK", note: "NOTE-MARK" });
+
+    // Longer than the form allows is cut, and a plate is masked, as in the form.
+    expect((await correct({ visit: { model: "NEW-MODEL", note: `ABC-1234 ${"n".repeat(300)}` } })).status).toBe(200);
+    expect((await now()).model).toBe("NEW-MODEL");
+    expect((await now()).note).toHaveLength(160);
+    expect((await now()).note).not.toContain("1234");
+
+    const asked = await correct({ customer: { ...to, phone: "0900000009" } });
+    expect(asked.status).toBe(409);
+    expect(await asked.json()).toMatchObject({ code: "joins", others: 1, names: ["OTHER-MARK"] });
+    expect((await now()).phone).toBe("0900000000");
+    for (const join of ["1", true, 2]) expect((await correct({ customer: { ...to, phone: "0900000009" }, join })).status).toBe(409);
+    expect(await (await correct({ customer: to })).json()).toEqual({ ok: true });
+    expect((await (await search("new-mark 0900000007")).json()).customers[0]).toHaveLength(2);
+    expect((await correct({ customer: { ...to, phone: "0900000009" }, join: 1 })).status).toBe(200);
+    expect((await (await search("0900000009")).json()).customers[0]).toHaveLength(3);
+
+    const lines = (await audit.find({})).filter((l) => l.event.startsWith("customers.correct"));
+    expect(new Set(lines.map((l) => l.about))).toEqual(new Set([id, null]));
+    expect(JSON.stringify(lines) + logs.join()).not.toMatch(/MARK|MODEL|0900|ABC/);
   });
 
   it("survives anything sent as a search or an id", async () => {

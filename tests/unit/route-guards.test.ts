@@ -21,6 +21,7 @@ const GUARDS: Record<string, Partial<Record<"GET" | "POST" | "PUT" | "PATCH" | "
   "admin/launch": { GET: "admin" },
   "api/admin/access": { GET: "admin", POST: "admin" },
   "api/admin/bookings": { GET: "admin", POST: "admin" },
+  "api/admin/bookings/correct": { POST: "admin" },
   "api/admin/bookings/erase": { POST: "admin" },
   "api/admin/bookings/export": { POST: "admin" },
   "api/admin/bookings/search": { POST: "admin" },

@@ -269,10 +269,50 @@ test.describe("online intake", () => {
     const copy = readFileSync(await download.path(), "utf8");
     for (const part of [name, phone, "起步會抖", "共 2 筆"]) expect(copy).toContain(part);
 
+    // One visit: bike and note. The other visit stays as it was.
+    await panel.getByRole("button", { name: /^更正這筆/ }).first().click();
+    const one = panel.getByRole("form", { name: "更正車款和備註" });
+    await expect(one.getByLabel("備註（選填）")).toHaveValue("起步會抖");
+    await one.getByLabel("車型年份").fill("Other 150");
+    await page.screenshot({ path: `test-results/booking-correct-visit-${testInfo.project.name}.png` });
+    await one.getByRole("button", { name: "更正這筆" }).click();
+    await expect(panel.locator(".bk-visits > li").filter({ hasText: "Other 150" })).toHaveCount(1);
+    await expect(panel.locator(".bk-visits > li").filter({ hasText: "Sample 125" })).toHaveCount(1);
+
+    // The new number belongs to someone else: said clearly, and nothing happens on "back".
+    const taken = phone.replace("0900", "0901");
+    expect((await send({ phone: taken, name: `別人${name}`, time: "13:30" })).status()).toBe(201);
+    await panel.getByRole("button", { name: "更正稱呼、電話" }).click();
+    const all = panel.getByRole("form", { name: "更正稱呼和電話" });
+    await expect(all.getByLabel("稱呼")).toHaveValue(name);
+    await all.getByLabel("電話").fill(taken);
+    await page.screenshot({ path: `test-results/booking-correct-${testInfo.project.name}.png` });
+    await all.getByRole("button", { name: "更正 2 筆" }).click();
+    const question = panel.getByRole("group", { name: "確認合併" });
+    await expect(question).toContainText(`${taken} 已經有 1 筆紀錄，稱呼是「別人${name}」`);
+    await question.scrollIntoViewIfNeeded();
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/booking-join-${testInfo.project.name}.png` });
+    await question.getByRole("button", { name: "返回" }).click();
+    await expect(all.getByLabel("電話")).toHaveValue(taken);
+    await all.getByLabel("稱呼").fill(`${name}新`);
+    await all.getByLabel("電話").fill(phone.replace("0900", "0902"));
+    await all.getByRole("button", { name: "更正 2 筆" }).click();
+    await expect(panel.getByRole("heading", { name: `${name}新`, exact: true })).toBeVisible();
+    await expect(panel.getByRole("status")).toHaveText("找到 1 位");
+    await expect(panel.locator(".bk-visits > li")).toHaveCount(2);
+
+    // This time it is the same person.
+    await panel.getByRole("button", { name: "更正稱呼、電話" }).click();
+    await all.getByLabel("電話").fill(taken);
+    await all.getByRole("button", { name: "更正 2 筆" }).click();
+    await question.getByRole("button", { name: "是同一位，合併" }).click();
+    await expect(panel.locator(".bk-visits > li")).toHaveCount(3);
+
     await panel.getByRole("button", { name: "客人要求刪除" }).click();
-    await expect(panel.getByRole("group", { name: "確認刪除" })).toContainText("全部 2 筆");
+    await expect(panel.getByRole("group", { name: "確認刪除" })).toContainText("全部 3 筆");
     await page.screenshot({ path: `test-results/booking-erase-${testInfo.project.name}.png` });
-    await panel.getByRole("button", { name: "確定刪除 2 筆" }).click();
+    await panel.getByRole("button", { name: "確定刪除 3 筆" }).click();
     await expect(panel.getByRole("status")).toContainText("沒有符合的客人");
     await expect(page.getByRole("main")).not.toContainText(name);
 
@@ -284,7 +324,7 @@ test.describe("online intake", () => {
     await expect(panel.locator(".bk-list")).toHaveCount(0);
     await panel.getByRole("button", { name: "全部列出" }).click();
     await expect(panel.locator(".bk-list > li")).toHaveCount(6);
-    expect(urls.filter((url) => /0900|sample|%E6%B8%AC/i.test(url))).toEqual([]);
+    expect(urls.filter((url) => /090\d|sample|%E6%B8%AC/i.test(url))).toEqual([]);
   });
 
   // On its own page: a full-page screenshot turns touch off, and the page then offers a download instead.

@@ -5,7 +5,7 @@
 --   * booking_purge() is gone, so no old code, setting or schedule can erase anything.
 --   * phone_key is the phone number in one spelling. It is what ties the visits of
 --     one customer together; there is no separate customer table.
---   * Search, export and erase are for the owner console only. As before, anon and
+--   * Search, export, correct and erase are for the owner console only. As before, anon and
 --     authenticated can read nothing and call nothing.
 
 begin;
@@ -116,6 +116,71 @@ begin
     status = case when status in ('pending', 'confirmed', 'reschedule_requested') then 'cancelled' else status end
   where id = any (ids);
   return jsonb_build_object('result', 'ok', 'erased', cardinality(ids));
+end;
+$$;
+
+-- Corrects the name and phone on all visits of one customer. p_visits as in
+-- booking_erase. If the new number already belongs to another customer the two would
+-- become one, which cannot be undone, so the answer is 'joins' with who that is and
+-- nothing changes until p_join says how many of their visits the shop has agreed to.
+-- rev stays: it counts what the customer changed, and buttons in LINE depend on it.
+-- Lock order: phone numbers (sorted), then rows. Two corrections to one number wait
+-- for each other, so the second always sees the first.
+create function public.booking_correct_customer(p_id uuid, p_visits integer, p_name text, p_phone text, p_join integer)
+returns jsonb language plpgsql set search_path = ''
+as $$
+declare
+  key text;
+  new_key text := public.booking_phone_key(p_phone);
+  ids uuid[];
+  others integer;
+  names jsonb;
+begin
+  select phone_key into key from public.bookings where id = p_id and purged_at is null;
+  if key is null then
+    return jsonb_build_object('result', 'not_found');
+  end if;
+  if new_key is null or p_name = '' then
+    raise exception 'a customer needs a name and a phone';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('booking-phone:' || least(key, new_key), 0));
+  perform pg_advisory_xact_lock(hashtextextended('booking-phone:' || greatest(key, new_key), 0));
+  select array_agg(s.id) into ids from (
+    select id from public.bookings where phone_key = key and purged_at is null order by id for update) s;
+  if coalesce(cardinality(ids), 0) is distinct from p_visits then
+    return jsonb_build_object('result', 'changed');
+  end if;
+  if new_key <> key then
+    select count(*), jsonb_agg(distinct name) into others, names
+    from public.bookings where phone_key = new_key and purged_at is null;
+    if others > 0 and p_join is distinct from others then
+      return jsonb_build_object('result', 'joins', 'others', others, 'names', names);
+    end if;
+  end if;
+  update public.bookings set name = p_name, phone = p_phone where id = any (ids);
+  return jsonb_build_object('result', 'ok');
+end;
+$$;
+
+-- Corrects the bike and note of a single visit.
+create function public.booking_correct_visit(p_id uuid, p_visits integer, p_model text, p_note text)
+returns jsonb language plpgsql set search_path = ''
+as $$
+declare
+  key text;
+  ids uuid[];
+begin
+  select phone_key into key from public.bookings where id = p_id and purged_at is null;
+  if key is null then
+    return jsonb_build_object('result', 'not_found');
+  end if;
+  select array_agg(s.id) into ids from (
+    select id from public.bookings where phone_key = key and purged_at is null order by id for update) s;
+  if coalesce(cardinality(ids), 0) is distinct from p_visits then
+    return jsonb_build_object('result', 'changed');
+  end if;
+  update public.bookings set model = p_model, note = p_note where id = p_id;
+  return jsonb_build_object('result', 'ok');
 end;
 $$;
 

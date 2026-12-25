@@ -134,8 +134,8 @@ test("no name, phone, bike, note or plate of a customer appears anywhere public"
     }
     expect(seen.size).toBeGreaterThan(45);
     for (const path of ["/", "/booking", "/booking/status"]) await clean(`${path} (navigation data)`, await request.get(path, { headers: { rsc: "1" } }));
-    for (const path of ["/api/admin/bookings", "/api/admin/bookings/search", "/api/admin/bookings/export", "/api/admin/bookings/erase"]) {
-      const answer = await request.post(path, { data: { q: MARK.name.slice(0, 2), id: stored[0].id, visits: 2 } });
+    for (const path of ["/api/admin/bookings", "/api/admin/bookings/search", "/api/admin/bookings/export", "/api/admin/bookings/erase", "/api/admin/bookings/correct"]) {
+      const answer = await request.post(path, { data: { q: MARK.name.slice(0, 2), id: stored[0].id, visits: 2, customer: { name: MARK.name, phone: MARK.phone } } });
       expect(answer.status(), path).toBe(401);
       await clean(path, answer);
     }
