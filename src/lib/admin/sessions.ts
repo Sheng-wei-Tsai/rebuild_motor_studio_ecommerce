@@ -2,6 +2,7 @@
 // SHA-256, so a copy of the table opens nothing and any session can be ended.
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { database } from "@/lib/store/table";
 import { adminMode } from "./config";
 import { passkeys, people, sessions, type SessionRow } from "./tables";
 
@@ -106,4 +107,10 @@ export const isFresh = (who: Admin) => Date.parse(who.freshUntil) > Date.now();
 
 export async function refresh(sessionId: string): Promise<boolean> {
   return (await sessions.update({ id: sessionId, revoked_at: null }, { fresh_at: iso(Date.now()) })).length > 0;
+}
+
+/** Drops what has long run out. Never in the way of a sign-in. */
+export async function tidy(): Promise<void> {
+  const db = database();
+  if (db) await db.rpc("admin_tidy").abortSignal(AbortSignal.timeout(4000)).then(() => {}, () => {});
 }

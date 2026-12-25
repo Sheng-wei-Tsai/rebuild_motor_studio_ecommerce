@@ -55,6 +55,7 @@ export class LocalPostgres {
   fetch = async (input: string | URL | Request, init: RequestInit = {}): Promise<Response> => {
     const url = new URL(String(input));
     if (url.pathname.startsWith("/storage/")) return this.storage(url, init);
+    if (url.pathname.includes("/rpc/")) return this.rpc(url.pathname.split("/").at(-1)!, init);
     const table = url.pathname.split("/").at(-1)!;
     const method = init.method ?? "GET";
     const reply = (body: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -102,6 +103,15 @@ export class LocalPostgres {
       return reply({ code, message: String((error as { stderr?: string }).stderr ?? error) }, code === "23505" ? 409 : 400);
     }
   };
+
+  private async rpc(name: string, init: RequestInit): Promise<Response> {
+    const args = Object.entries(JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>).map(([k, v]) => `${k} := ${literal(v)}`);
+    try {
+      return Response.json(JSON.parse((await this.sql(`set role service_role; select to_jsonb(public.${name}(${args.join(", ")}))`)) || "null"));
+    } catch (error) {
+      return Response.json({ code: "XX000", message: String((error as { stderr?: string }).stderr ?? error) }, { status: 400 });
+    }
+  }
 
   private async storage(url: URL, init: RequestInit): Promise<Response> {
     const path = url.pathname.replace(/^\/storage\/v1\/object\/(authenticated\/)?/, "");

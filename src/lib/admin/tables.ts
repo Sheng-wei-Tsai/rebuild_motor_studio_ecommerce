@@ -14,6 +14,13 @@ export type PasskeyRow = {
   rp_id: string; synced: boolean; name: string; added_by: "setup" | "invite" | "recovery";
   created_at: string; last_used_at: string | null; revoked_at: string | null;
 };
+export type CodeRow = {
+  id: string; kind: "setup" | "invite" | "recovery"; person_id: string; code_hash: string; locator: string | null; salt: string | null;
+  made_by: string | null; created_at: string; expires_at: string; used_at: string | null; revoked_at: string | null;
+};
+export type ChallengeRow = {
+  browser_hash: string; purpose: "sign_in" | "fresh" | "enrol"; challenge: string; session_id: string | null; code_id: string | null; expires_at: string; used_at: string | null;
+};
 export type AuditRow = { at: string; event: string; person_id: string | null; passkey_id: string | null; about: string | null };
 
 function desk<R extends object>(name: string, unique: Unique<R>): Table<R> {
@@ -31,4 +38,6 @@ function desk<R extends object>(name: string, unique: Unique<R>): Table<R> {
 export const people = desk<PersonRow>("admin_people", [["id"]]);
 export const passkeys = desk<PasskeyRow>("admin_passkeys", [["id"], ["credential_id"]]);
 export const sessions = desk<SessionRow>("admin_sessions", [["id"], ["token_hash"]]);
+export const codes = desk<CodeRow>("admin_codes", [["id"], ["locator"]]);
+export const challenges = desk<ChallengeRow>("admin_challenges", [["browser_hash"]]);
 export const audit = desk<AuditRow>("admin_audit", []);
