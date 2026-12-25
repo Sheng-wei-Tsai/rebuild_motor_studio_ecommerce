@@ -127,6 +127,7 @@ async function run(kind: string) {
   if (kind === "cold") {
     console.log("\n## Cold start, 1.6 Mbit/s with 150 ms delay\n\n| Page | Visit | Field ready | First result after a key | Loaded |\n| --- | --- | --: | --: | --: |");
     for (const [path, field, result] of [["/admin/quote", FIELD, ".qx-bike .qx-list button"], ["/admin/stock", STOCK, "button.partLine"]]) for (const visit of ["first", "second"]) {
+      if (visit === "first") await cdp.send("Network.clearBrowserCache"); // signing in has loaded shared files
       let bytes = 0;
       const count = (e: { encodedDataLength: number }) => { bytes += e.encodedDataLength; };
       cdp.on("Network.loadingFinished", count);
