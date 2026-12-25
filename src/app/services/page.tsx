@@ -1,3 +1,4 @@
+import { ServiceRail } from "@/components/ServiceRail";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -32,6 +33,7 @@ export default function ServicesPage() {
           </div>
         </div>
       </section>
+      <ServiceRail />
       {/* The whole chest with every drawer out: same order, same tools as on the home page. */}
       <div className="lacquer trays">
         {chestDrawers.map((d, i) => {
@@ -44,7 +46,7 @@ export default function ServicesPage() {
               <div className="tray-text">
                 <h2 id={`${d.id}-name`}>{d.name}</h2>
                 {d.services.map((s) => (
-                  <div className="tray-service" key={s.id}>
+                  <div className="tray-service" key={s.id} id={single ? undefined : s.id}>
                     {!single && <h3>{s.plainName}</h3>}
                     <p>{s.description}</p>
                     <p className="figures"><span>{s.duration}</span><span>{s.price}</span></p>

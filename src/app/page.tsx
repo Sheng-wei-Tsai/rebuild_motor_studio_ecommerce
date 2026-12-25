@@ -1,3 +1,4 @@
+import { ServiceRail } from "@/components/ServiceRail";
 import Image from "next/image";
 import Link from "next/link";
 import { ChestStage } from "@/components/chest/ChestStage";
@@ -106,6 +107,7 @@ export default function HomePage() {
           <li><Link className="front" href="/new">新車<small>三陽、光陽、山葉</small></Link></li>
         </ul>
       </section>
+      <ServiceRail />
       <GoogleReviewsSection />
     </>
   );
