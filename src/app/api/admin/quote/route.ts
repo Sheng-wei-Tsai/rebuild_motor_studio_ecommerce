@@ -1,27 +1,37 @@
-import { fail, json } from "@/lib/booking/http";
-import { readCatalog } from "@/lib/guides";
-import { checkAdmin } from "@/lib/journal/admin-auth";
-import { listBikes, listParts, type QuoteBike, type QuotePart } from "@/lib/quote";
+import { createHash } from "node:crypto";
+import { adminJson, forAdmin } from "@/lib/journal/admin-http";
+import { readPack } from "@/lib/parts-search/file";
+import type { Pack } from "@/lib/parts-search/pack";
 
-export type QuoteBikes = { ok: true; mode: string; bikes: QuoteBike[] };
-export type QuoteParts = { ok: true; parts: QuotePart[] };
+export type QuoteCatalog = { ok: true; catalog: Pack };
+
+// The file only changes with a deploy, so the answer is made once.
+let made: Promise<{ body: string; etag: string }> | null = null;
+function answer() {
+  made ??= readPack().then((catalog) => {
+    const body = JSON.stringify({ ok: true, catalog } satisfies QuoteCatalog);
+    return { body, etag: `"${createHash("sha256").update(body).digest("base64url").slice(0, 22)}"` };
+  });
+  made.catch(() => { made = null; });
+  return made;
+}
 
 /**
- * Reads the factory catalogue for the quote page: the bikes, or the part numbers of one bike.
+ * The whole factory catalogue for the quote page. The page keeps it under its content hash and asks
+ * here every time: signed in and unchanged is an empty 304, signed out is a 401. See parts-search/kept.ts.
  * There is no way to send a quote here: it stays in the shop's own browser.
  */
 export async function GET(request: Request) {
-  const auth = await checkAdmin(request);
-  if (!auth.ok) return fail(auth.error, auth.status, { mode: auth.mode });
-  try {
-    const { parts, seriesOf } = await readCatalog();
-    const query = new URL(request.url).searchParams;
-    const brand = query.get("brand"), model = query.get("model");
-    if (!brand && !model) return json({ ok: true, mode: auth.mode, bikes: listBikes(parts, seriesOf) } satisfies QuoteBikes);
-    const found = listParts(parts, brand ?? "", model ?? "");
-    return found.length ? json({ ok: true, parts: found } satisfies QuoteParts) : fail("not_found", 404);
-  } catch {
-    console.error("quote catalogue unavailable");
-    return fail("unavailable", 502);
-  }
+  return forAdmin(request, async () => {
+    try {
+      const { body, etag } = await answer();
+      const headers = { "cache-control": "private, no-store", etag };
+      // A proxy that compresses the answer may mark the hash as weak (W/).
+      const known = (request.headers.get("if-none-match") ?? "").split(",").some((tag) => tag.trim().replace(/^W\//, "") === etag);
+      return known ? new Response(null, { status: 304, headers }) : new Response(body, { headers: { ...headers, "content-type": "application/json" } });
+    } catch {
+      console.error("quote catalogue unavailable");
+      return adminJson({ ok: false, error: "unavailable" }, 502);
+    }
+  });
 }

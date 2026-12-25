@@ -27,16 +27,16 @@ body:has(.qx) .site-header {position:relative}
 .qx .qx-steps button {min-height:56px;padding:0 4px;font-size:18px;font-weight:800;border:2px solid var(--ink)}
 .qx .qx-steps button[aria-pressed=true] {background:var(--ink);color:#fff}
 
-.qx-search {display:flex;gap:8px;position:sticky;top:0;z-index:2;padding:8px 0;background:#f2f3f5}
-.qx .qx-search input {flex:1;min-height:60px;padding:0 16px;font-size:22px;font-weight:650;border:3px solid var(--ink);border-radius:8px}
-.qx .qx-search input::placeholder {color:#6c727a;font-weight:400}
-.qx .qx-search input::-webkit-search-cancel-button {display:none}
-.qx .qx-search button {min-height:60px;flex:none}
+.qx .ps-search input {flex:1;min-height:60px;padding:0 16px;font-size:22px;font-weight:650;border:3px solid var(--ink);border-radius:8px}
+.qx .ps-search input::placeholder {color:#6c727a;font-weight:400}
+.qx .ps-search button {min-height:60px;flex:none}
 .qx-brands {display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 18px}
 .qx .qx-brands button {min-height:60px;padding:0 4px;font-size:19px;font-weight:800;border:2px solid var(--ink)}
 .qx-groups {display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 18px}
 .qx .qx-groups button {padding:0 2px;font-weight:650;font-size:16px}
 .hub.qx .qx-count {font-weight:650;margin-bottom:10px}
+/* Two lines are kept free, so the list does not move while typing. */
+.hub.qx .qx-bike .qx-count {min-height:3.2em}
 .hub.qx .qx-warn {background:#fff;border:2px solid var(--ink);border-radius:6px;padding:12px 14px;margin-bottom:12px}
 
 .qx-list,.qx-lines {list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
@@ -49,12 +49,32 @@ body:has(.qx) .site-header {position:relative}
 .qx-list button[aria-current] span {color:#d5d8dc}
 .qx-ticks label {display:grid;grid-template-columns:34px minmax(0,1fr);gap:16px;align-items:center;min-height:84px;padding:12px 10px;cursor:pointer;touch-action:manipulation}
 .qx .qx-ticks input {width:34px;height:34px;min-height:0;margin:0;padding:0;accent-color:var(--ink)}
-.qx-ticks label:has(:checked) {background:#fff;box-shadow:inset 6px 0 var(--ink)}
+.qx-ticks li:has(:checked) {background:#fff;box-shadow:inset 6px 0 var(--ink)}
 .qx-ticks label:has(:focus-visible) {outline:3px solid #235cab;outline-offset:-3px}
 .qx-ticks span,.qx-name {display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
 .qx-ticks b,.qx-name b {font-size:19px;line-height:1.35}
 .qx-ticks em,.qx-name em {font:600 23px/1.2 var(--num);letter-spacing:.02em}
 .qx small {color:var(--mute);font-weight:400;font-size:14px}
+#qx-found {display:flow-root}
+.qx-hit {display:grid;grid-template-columns:minmax(0,1fr) 56px;align-items:stretch}
+.qx-list .qx-hit em {font:600 23px/1.2 var(--num);letter-spacing:.02em}
+.qx .qx-list .qx-star {display:grid;place-items:center;min-height:0;padding:0;font-size:26px;color:var(--mute)}
+.qx .qx-list .qx-star[aria-pressed=true] {color:#c91720}
+.qx .qx-list .qx-others {min-height:48px;padding:0 10px 10px 60px;font-size:15px;font-weight:400;color:var(--mute);text-decoration:underline;text-underline-offset:4px}
+.hub.qx p.qx-others {text-decoration:none;display:flex;align-items:center;min-height:48px;color:var(--mute)}
+.hub.qx .qx-names {padding:0 10px 16px 60px;overflow-wrap:anywhere}
+.qx .qx-sub {font-size:19px;margin:26px 0 10px}
+.qx-which {background:#fff;border-left:6px solid var(--ink);padding:14px 12px}
+.qx-which ul {list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.qx-which li {border:0}
+.qx .qx-list .qx-which button {min-height:56px;border:2px solid var(--ink);border-radius:6px;font-size:18px;font-weight:700;align-content:center}
+.qx-elsewhere {border:2px dashed #7d838a;border-radius:8px;padding:2px 16px 16px;margin:18px 0;background:#fff}
+.qx-elsewhere ul {list-style:none;margin:8px 0;padding:0}
+.qx-elsewhere li {padding:10px 0;border-top:1px solid var(--rule);overflow-wrap:anywhere}
+.qx-elsewhere em {font:600 20px/1.2 var(--num)}
+.qx-elsewhere span {display:block;font-size:15px;color:var(--mute)}
+.hub.qx .qx-device {display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;color:var(--mute);margin-top:16px}
+.qx .qx-device button {flex:none}
 .qx-none {border:2px dashed #7d838a;border-radius:8px;padding:18px;margin:16px 0;background:#fff}
 .qx-none strong {display:block;font-size:21px;margin-bottom:6px}
 .qx-none button {margin-top:14px}

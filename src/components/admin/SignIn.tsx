@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { forgetCatalog } from "@/lib/parts-search/kept";
 import { demoSignIn } from "./api";
 import { insideApp, outsideLink, provePasskey } from "./passkey";
 import "./signin.css";
@@ -25,6 +26,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void | Promise<void> 
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
+  useEffect(() => void forgetCatalog(), []); // signed out, run out or turned off: the parts catalogue leaves this phone
 
   async function signIn() {
     setBusy(true);
