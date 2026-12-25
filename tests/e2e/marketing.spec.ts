@@ -52,7 +52,7 @@ test("owner drafts replies, copies them and builds a Google Maps link", async ({
   await page.goto("/admin");
   await expect(page.locator('a[href="/admin/marketing"]')).toBeVisible();
   await page.goto("/admin/marketing");
-  await page.getByRole("button", { name: "示範登入" }).click();
+  await page.getByRole("button", { name: "以示範模式登入" }).click();
   await expect(page.getByRole("heading", { name: "Google 地圖評價串接狀態" })).toBeVisible();
   await expect(page.getByText("尚未連線，官網只顯示前往 Google 地圖的按鈕")).toBeVisible();
 

@@ -17,15 +17,16 @@ describe("demo gate", () => {
       expect(demoEnabled(env), JSON.stringify(env)).toBe(false);
   });
 
-  it("opens a non-production deployment only for the exact value true", () => {
-    expect(demoEnabled({ NODE_ENV: "production", DEMO_PAGES_ENABLED: "true" })).toBe(true);
-    for (const value of ["1", "TRUE", "yes", "false", "\"true\"", "treu"])
-      for (const NODE_ENV of ["production", "development"])
-        expect(demoEnabled({ NODE_ENV, DEMO_PAGES_ENABLED: value }), `${NODE_ENV} ${value}`).toBe(false);
+  it("no setting opens it in a production build, preview deployments included", () => {
+    for (const VERCEL_ENV of ["production", "preview", "development", undefined])
+      expect(demoEnabled({ NODE_ENV: "production", VERCEL_ENV, DEMO_PAGES_ENABLED: "true" }), VERCEL_ENV).toBe(false);
+    // The value written into the build decides, whatever the server's environment says later.
+    vi.stubEnv("NODE_ENV", "production");
+    expect(demoEnabled({ NODE_ENV: "development", DEMO_PAGES_ENABLED: "true" })).toBe(false);
   });
 
-  it("never opens on the live Vercel deployment", () => {
-    expect(demoEnabled({ NODE_ENV: "production", VERCEL_ENV: "production", DEMO_PAGES_ENABLED: "true" })).toBe(false);
+  it("closes in development for anything but true", () => {
+    for (const value of ["1", "TRUE", "yes", "false", "\"true\"", "treu"]) expect(demoEnabled({ NODE_ENV: "development", DEMO_PAGES_ENABLED: value }), value).toBe(false);
   });
 
   it("answers 404 from every demo API handler while closed", async () => {

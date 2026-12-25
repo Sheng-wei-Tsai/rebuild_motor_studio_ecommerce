@@ -21,6 +21,7 @@
     "transform": "tsx scripts/transform-to-schema.ts",
     "seed:db": "tsx scripts/seed-supabase.ts --from-memory",
     "seed:db:files": "tsx scripts/seed-supabase.ts --from-files",
+    "admin:setup": "tsx --env-file-if-exists=.env.local scripts/admin-setup-code.ts",
     "env:pull": "vercel env pull .env.local --yes",
     "env:list": "vercel env ls",
     "env:sync": "bash scripts/sync-env.sh",
@@ -28,6 +29,8 @@
     "db:diff": "supabase db diff --linked"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "@supabase/supabase-js": "^2.105.0",
     "heic-decode": "^2.1.0",
     "jsqr": "^1.4.0",

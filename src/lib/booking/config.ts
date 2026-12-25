@@ -1,4 +1,4 @@
-import { adminMode } from "@/lib/journal/admin-auth";
+import { adminReady } from "@/lib/admin/config";
 
 export type BookingIntake = { open: true; capacity: number; retentionDays: number } | { open: false };
 
@@ -18,7 +18,7 @@ export function bookingIntake(): BookingIntake {
   const capacity = positive(env.BOOKING_SLOT_CAPACITY, 50);
   const days = retentionDays();
   if (env.BOOKING_ONLINE_ENABLED?.trim() !== "true" || !capacity || !days) return { open: false };
-  if (env.NODE_ENV === "production" && !(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && env.CRON_SECRET && adminMode() === "token"))
+  if (env.NODE_ENV === "production" && !(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && env.CRON_SECRET && adminReady()))
     return { open: false };
   return { open: true, capacity, retentionDays: days };
 }

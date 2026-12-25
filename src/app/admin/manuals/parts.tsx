@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { ManualsData } from "@/app/api/admin/manuals/route";
+import { adminFetch } from "@/components/admin/api";
 import { manualRef, manualRefLine, pageUrl, shopManualRef, type ManualRef } from "@/lib/manuals/ref";
 import { findFaults, squash } from "@/lib/manuals/search";
 import type { Model, ShopManual } from "@/lib/manuals/types";
@@ -11,7 +12,7 @@ export type DeskState = ManualsData["states"][number];
 export type Tools = { data: ManualsData; sources: Map<string, DeskSource>; states: Map<string, DeskState>; refresh: () => Promise<void> };
 
 export const post = (url: string, body: unknown) =>
-  fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
+  adminFetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 export const day = (iso: string) => new Date(iso).toLocaleDateString("zh-TW", { timeZone: "Asia/Taipei" });
 

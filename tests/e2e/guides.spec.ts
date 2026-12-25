@@ -87,7 +87,7 @@ test("a journal post links to its related guide and back", async ({ page }) => {
 test("owner console copies IG, Google and Threads text in one click", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/admin/journal");
-  await page.getByRole("button", { name: "示範登入" }).click();
+  await page.getByRole("button", { name: "以示範模式登入" }).click();
   await page.locator(".jadmin-list button").filter({ hasText: "偉士牌" }).first().click();
   const editor = page.getByRole("region", { name: "草稿內容" });
   const clipboard = () => page.evaluate(() => navigator.clipboard.readText());

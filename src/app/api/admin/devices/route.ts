@@ -12,11 +12,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as { action?: unknown; id?: unknown } | null;
-  if (body?.action !== "link" && body?.action !== "revoke") return adminJson({ error: "bad request" }, 400);
+  const action = body?.action === "revoke" ? "revoke" : "link";
   return forAdmin(request, async () => {
-    if (body.action === "revoke") return { ok: await revokeDevice(String(body.id ?? "")), devices: await listDevices() };
+    if (body?.action !== action) return adminJson({ error: "bad request" }, 400);
+    if (action === "revoke") return { ok: await revokeDevice(String(body.id ?? "")), devices: await listDevices() };
     const { token, code, minutes } = await createLoginLink();
     const link = `${siteUrl()}/post#login=${token}`;
     return { link, code, minutes, qr: await QRCode.toDataURL(link, { width: 480, margin: 2, errorCorrectionLevel: "M" }) };
-  });
+  }, { fresh: true, log: `posting_phone.${action}` });
 }

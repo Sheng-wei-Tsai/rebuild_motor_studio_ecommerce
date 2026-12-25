@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { POST as journalPost } from "@/app/api/admin/journal/route";
 import { GET as marketingGet } from "@/app/api/admin/marketing/route";
 import { POST as replyPost } from "@/app/api/admin/review-reply/route";
 import { POST as eventPost } from "@/app/api/marketing/event/route";
@@ -15,17 +14,17 @@ import { getGoogleReviews, resetGoogleReviewsCache } from "@/lib/marketing/googl
 import { INCENTIVE_PATTERN, generateReviewReply } from "@/lib/marketing/review-reply";
 import { CHANNELS, EVENTS, buildUtmUrl, normalizeChannel } from "@/lib/marketing/utm";
 import { buildLocalBusinessSchema } from "@/lib/seo";
+import { adminHeaders } from "../fixtures/admin";
 
 const BASE = "https://haofada.test";
 const PLACE = "place-for-tests";
 const apiKey = randomBytes(12).toString("hex");
-const adminKey = randomBytes(12).toString("hex");
 const PRICE = /NT\s?\$|\$\s?\d|\d\s*(元|塊)/;
 
 beforeEach(() => {
   for (const key of [
     "GOOGLE_PLACES_ID", "GOOGLE_PLACES_API_KEY", "GOOGLE_REVIEW_URL", "GOOGLE_MAPS_URL",
-    "GEMINI_API_KEY", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "JOURNAL_ADMIN_TOKEN",
+    "GEMINI_API_KEY", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY",
   ]) vi.stubEnv(key, "");
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", BASE);
   resetGoogleReviewsCache();
@@ -310,7 +309,7 @@ describe("owner marketing API", () => {
   const input = { rating: 5, reviewText: "很好" };
   const reply = (body: unknown, headers?: Record<string, string>) => replyPost(request("/api/admin/review-reply", body, headers));
 
-  it("answers 401 without a session and 503 in production without a token", async () => {
+  it("answers 401 without a session and 503 in production without the sign-in set up", async () => {
     expect((await reply(input)).status).toBe(401);
     expect((await marketingGet(request("/api/admin/marketing"))).status).toBe(401);
     vi.stubEnv("NODE_ENV", "production");
@@ -318,10 +317,9 @@ describe("owner marketing API", () => {
     expect((await marketingGet(request("/api/admin/marketing"))).status).toBe(503);
   });
 
-  it("accepts the journal token, validates input and never returns the API key", async () => {
-    vi.stubEnv("JOURNAL_ADMIN_TOKEN", adminKey);
+  it("answers the signed-in owner, validates input and never returns the API key", async () => {
     vi.stubEnv("GOOGLE_PLACES_API_KEY", apiKey);
-    const auth = { authorization: `Bearer ${adminKey}` };
+    const auth = await adminHeaders();
     expect((await reply(input, { authorization: "Bearer wrong" })).status).toBe(401);
     const ok = await reply(input, auth);
     expect(ok.status).toBe(200);
@@ -336,8 +334,7 @@ describe("owner marketing API", () => {
   });
 
   it("requires same-origin for cookie sessions", async () => {
-    const login = await journalPost(request("/api/admin/journal", { action: "login", demo: true }));
-    const cookie = login.headers.get("set-cookie")!.split(";")[0];
+    const { cookie } = await adminHeaders();
     expect((await reply(input, { cookie })).status).toBe(200);
     expect((await reply(input, { cookie, origin: "https://evil.test" })).status).toBe(403);
   });

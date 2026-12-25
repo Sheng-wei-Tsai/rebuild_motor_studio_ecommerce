@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { SignIn } from "@/components/admin/SignIn";
+import { adminFetch, signOut } from "@/components/admin/api";
 import { buildGbpPost, buildThreadsPost } from "@/lib/journal/copywriter";
 import type { JournalDraft } from "@/lib/journal/types";
 import { shrink } from "@/app/post/upload";
@@ -9,11 +11,10 @@ import "./journal-admin.css";
 
 /** `seen`: fingerprint of the photos on screen. Publishing sends it back. */
 type Listed = JournalDraft & { seen: string };
-type Mode = "token" | "demo" | "unavailable";
+type Mode = "passkey" | "demo" | "unavailable";
 type Load =
   | { state: "loading" }
-  | { state: "login"; mode: Mode }
-  | { state: "unavailable" }
+  | { state: "login" }
   | { state: "ready"; mode: Mode; storage: string; instagram: boolean; drafts: Listed[]; igErrors: Record<string, string> };
 
 const statusName: Record<JournalDraft["status"], string> = {
@@ -38,11 +39,10 @@ const sourceName: Record<JournalDraft["source"], string> = {
 };
 
 async function api(method: string, body?: unknown) {
-  const res = await fetch("/api/admin/journal", {
+  const res = await adminFetch("/api/admin/journal", {
     method,
     headers: body ? { "content-type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
-    cache: "no-store",
   });
   const data = await res.json().catch(() => ({}));
   return { res, data };
@@ -65,8 +65,7 @@ export function JournalAdmin({ focus, bookingUrl }: { focus?: string; bookingUrl
 
   const refresh = useCallback(async () => {
     const { res, data } = await api("GET");
-    if (res.status === 503) return setLoad({ state: "unavailable" });
-    if (res.status === 401) return setLoad({ state: "login", mode: data.mode });
+    if (res.status === 503 || res.status === 401) return setLoad({ state: "login" });
     setLoad({ state: "ready", mode: data.mode, storage: data.storage, instagram: data.instagram, drafts: data.drafts, igErrors: data.igErrors });
   }, []);
 
@@ -93,12 +92,8 @@ export function JournalAdmin({ focus, bookingUrl }: { focus?: string; bookingUrl
     return data;
   }
 
-  async function login(e: FormEvent<HTMLFormElement>, demo: boolean) {
-    e.preventDefault();
-    const token = new FormData(e.currentTarget).get("token");
-    const { res } = await api("POST", demo ? { action: "login", demo: true } : { action: "login", token });
-    if (!res.ok) return setProblem("登入失敗，請確認權杖。");
-    setProblem("");
+  async function logout() {
+    setProblem((await signOut()) ? "" : "登出失敗，請再試一次。");
     await refresh();
   }
 
@@ -109,38 +104,12 @@ export function JournalAdmin({ focus, bookingUrl }: { focus?: string; bookingUrl
       </div>
     );
 
-  if (load.state === "unavailable")
-    return (
-      <div className="hub container">
-        <div className="stamp">JOURNAL DESK</div>
-        <h1>維修日誌後台</h1>
-        <p className="notice">正式環境尚未設定 JOURNAL_ADMIN_TOKEN，後台已停用。設定方式見 docs/line-journal-setup.md。</p>
-      </div>
-    );
-
   if (load.state === "login")
     return (
       <div className="hub container jadmin-login">
         <div className="stamp">JOURNAL DESK　/　店主登入</div>
         <h1>維修日誌後台</h1>
-        {load.mode === "token" ? (
-          <form onSubmit={(e) => login(e, false)}>
-            <label>
-              管理權杖（JOURNAL_ADMIN_TOKEN）
-              <input name="token" type="password" autoComplete="current-password" required />
-            </label>
-            <button className="primary" type="submit">
-              登入
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={(e) => login(e, true)}>
-            <p>本機／示範環境未設定 JOURNAL_ADMIN_TOKEN。示範登入只在非正式環境有效，資料存在伺服器記憶體。</p>
-            <button className="primary" type="submit">
-              示範登入
-            </button>
-          </form>
-        )}
+        <SignIn onSignedIn={refresh} />
         {problem && <p className="jadmin-problem" role="alert">{problem}</p>}
       </div>
     );
@@ -155,7 +124,7 @@ export function JournalAdmin({ focus, bookingUrl }: { focus?: string; bookingUrl
             看官網日誌 →
           </Link>
           <Link href="/admin/vehicles">二手車、新車、手機登入</Link>
-          <button type="button" onClick={() => act({ action: "logout" }, "已登出")}>
+          <button type="button" onClick={logout}>
             登出
           </button>
         </div>

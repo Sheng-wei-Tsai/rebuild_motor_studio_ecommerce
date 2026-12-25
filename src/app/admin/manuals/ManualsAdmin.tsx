@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { SignIn } from "@/components/admin/SignIn";
+import { signOut } from "@/components/admin/api";
 import type { ManualsData } from "@/app/api/admin/manuals/route";
 import { findModels, groupBy, JOBS, parseQuery, squash } from "@/lib/manuals/search";
 import type { JobId } from "@/lib/manuals/types";
 import { ModelSheet } from "./ModelSheet";
-import { FaultList, outdated, post, ShopManuals, SourceReview, type Tools } from "./parts";
+import { FaultList, outdated, ShopManuals, SourceReview, type Tools } from "./parts";
 import "../journal/journal-admin.css";
 import "./manuals.css";
 
-type Load = { state: "loading" | "error" | "unavailable" } | { state: "login"; mode: string } | { state: "ready"; data: ManualsData };
+type Load = { state: "loading" | "error" | "login" } | { state: "ready"; data: ManualsData };
 
 export function ManualsAdmin() {
   const [load, setLoad] = useState<Load>({ state: "loading" });
@@ -21,8 +23,7 @@ export function ManualsAdmin() {
     try {
       const res = await fetch("/api/admin/manuals", { cache: "no-store" });
       const data = await res.json();
-      if (res.status === 503) return setLoad({ state: "unavailable" });
-      if (res.status === 401) return setLoad({ state: "login", mode: data.mode });
+      if (res.status === 503 || res.status === 401) return setLoad({ state: "login" });
       setLoad(res.ok ? { state: "ready", data } : { state: "error" });
     } catch {
       setLoad({ state: "error" });
@@ -35,14 +36,12 @@ export function ManualsAdmin() {
     void refresh();
   }, [refresh]);
 
-  // Same session as /admin/journal.
-  async function session(body: Record<string, unknown>) {
-    const res = await post("/api/admin/journal", body).catch(() => null);
-    setProblem(res?.ok ? "" : body.action === "login" ? "登入失敗，請確認權杖。" : "登出失敗，請再試一次。");
-    if (res?.ok) await refresh();
+  async function logout() {
+    setProblem((await signOut()) ? "" : "登出失敗，請再試一次。");
+    await refresh();
   }
 
-  if (load.state === "ready") return <Desk data={load.data} refresh={refresh} logout={() => session({ action: "logout" })} problem={problem} />;
+  if (load.state === "ready") return <Desk data={load.data} refresh={refresh} logout={logout} problem={problem} />;
 
   return (
     <div className="hub container jadmin-login">
@@ -50,20 +49,8 @@ export function ManualsAdmin() {
       <h1>原廠手冊查詢</h1>
       {problem ? <p className="jadmin-problem" role="alert">{problem}</p> : null}
       {load.state === "loading" ? <p>讀取中…</p> : null}
-      {load.state === "unavailable" ? <p className="jadmin-problem">後台尚未設定登入權杖，無法使用。請先設定 JOURNAL_ADMIN_TOKEN。</p> : null}
       {load.state === "error" ? <><p className="jadmin-problem">讀取失敗。</p><button type="button" onClick={refresh}>再試一次</button></> : null}
-      {load.state === "login" && load.mode === "demo" ? (
-        <button type="button" className="primary" onClick={() => session({ action: "login", demo: true })}>以示範模式登入</button>
-      ) : null}
-      {load.state === "login" && load.mode === "token" ? (
-        <form onSubmit={(e: FormEvent<HTMLFormElement>) => {
-          e.preventDefault();
-          void session({ action: "login", token: String(new FormData(e.currentTarget).get("token") ?? "") });
-        }}>
-          <label>店主權杖<input name="token" type="password" autoComplete="current-password" required /></label>
-          <button type="submit" className="primary">登入</button>
-        </form>
-      ) : null}
+      {load.state === "login" ? <SignIn onSignedIn={refresh} /> : null}
     </div>
   );
 }

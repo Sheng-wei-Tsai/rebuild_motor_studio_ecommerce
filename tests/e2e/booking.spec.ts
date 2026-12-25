@@ -89,7 +89,7 @@ test.describe("online intake", () => {
     expect.poll(async () => (await (await request.get("/booking")).text()).includes("送出預約需求"), { timeout: 30_000 }).toBe(open);
 
   const write = (enabled: boolean) => {
-    const blank = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "LINE_CHANNEL_ACCESS_TOKEN", "LINE_CHANNEL_SECRET", "LINE_OWNER_USER_IDS", "JOURNAL_ADMIN_TOKEN"];
+    const blank = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "LINE_CHANNEL_ACCESS_TOKEN", "LINE_CHANNEL_SECRET", "LINE_OWNER_USER_IDS", "ADMIN_RP_ID", "ADMIN_ORIGIN"];
     writeFileSync(envFile, [`BOOKING_ONLINE_ENABLED=${enabled}`, "BOOKING_SLOT_CAPACITY=1", "BOOKING_RETENTION_DAYS=30", ...blank.map((k) => `${k}=`), ""].join("\n"));
   };
 
