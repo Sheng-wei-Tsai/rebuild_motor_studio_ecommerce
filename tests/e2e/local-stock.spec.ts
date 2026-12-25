@@ -191,6 +191,15 @@ test("owner compares offers and replenishes to target", async ({
       path: "test-results/" + name + "-" + (mobile ? "390" : "1440") + ".png",
     });
   await shot("restock");
+  // A work order for another bike must not leave the part to be bought without its rows.
+  const orders = page.getByLabel("未結工單");
+  await orders.selectOption("OLD-" + info.project.name);
+  await click("比價與進貨");
+  await expect(dialog.locator(".offers strong").first()).toContainText(
+    "測試乙行",
+  );
+  await dialog.getByRole("button", { name: "關閉" }).click();
+  await expect(orders).toHaveValue("");
   await click("比價與進貨");
   await expect(dialog.locator(".offers strong").first()).toContainText(
     "測試乙行",

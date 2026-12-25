@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { QuoteCatalog } from "@/app/api/admin/quote/route";
+import { askCatalog, forgetCatalog } from "@/lib/parts-search/kept";
 import { openCatalog, type Catalog } from "@/lib/parts-search/search";
 import { QuoteDesk } from "./QuoteDesk";
 import "../journal/journal-admin.css";
@@ -18,23 +18,21 @@ export function QuoteAdmin() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const version = useRef<string | null>(null);
 
-  /** Asks the server every time. The browser sends the hash it has, and an unchanged catalogue is not sent again. */
+  /** `quiet` checks again behind an open quote, which stays open whatever the answer is. */
   const refresh = useCallback(async (quiet = false) => {
     try {
-      const res = await fetch("/api/admin/quote");
-      if (res.status === 401 || res.status === 503) {
+      const { status, tag, read } = await askCatalog();
+      if (status === 401 || status === 503) {
         version.current = null;
         setCatalog(null);
       }
-      // `quiet` checks again behind an open quote, which stays open whatever the answer is.
-      if (res.status === 503) return quiet ? undefined : setLoad({ state: "unavailable" });
-      if (!res.ok && res.status !== 401) return quiet ? undefined : setLoad({ state: "error" });
-      const tag = res.headers.get("etag");
-      if (quiet && res.ok && tag && tag === version.current) return;
-      const data = await res.json();
-      if (res.status === 401) return quiet ? undefined : setLoad({ state: "login", mode: data.mode });
+      if (status === 503) return quiet ? undefined : setLoad({ state: "unavailable" });
+      if (status !== 200 && status !== 401) return quiet ? undefined : setLoad({ state: "error" });
+      if (quiet && (status === 401 || (tag && tag === version.current))) return;
+      const data = await read();
+      if (status === 401) return setLoad({ state: "login", mode: data.mode });
       version.current = tag;
-      setCatalog(openCatalog((data as QuoteCatalog).catalog));
+      setCatalog(openCatalog(data.catalog));
       setLoad({ state: "ready", mode: data.mode });
     } catch {
       if (!quiet) setLoad({ state: "error" });
@@ -65,6 +63,7 @@ export function QuoteAdmin() {
     const res = await fetch("/api/admin/journal", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store" }).catch(() => null);
     setProblem(res?.ok ? "" : body.action === "login" ? "登入失敗，請確認權杖。" : "登出失敗，請再試一次。");
     if (!res?.ok) return;
+    if (body.action === "logout") await forgetCatalog();
     // Signing in again behind an open quote must never close it.
     await refresh(ready && body.action === "login");
   }

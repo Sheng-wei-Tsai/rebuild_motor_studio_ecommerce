@@ -188,10 +188,10 @@ describe("/api/admin/quote", () => {
     expect((await get()).status).toBe(503);
   });
 
-  it("returns the catalogue without a price, to be kept privately and checked every time", async () => {
+  it("returns the catalogue without a price, and an empty 304 for the hash the page already has", async () => {
     const res = await get();
     expect(res.status).toBe(200);
-    expect(res.headers.get("cache-control")).toBe("private, no-cache");
+    expect(res.headers.get("cache-control")).toContain("no-store");
     const text = await res.text();
     expect(text).not.toMatch(/price|cost|NT\$|"qty"/i);
     expect(JSON.parse(text).catalog).toEqual(await readPack());

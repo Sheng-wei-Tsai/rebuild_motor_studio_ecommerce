@@ -1,9 +1,9 @@
 "use client";
 
-import { startTransition, useMemo, useState, type ReactNode } from "react";
+import { memo, startTransition, useCallback, useMemo, useState, type ReactNode } from "react";
 import { countWord, orderBy, shopUse, topUses } from "@/lib/parts-search/habits";
 import { listingsFor, marks, search, withNumber, type Catalog, type Term } from "@/lib/parts-search/search";
-import { FIRST_ROWS, hitKeys, Marked, More, MORE_ROWS, SearchBox } from "@/lib/parts-search/SearchBox";
+import { FIRST_ROWS, hitKeys, Marked, More, MORE_ROWS, SearchBox, useSteady } from "@/lib/parts-search/SearchBox";
 import { changeHabits, habitsNow, useHabits } from "@/lib/parts-search/useHabits";
 import { bikeKey, bikeName, BRANDS, findBikes, GENERATION, groupRanks, namedBikes, PART_GROUPS, withoutGeneration, type QuoteBike, type QuoteBrand } from "@/lib/quote";
 import { Star, toListStart } from "./shared";
@@ -44,21 +44,21 @@ export function FindBike({ catalog, bikes, chosen, choose, choosePart, labourOnl
   const found = useMemo(() => (!typing && !brand ? [] : (nParts ? namedBikes : findBikes)(bikes, typed, brand)), [bikes, typed, brand, typing, nParts]);
 
   /** The bikes a part is listed for: the chosen one first, then those that were typed. */
-  const bikesFor = (id: number, terms: Term[]) => {
+  const bikesFor = useCallback((id: number, terms: Term[]) => {
     const all = [...new Set(listingsFor(catalog, id, terms).rows.map((l) => bikeAt.get(l.place.id)!))];
     const mine = all.find((b) => bikeKey(b) === chosen);
     return mine ? [mine, ...all.filter((b) => b !== mine)] : all;
-  };
-  const pick = (id: number) => {
-    const list = bikesFor(id, parts?.terms ?? []);
+  }, [catalog, bikeAt, chosen]);
+  const pick = useSteady((id: number, list: QuoteBike[]) => {
     if (list.length === 1) choosePart(id, list[0], typed);
     else setLook((l) => ({ ...l, open: l.open === id ? -1 : id }));
-  };
+  });
+  const take = useSteady((id: number, bike: QuoteBike) => choosePart(id, bike, typed));
   const { pins } = useHabits();
   // Rows keep their place in the list as key: a new search changes their text instead of building new ones.
   const row = (id: number, terms: Term[], i: number) => (
-    <PartHit key={i} id={id} pinned={pins.includes(catalog.parts[id].key)} catalog={catalog} words={terms.length ? words : NONE} open={open === id} bikes={bikesFor(id, terms)} chosen={chosen}
-      pick={() => pick(id)} choose={(b) => choosePart(id, b, typed)} />
+    <PartHit key={i} id={id} catalog={catalog} terms={terms} words={terms.length ? words : NONE} open={open === id} pinned={pins.includes(catalog.parts[id].key)}
+      bikesFor={bikesFor} chosen={chosen} pick={pick} take={take} />
   );
   const also = parts?.terms.flatMap((t) => t.also) ?? [];
 
@@ -112,7 +112,7 @@ export function FindBike({ catalog, bikes, chosen, choose, choosePart, labourOnl
             </ul>
           </>
         ) : null}
-        {typing || brand ? null : <Common catalog={catalog} say={type} row={(id, i) => row(id, [], i)} />}
+        {typing || brand ? null : <Common catalog={catalog} say={type} row={(id, i) => row(id, NO_TERMS, i)} />}
       </div>
       {(typing || brand) && !found.length && !nParts ? (
         <div className="qx-none">
@@ -126,6 +126,7 @@ export function FindBike({ catalog, bikes, chosen, choose, choosePart, labourOnl
 }
 
 const NONE: string[] = [];
+const NO_TERMS: Term[] = [];
 
 /** Before anything is typed: the words and parts this shop uses most, from this device. */
 function Common({ catalog, say, row }: { catalog: Catalog; say: (word: string) => void; row: (id: number, i: number) => ReactNode }) {
@@ -160,15 +161,17 @@ function Common({ catalog, say, row }: { catalog: Catalog; say: (word: string) =
 }
 
 type HitProps = {
-  id: number; catalog: Catalog; words: string[]; open: boolean; pinned: boolean; bikes: QuoteBike[]; chosen: string;
-  pick: () => void; choose: (b: QuoteBike) => void;
+  id: number; catalog: Catalog; terms: Term[]; words: string[]; open: boolean; pinned: boolean; chosen: string;
+  bikesFor: (id: number, terms: Term[]) => QuoteBike[];
+  pick: (id: number, bikes: QuoteBike[]) => void; take: (id: number, bike: QuoteBike) => void;
 };
-function PartHit({ id, catalog, words, open, pinned, bikes, chosen, pick, choose }: HitProps) {
+const PartHit = memo(function PartHit({ id, catalog, terms, words, open, pinned, bikesFor, chosen, pick, take }: HitProps) {
   const part = catalog.parts[id];
+  const bikes = bikesFor(id, terms);
   return (
     <li>
       <div className="qx-hit">
-        <button type="button" data-hit="" aria-expanded={bikes.length > 1 ? open : undefined} onClick={pick}>
+        <button type="button" data-hit="" aria-expanded={bikes.length > 1 ? open : undefined} onClick={() => pick(id, bikes)}>
           <b><Marked text={part.item} words={words} /></b>
           <em><Marked text={part.partNo} words={words} /></em>
           <span>{listed(bikes)}</span>
@@ -180,14 +183,14 @@ function PartHit({ id, catalog, words, open, pinned, bikes, chosen, pick, choose
           <p>哪一台？只有這 {bikes.length} 款的原廠資料列了這個料號。</p>
           <ul>
             {bikes.map((b) => (
-              <li key={bikeKey(b)}><button type="button" data-hit="" onClick={() => choose(b)}>{bikeName(b)}{bikeKey(b) === chosen ? "（目前這台）" : ""}</button></li>
+              <li key={bikeKey(b)}><button type="button" data-hit="" onClick={() => take(id, b)}>{bikeName(b)}{bikeKey(b) === chosen ? "（目前這台）" : ""}</button></li>
             ))}
           </ul>
         </div>
       ) : null}
     </li>
   );
-}
+});
 
 /** Which bikes the factory lists a part for, short enough for one row. */
 export function listed(bikes: { brand: string; model: string; series: string }[]) {

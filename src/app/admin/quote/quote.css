@@ -55,6 +55,7 @@ body:has(.qx) .site-header {position:relative}
 .qx-ticks b,.qx-name b {font-size:19px;line-height:1.35}
 .qx-ticks em,.qx-name em {font:600 23px/1.2 var(--num);letter-spacing:.02em}
 .qx small {color:var(--mute);font-weight:400;font-size:14px}
+#qx-found {display:flow-root}
 .qx-hit {display:grid;grid-template-columns:minmax(0,1fr) 56px;align-items:stretch}
 .qx-list .qx-hit em {font:600 23px/1.2 var(--num);letter-spacing:.02em}
 .qx .qx-list .qx-star {display:grid;place-items:center;min-height:0;padding:0;font-size:26px;color:var(--mute)}
