@@ -227,6 +227,64 @@ function contract(make: () => BookingStore, shift: (id: string, days: number) =>
     expect(visitIds((await store.list()).bookings)).toEqual([other.booking!.id]);
     expect(await store.load(dayA.isoDate, dayA.isoDate)).toEqual([{ date: dayA.isoDate, time: "13:30", held: 1 }]);
   });
+
+  it("corrects name and phone on every visit, only as seen, and leaves the rest alone", async () => {
+    const a = await create({ note: "marker" });
+    const b = await create({ time: "11:00", phone: "+886-900-000-000", name: "測試乙" });
+    const other = await create({ time: "13:30", phone: "0900000009" });
+    const to = { name: "測試'甲", phone: "0900-000-007" };
+    for (const seen of [0, 1, 3]) expect(await store.correctCustomer(a.booking!.id, seen, to)).toEqual({ result: "changed" });
+    expect((await store.customer(a.booking!.id)).map((v) => v.name).sort()).toEqual(["測試", "測試乙"].sort());
+    expect(await store.correctCustomer(a.booking!.id, 2, to)).toEqual({ result: "ok" });
+    const now = await store.customer(b.booking!.id);
+    expect(visitIds(now)).toEqual([a.booking!.id, b.booking!.id].sort());
+    // rev is the customer's own count: buttons already sent to LINE keep working.
+    for (const v of now) expect(v).toMatchObject({ ...to, rev: 1, model: "Sample 125", status: "pending" });
+    expect((await store.view(a.tokenHash))?.id).toBe(a.booking!.id);
+    expect((await store.search("0900000000")).customers).toEqual([]);
+    expect((await store.customer(other.booking!.id))[0]).toMatchObject({ name: "測試", phone: "0900000009" });
+    // The same number in another spelling is no other customer.
+    expect(await store.correctCustomer(a.booking!.id, 2, { ...to, phone: "+886 900 000 007" })).toEqual({ result: "ok" });
+    expect((await store.correctCustomer(randomUUID(), 0, to)).result).toBe("not_found");
+    await store.erase(other.booking!.id, 1);
+    expect((await store.correctCustomer(other.booking!.id, 1, to)).result).toBe("not_found");
+    expect((await store.correctVisit(other.booking!.id, 1, { model: "Sample", note: "" })).result).toBe("not_found");
+  });
+
+  it("joins two customers only after the shop agreed to exactly that", async () => {
+    const mine = await create();
+    await create({ time: "11:00", phone: "+886 900 000 009", name: "測試乙" });
+    const to = { name: "測試甲", phone: "0900000009" };
+    const id = mine.booking!.id;
+    expect(await store.correctCustomer(id, 1, to)).toEqual({ result: "joins", others: 1, names: ["測試乙"] });
+    expect((await store.customer(id))[0]).toMatchObject({ name: "測試", phone: "0900000000" });
+    // One more visit arrived while the shop was reading the question.
+    await create({ time: "13:30", phone: "0900000009", name: "測試乙" });
+    expect(await store.correctCustomer(id, 1, to, 1)).toEqual({ result: "joins", others: 2, names: ["測試乙"] });
+    expect(await store.customer(id)).toHaveLength(1);
+    expect(await store.correctCustomer(id, 1, to, 2)).toEqual({ result: "ok" });
+    // The other customer's visits keep their name.
+    expect((await store.customer(id)).map((v) => v.name).sort()).toEqual(["測試乙", "測試乙", "測試甲"].sort());
+  });
+
+  it("corrects bike and note of one visit only", async () => {
+    const a = await create({ note: "old" });
+    const b = await create({ time: "11:00", note: "stays" });
+    expect(await store.correctVisit(a.booking!.id, 1, { model: "Other 150", note: "" })).toEqual({ result: "changed" });
+    expect(await store.correctVisit(a.booking!.id, 2, { model: "Other 150", note: "" })).toEqual({ result: "ok" });
+    const all = await store.customer(a.booking!.id);
+    expect(all.find((v) => v.id === a.booking!.id)).toMatchObject({ model: "Other 150", note: "", name: "測試", rev: 1 });
+    expect(all.find((v) => v.id === b.booking!.id)).toMatchObject({ model: "Sample 125", note: "stays" });
+  });
+
+  it("lets only one of two corrections take the same number unasked", async () => {
+    for (let round = 0; round < 3; round++) {
+      await reset();
+      const made = await Promise.all(["10:00", "11:00", "13:30"].map((time, n) => create({ time, phone: `090000000${n}` })));
+      const results = await Promise.all(made.map((m) => store.correctCustomer(m.booking!.id, 1, { name: "測試甲", phone: "0900000009" })));
+      expect(results.map((r) => r.result).sort()).toEqual(["joins", "joins", "ok"]);
+    }
+  });
 }
 
 describe("memory booking store", () => {
@@ -292,7 +350,7 @@ describe.skipIf(!bin)("005 and 010 on Postgres", () => {
 
   it("denies anon and authenticated every read, write and function", async () => {
     const functions = (await psql("select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'booking%'")).split("\n");
-    expect(functions.length).toBeGreaterThanOrEqual(16);
+    expect(functions.length).toBeGreaterThanOrEqual(18);
     expect(await psql("select relrowsecurity from pg_class where oid = 'public.bookings'::regclass")).toBe("t");
     for (const role of ["anon", "authenticated"]) {
       for (const sql of ["select * from public.bookings", "insert into public.bookings default values", "update public.bookings set rev = 2", "delete from public.bookings", "select public.booking_admin_list()", "select public.booking_search('[]')"])
@@ -305,6 +363,38 @@ describe.skipIf(!bin)("005 and 010 on Postgres", () => {
     expect(await psql("set role anon; select count(*) from public.bookings")).toBe("0");
     await psql(`revoke select on public.bookings from anon`);
   });
+
+  /** Starts `second` while `first` has done its work but not committed it. */
+  const overlap = async (first: string, second: string) => {
+    const slow = psql(`begin; ${first}; select pg_sleep(0.5); commit;`);
+    await expect.poll(() => psql("select count(*) from pg_stat_activity where wait_event = 'PgSleep'"), { interval: 20, timeout: 5000 }).toBe("1");
+    const start = Date.now();
+    const answer = await psql(second);
+    expect(Date.now() - start).toBeGreaterThan(200);
+    await slow;
+    return answer;
+  };
+  const made = async (time: string, phone: string) => (await supabaseBookingStore("http://127.0.0.1:9", "x", postgrest as typeof fetch).create(booking({ time, phone }))).booking!.id;
+  const correct = (id: string, phone: string) => `select public.booking_correct_customer('${id}', 1, 'Test', '${phone}', null)->>'result'`;
+
+  it("makes a correction wait for another one that touches the same number", async () => {
+    await psql("truncate public.bookings");
+    const [a, b] = [await made("10:00", "0900000001"), await made("11:00", "0900000002")];
+    expect(await overlap(correct(a, "0900000009"), correct(b, "+886900000009"))).toBe("joins");
+    // The number is being given up: free as soon as that is certain.
+    expect(await overlap(correct(a, "0900000001"), correct(b, "0900000009"))).toBe("ok");
+  }, 20_000);
+
+  it("changes nothing when the customer was corrected or erased a moment ago", async () => {
+    await psql("truncate public.bookings");
+    const a = await made("10:00", "0900000001");
+    const erase = `select public.booking_erase('${a}', 1)->>'result'`;
+    expect(await overlap(correct(a, "0900000002"), erase)).toBe("changed");
+    expect(await overlap(correct(a, "0900000003"), correct(a, "0900000004"))).toBe("changed");
+    expect(await overlap(correct(a, "0900000004"), `select public.booking_correct_visit('${a}', 1, 'New', '')->>'result'`)).toBe("changed");
+    expect(await overlap(erase, correct(a, "0900000005"))).toBe("changed");
+    expect(await psql(`select name || phone || model from public.bookings where id = '${a}'`)).toBe("");
+  }, 20_000);
 
   it("leaves nothing personal in any column after erasing", async () => {
     await psql("truncate public.bookings");

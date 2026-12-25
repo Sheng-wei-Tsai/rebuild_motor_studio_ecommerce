@@ -125,28 +125,45 @@ export function slotErrors(date: string, time: string, now = new Date()): Bookin
   return day.times.includes(time) ? {} : { time: "這個時段不開放，請改選其他時段" };
 }
 
+type Raw = Record<string, unknown>;
+const field = (raw: Raw, key: string) => (typeof raw[key] === "string" ? raw[key].normalize("NFKC").trim() : "");
+
+/** Who the customer is. One rule for the booking form and for a correction by the shop. */
+export function contactFields(raw: Raw) {
+  const value = { name: cleanText(field(raw, "name"), 30), phone: field(raw, "phone") };
+  const fieldErrors: BookingFieldErrors = {};
+  if (value.name.length < 1) fieldErrors.name = "請填寫稱呼";
+  const digits = value.phone.replace(/\D/g, "").length;
+  if (!/^[0-9+\-\s()#]{8,24}$/.test(value.phone) || digits < 8 || digits > 15) fieldErrors.phone = "請填寫有效電話";
+  return { value, fieldErrors };
+}
+
+/** The bike and the note, for the same two places. */
+export function bikeFields(raw: Raw) {
+  const value = { model: cleanBike(field(raw, "model")), note: cleanText(field(raw, "note"), LIMITS.bookingNote) };
+  const fieldErrors: BookingFieldErrors = {};
+  if (value.model.length < 2) fieldErrors.model = "請填寫車型或年份，不需要車牌";
+  return { value, fieldErrors };
+}
+
 /** Accepts anything a client may send; returns only cleaned, known fields. */
 export function validateBookingRequest(input: unknown, now = new Date()): BookingValidationResult {
-  const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
-  const str = (key: string) => (typeof raw[key] === "string" ? raw[key].normalize("NFKC").trim() : "");
+  const raw = (input && typeof input === "object" ? input : {}) as Raw;
+  const contact = contactFields(raw);
+  const bike = bikeFields(raw);
   const value: BookingInput = {
-    serviceId: str("serviceId"),
-    brandId: str("brandId"),
-    model: cleanBike(str("model")),
-    note: cleanText(str("note"), LIMITS.bookingNote),
-    date: str("date"),
-    time: str("time"),
-    name: cleanText(str("name"), 30),
-    phone: str("phone"),
+    serviceId: field(raw, "serviceId"),
+    brandId: field(raw, "brandId"),
+    date: field(raw, "date"),
+    time: field(raw, "time"),
+    ...bike.value,
+    ...contact.value,
   };
   const fieldErrors: BookingFieldErrors = {};
 
   if (!services.some((service) => service.id === value.serviceId)) fieldErrors.serviceId = "請選擇服務項目";
   if (value.brandId !== "other" && !brands.some((brand) => brand.id === value.brandId)) fieldErrors.brandId = "請選擇車輛品牌";
-  if (value.model.length < 2) fieldErrors.model = "請填寫車型或年份，不需要車牌";
-  if (value.name.length < 1) fieldErrors.name = "請填寫稱呼";
-  const digits = value.phone.replace(/\D/g, "").length;
-  if (!/^[0-9+\-\s()#]{8,24}$/.test(value.phone) || digits < 8 || digits > 15) fieldErrors.phone = "請填寫有效電話";
+  Object.assign(fieldErrors, bike.fieldErrors, contact.fieldErrors);
   if (raw.consent !== true) fieldErrors.consent = "請先閱讀並同意個資蒐集告知";
   if (!value.date || !value.time) {
     if (!value.date) fieldErrors.date = "請選擇日期";

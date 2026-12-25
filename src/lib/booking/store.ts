@@ -33,6 +33,8 @@ export type ChangeResult = {
   booking?: CustomerBooking | null;
 };
 export type EraseResult = { result: "ok" | "changed" | "not_found"; erased?: number };
+/** `joins`: the new number already belongs to `others` visits, booked under `names`. Nothing was changed. */
+export type CorrectResult = { result: "ok" | "changed" | "not_found" } | { result: "joins"; others: number; names: string[] };
 export type CreateResult = { result: "created" | "duplicate" | "full"; booking?: CustomerBooking | null };
 
 export interface BookingStore {
@@ -51,6 +53,10 @@ export interface BookingStore {
   customer(id: string): Promise<AdminBooking[]>;
   /** Erases that customer. `visits` is how many the shop was looking at; if that changed, nothing happens. */
   erase(id: string, visits: number): Promise<EraseResult>;
+  /** Name and phone on all visits of that customer, `visits` as above. `join`: how many visits of another customer may be joined. */
+  correctCustomer(id: string, visits: number, to: Pick<BookingInput, "name" | "phone">, join?: number): Promise<CorrectResult>;
+  /** Bike and note of this one visit. */
+  correctVisit(id: string, visits: number, to: Pick<BookingInput, "model" | "note">): Promise<CorrectResult>;
 }
 
 /** Customers shown for one search. 010_booking_records.sql returns one more. */
@@ -228,6 +234,23 @@ const memory: BookingStore = {
       });
     return { result: "ok", erased: all.length };
   },
+  async correctCustomer(id, visits, { name, phone }, join) {
+    const row = rows().get(id);
+    if (!row || row.purged) return { result: "not_found" };
+    const all = visitsOf(phoneKey(row.phone));
+    if (all.length !== visits) return { result: "changed" };
+    const others = phoneKey(phone) === phoneKey(row.phone) ? [] : visitsOf(phoneKey(phone));
+    if (others.length > 0 && join !== others.length) return { result: "joins", others: others.length, names: [...new Set(others.map((r) => r.name))].sort() };
+    for (const r of all) Object.assign(r, { name, phone });
+    return { result: "ok" };
+  },
+  async correctVisit(id, visits, { model, note }) {
+    const row = rows().get(id);
+    if (!row || row.purged) return { result: "not_found" };
+    if (visitsOf(phoneKey(row.phone)).length !== visits) return { result: "changed" };
+    Object.assign(row, { model, note });
+    return { result: "ok" };
+  },
 };
 
 export const memoryBookingStore = () => memory;
@@ -277,6 +300,9 @@ export function supabaseBookingStore(url: string, key: string, fetchImpl?: typeo
     },
     customer: (id) => rpc("booking_customer", { p_id: id }),
     erase: (id, visits) => rpc("booking_erase", { p_id: id, p_visits: visits }),
+    correctCustomer: (id, visits, { name, phone }, join) =>
+      rpc("booking_correct_customer", { p_id: id, p_visits: visits, p_name: name, p_phone: phone, p_join: join ?? null }),
+    correctVisit: (id, visits, { model, note }) => rpc("booking_correct_visit", { p_id: id, p_visits: visits, p_model: model, p_note: note }),
   };
 }
 

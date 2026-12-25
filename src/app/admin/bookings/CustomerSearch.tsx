@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { adminFetch } from "@/components/admin/api";
 import { bookingRef, brandName, serviceName, slotLabel, STATUS_LABELS } from "@/lib/booking";
 import type { AdminBooking } from "@/lib/booking/store";
+import { CorrectCustomer, CorrectVisit, type Correction } from "./Correct";
 
 /** `held`: many fit, so only their number came back. */
 type Found = { customers: AdminBooking[][]; count: number; more: boolean; held: boolean };
@@ -14,24 +15,38 @@ const post = (path: string, body: unknown, signal?: AbortSignal) =>
 /** The names one phone number has booked under, newest first. */
 const names = (visits: AdminBooking[]) => [...new Set(visits.map((v) => v.name))];
 
-function Customer({ visits, onErased }: { visits: AdminBooking[]; onErased: () => void }) {
-  const [asking, setAsking] = useState(false);
+type CustomerProps = { visits: AdminBooking[]; onErased: () => void; onCorrected: (phone: string) => void };
+
+function Customer({ visits, onErased, onCorrected }: CustomerProps) {
+  /** What is open under this customer: one thing at a time. A visit goes by its id. */
+  const [task, setTask] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [{ id, phone }] = visits;
   const called = names(visits);
   const open = visits.filter((v) => ["pending", "confirmed", "reschedule_requested"].includes(v.status)).length;
 
-  async function send(path: "export" | "erase", body: unknown) {
+  async function ask(path: "export" | "erase" | "correct", body: unknown) {
     setBusy(true);
     setProblem("");
     const res = await post(path, body).catch(() => null);
     const data = await res?.json().catch(() => null);
     setBusy(false);
-    if (res?.ok) return data;
-    setProblem(data?.error ?? "沒有完成，請再試一次。");
-    return null;
+    // "joins" is a question, and its form asks it.
+    if (!res?.ok && data?.code !== "joins") setProblem(data?.error ?? "沒有完成，請再試一次。");
+    return { ok: res?.ok ?? false, data: data ?? {} };
   }
+  const send = async (path: "export" | "erase", body: unknown) => {
+    const { ok, data } = await ask(path, body);
+    return ok ? data : null;
+  };
+  const show = (next: string) => { setProblem(""); setTask(next); };
+  const correcting = {
+    busy,
+    send: (body: object): Promise<Correction> => ask("correct", { id, visits: visits.length, ...body }),
+    onDone: (to: string) => { setTask(""); onCorrected(to); },
+    onBack: () => show(""),
+  };
   async function save() {
     const file = await send("export", { id });
     if (!file) return;
@@ -42,6 +57,7 @@ function Customer({ visits, onErased }: { visits: AdminBooking[]; onErased: () =
     setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
   }
 
+  const alert = problem && <p className="jadmin-problem" role="alert">{problem}</p>;
   return (
     <li>
       <div className="bk-who">
@@ -56,23 +72,31 @@ function Customer({ visits, onErased }: { visits: AdminBooking[]; onErased: () =
             <span className="bk-tag">{STATUS_LABELS[v.status]}</span>
             <span>{serviceName(v.serviceId)} · {brandName(v.brandId)} {v.model}</span>
             {v.note && <span>備註：{v.note}</span>}
-            <small>編號 {bookingRef(v.id)}</small>
+            <span className="bk-end">
+              <small>編號 {bookingRef(v.id)}</small>
+              {task !== v.id && <button type="button" disabled={busy} aria-label={`更正這筆 ${bookingRef(v.id)}`} onClick={() => show(v.id)}>更正這筆</button>}
+            </span>
+            {task === v.id && alert}
+            {task === v.id && <CorrectVisit visit={v} {...correcting} />}
           </li>
         ))}
       </ol>
-      {problem && <p className="jadmin-problem" role="alert">{problem}</p>}
-      {asking ? (
+      {!visits.some((v) => v.id === task) && alert}
+      {task === "customer" && <CorrectCustomer visits={visits} called={called} {...correcting} />}
+      {task === "erase" && (
         <div className="bk-erase" role="group" aria-label="確認刪除">
           <p><strong>要刪除這支電話的全部 {visits.length} 筆紀錄嗎？</strong>稱呼、電話、車款、備註和客人的連結都會刪掉，無法復原。{open > 0 && `還沒結案的 ${open} 筆預約會一起取消。`}</p>
           <div className="pills">
             <button type="button" className="primary" disabled={busy} onClick={async () => { if (await send("erase", { id, visits: visits.length })) onErased(); }}>確定刪除 {visits.length} 筆</button>
-            <button type="button" disabled={busy} onClick={() => setAsking(false)}>返回</button>
+            <button type="button" disabled={busy} onClick={() => show("")}>返回</button>
           </div>
         </div>
-      ) : (
+      )}
+      {task !== "customer" && task !== "erase" && (
         <div className="pills">
+          <button type="button" disabled={busy} onClick={() => show("customer")}>更正稱呼、電話</button>
           <button type="button" disabled={busy} onClick={save}>下載副本給客人</button>
-          <button type="button" disabled={busy} onClick={() => setAsking(true)}>客人要求刪除</button>
+          <button type="button" disabled={busy} onClick={() => show("erase")}>客人要求刪除</button>
         </div>
       )}
     </li>
@@ -114,6 +138,14 @@ export function CustomerSearch({ onChanged }: { onChanged: () => void }) {
     else if (res?.status !== 403) setMessage("查不到資料庫，請再試一次。");
   }
 
+  /** Shows the customer as they are now: what was typed to find them may no longer fit. */
+  function corrected(phone: string) {
+    setQuery(phone.replace(/[^\d+#]/g, ""));
+    setRound((n) => n + 1);
+    box.current?.focus();
+    onChanged();
+  }
+
   const shown = query.trim() ? found : null;
   const status = () => {
     if (message) return message;
@@ -133,7 +165,7 @@ export function CustomerSearch({ onChanged }: { onChanged: () => void }) {
       {shown && shown.customers.length > 0 && (
         <ul className="bk-list">
           {shown.customers.map((visits) => (
-            <Customer key={visits[0].id} visits={visits} onErased={() => { setRound((n) => n + 1); box.current?.focus(); onChanged(); }} />
+            <Customer key={visits[0].id} visits={visits} onCorrected={corrected} onErased={() => { setRound((n) => n + 1); box.current?.focus(); onChanged(); }} />
           ))}
         </ul>
       )}
