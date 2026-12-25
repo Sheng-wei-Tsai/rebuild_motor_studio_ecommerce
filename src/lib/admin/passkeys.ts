@@ -11,7 +11,7 @@ import {
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 import { record } from "./audit";
-import { findCode, useUpCode } from "./codes";
+import { findCode, spendCode } from "./codes";
 import { passkeyConfig } from "./config";
 import { noiseAllowed } from "./limits";
 import { browserName, hostCookie, iso, readCookie, sha256, type Admin } from "./sessions";
@@ -141,7 +141,7 @@ export async function enrol(request: Request, answer: unknown): Promise<{ person
     return null;
   }
   // Last of all, so a cancelled or failed try does not cost the code. Of two phones, one gets past here.
-  if (!(await useUpCode(code.id))) return null;
+  if (!(await spendCode(code.id))) return null;
   const passkey: PasskeyRow = {
     id: randomUUID(), person_id: person.id, credential_id: info.credential.id, public_key: Buffer.from(info.credential.publicKey).toString("base64url"),
     counter: info.credential.counter, transports: TRANSPORTS.filter((t) => info.credential.transports?.includes(t)), rp_id: rpId, synced: info.credentialBackedUp,

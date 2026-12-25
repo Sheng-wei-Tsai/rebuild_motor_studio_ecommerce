@@ -6,6 +6,7 @@ import { GET as access, POST as accessAct } from "@/app/api/admin/access/route";
 import { POST as enrolAct } from "@/app/api/admin/enrol/route";
 import { GET as session, POST as sessionAct } from "@/app/api/admin/session/route";
 import { makeCode } from "@/lib/admin/codes";
+import { setupCode } from "@/lib/admin/setup";
 import { audit, codes, passkeys, people, sessions } from "@/lib/admin/tables";
 import { forAdmin } from "@/lib/journal/admin-http";
 import { resetMemoryTables } from "@/lib/store/table";
@@ -64,7 +65,7 @@ async function owner(name = "甲") {
 const events = async () => (await audit.find({}, { order: "at" })).map((l) => l.event);
 
 /** `pg`: a started Postgres with 008_admin_signin.sql, or null for process memory. */
-export function signInContract(pg: LocalPostgres | null) {
+function cleanDesk(pg: LocalPostgres | null) {
   beforeEach(async () => {
     resetMemoryTables();
     if (pg) await pg.sql(`truncate ${TABLES.split(", ").map((t) => `public.${t}`).join(", ")}`);
@@ -77,6 +78,11 @@ export function signInContract(pg: LocalPostgres | null) {
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
+}
+
+/** Codes, passkeys, challenges and fresh checks. */
+export function signInContract(pg: LocalPostgres | null) {
+  cleanDesk(pg);
 
   it("a setup code enrols one phone, which then signs in by itself", async () => {
     const id = await addPerson("甲");
@@ -95,6 +101,24 @@ export function signInContract(pg: LocalPostgres | null) {
     expect((await passkeys.find({}))[0].transports).toEqual(["internal"]);
     // The code is spent.
     expect((await new Browser().enrol(new SoftPasskey(), code)).status).toBe(401);
+  });
+
+  it("the setup command brings back someone who lost everything, and the others see it", async () => {
+    const { phone, id } = await owner();
+    const { link, code, known } = await setupCode(" 甲 ");
+    expect([known, link]).toEqual([true, `${ORIGIN}/admin/join#${code}`]);
+    const spare = new Browser(), key = new SoftPasskey();
+    expect((await spare.enrol(key, code)).status).toBe(200);
+    expect((await spare.signIn(key)).status).toBe(200);
+    const { people: list, log } = (await phone.send(access)).data as unknown as { people: { id: string; devices: { addedBy: string; isNew: boolean }[] }[]; log: { event: string }[] };
+    expect(list).toHaveLength(1);
+    expect(list[0].id).toBe(id);
+    expect(list[0].devices.filter((d) => d.isNew).map((d) => d.addedBy)).toEqual(["setup"]);
+    expect(log.map((l) => l.event)).toEqual(expect.arrayContaining(["code.setup", "passkey.added_by_setup"]));
+    expect((await setupCode("乙")).known).toBe(false);
+    await expect(setupCode("  ")).rejects.toThrow();
+    vi.stubEnv("ADMIN_RP_ID", "shop.test");
+    await expect(setupCode("甲")).rejects.toThrow(/ADMIN_RP_ID/);
   });
 
   it("a code used on two phones at once lets one in", async () => {
@@ -189,6 +213,11 @@ export function signInContract(pg: LocalPostgres | null) {
     expect((await ask()).status).toBe(200);
     expect((await new Browser().send(sessionAct, { action: "begin", fresh: true })).status).toBe(401);
   });
+}
+
+/** Phones, people, recovery and limits. */
+export function accessContract(pg: LocalPostgres | null) {
+  cleanDesk(pg);
 
   it("lists phones, adds one after a fresh check, signs one out and turns one off", async () => {
     const { phone, id } = await owner();
