@@ -199,6 +199,7 @@ function Phone({ device: d, here, busy, asking, setAsking, onSignOut, onDisable 
       <div>
         <b>{d.name}</b>{here ? <mark>這一支</mark> : null}
         <p>{day(d.addedAt)}{BY[d.addedBy]}{d.lastUsedAt ? `，上次登入 ${when(d.lastUsedAt)}` : "，還沒登入過"}</p>
+        {d.synced ? <p>會同步：同一個 Apple 或 Google 帳號的其他裝置也能用它登入。</p> : null}
         <p className={d.sessions.length ? "access-on" : ""}>{d.sessions.length ? d.sessions.map((s) => `${s.browser} 登入中，${when(s.seen)} 還在用`).join("；") : "目前沒有登入"}</p>
       </div>
       {asking === d.id ? <Sure text={here ? "停用後，這支手機就不能再登入。" : "停用後不能再登入，用它做的代碼也會失效。"} yes="確定停用" busy={busy} onYes={onDisable} onNo={() => setAsking("")} /> : (
