@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { DEAD, DESK, member, sql } from "./desk";
+import { confirm, DEAD, DESK, member, sql } from "./desk";
 
 const field = (page: Page) => page.getByRole("searchbox", { name: "車款、零件或料號" });
 const enter = (page: Page) => page.getByRole("button", { name: "刷臉或按指紋登入" });
@@ -79,6 +79,7 @@ test("the catalogue goes when the sign-in runs out, and when another phone turns
   const plate = other.page.getByRole("region", { name });
   await plate.getByRole("button", { name: "停用" }).click();
   await plate.getByRole("button", { name: "確定停用" }).click();
+  await confirm(other);
   await expect(other.page.getByRole("status")).toContainText("已經停用");
   await aMinuteLater(page);
   await field(page).fill("火星塞");
