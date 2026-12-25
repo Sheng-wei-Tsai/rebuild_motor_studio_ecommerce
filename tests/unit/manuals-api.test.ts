@@ -3,8 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/admin/manuals/route";
 import { GET as cron } from "@/app/api/cron/manual-sources/route";
 import { library } from "@/lib/manuals/library";
-import { memoryManualStore, resetMemoryManuals } from "@/lib/manuals/store";
+import { memoryManualStore, resetMemoryManuals, supabaseManualStore, type ManualStore } from "@/lib/manuals/store";
 import { adminHeaders } from "../fixtures/admin";
+
+// Lets one test break the manuals' database alone. The database variables would also close the demo sign-in.
+let broken: ManualStore | null = null;
+vi.mock("@/lib/manuals/store", async (original) => {
+  const real = await original<typeof import("@/lib/manuals/store")>();
+  return { ...real, getManualStore: () => broken ?? real.getManualStore() };
+});
 
 const secret = () => randomBytes(32).toString("hex");
 const CRON = secret();
@@ -12,6 +19,7 @@ let logs: string[];
 let owner: { cookie: string };
 
 beforeEach(async () => {
+  broken = null;
   resetMemoryManuals();
   for (const [k, v] of Object.entries({ SUPABASE_URL: "", SUPABASE_SERVICE_ROLE_KEY: "", CRON_SECRET: CRON })) vi.stubEnv(k, v);
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("no network in this test"); }));
@@ -50,8 +58,7 @@ describe("/api/admin/manuals", () => {
   });
 
   it("still serves every value when the shop's own notes cannot be read", async () => {
-    vi.stubEnv("SUPABASE_URL", "http://127.0.0.1:9");
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", secret());
+    broken = supabaseManualStore("http://127.0.0.1:9", secret());
     const down = await (await read()).json();
     expect(down).toMatchObject({ ok: true, storage: false });
     expect(down.facts).toHaveLength(library.facts.length);
