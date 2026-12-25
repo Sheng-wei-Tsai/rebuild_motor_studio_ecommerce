@@ -1,23 +1,31 @@
+"use client";
+import { usePathname } from "next/navigation";
+import { useEffect } from "react";
+import { isEnglish } from "@/lib/languages";
 import { Logo } from "@/components/Logo";
 import { NavClient } from "@/components/NavClient";
 import { shopInfo } from "@/lib/data";
 import { hours } from "@/lib/hours";
 
 export function Header() {
+  const en = isEnglish(usePathname());
+  useEffect(() => {
+    document.documentElement.lang = en ? "en" : "zh-Hant";
+  }, [en]);
   return (
     <>
-      <section className="shop-band steel" aria-label="營業時間與電話">
+      <section className="shop-band steel" aria-label={en ? "Hours and phone" : "營業時間與電話"}>
         <div className="container">
           <ul>
-            <li>平日 {hours(shopInfo.hoursWeekday)}</li>
-            <li>週六 {hours(shopInfo.hoursSaturday)}，週日{shopInfo.hoursSunday}</li>
+            <li>{en ? "Mon–Fri" : "平日"} {hours(shopInfo.hoursWeekday)}</li>
+            <li>{en ? "Sat" : "週六"} {hours(shopInfo.hoursSaturday)}{en ? " · Sun closed" : "，週日公休"}</li>
           </ul>
-          <a href={shopInfo.telHref} aria-label={`致電門市 ${shopInfo.phone}`}>{shopInfo.phone}</a>
+          <a href={shopInfo.telHref} aria-label={`${en ? "Call" : "致電門市"} ${shopInfo.phone}`}>{shopInfo.phone}</a>
         </div>
       </section>
       <header className="site-header">
         <div className="container site-header-inner">
-          <Logo />
+          <Logo en={en} />
           <NavClient />
         </div>
       </header>

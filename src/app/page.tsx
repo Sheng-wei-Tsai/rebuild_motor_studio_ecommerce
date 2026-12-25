@@ -1,3 +1,4 @@
+import { HiringStrip } from "@/components/Hiring";
 import { ServiceRail } from "@/components/ServiceRail";
 import Image from "next/image";
 import Link from "next/link";
@@ -109,6 +110,7 @@ export default function HomePage() {
       </section>
       <ServiceRail />
       <GoogleReviewsSection />
+      <HiringStrip />
     </>
   );
 }

@@ -235,3 +235,21 @@ img,svg {max-width:100%}
 @media (prefers-reduced-motion:reduce) {::view-transition-group(*),::view-transition-old(*),::view-transition-new(*) {animation:none!important}}
 @keyframes push-back {to {transform:scale(.985);opacity:0;filter:brightness(.4)}}
 @keyframes draw-out {from {transform:translateY(46px) scale(.985);opacity:0}}
+
+/* Keep both the language and the booking action within reach on small phones. */
+.site-nav .locale-link {display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 8px;font-weight:600;text-decoration:underline;text-underline-offset:4px;font-size:1rem}
+@media(max-width:479px) {
+  .site-header-inner {gap:4px}
+  .sign-link span {display:none}
+  .site-nav {gap:3px}
+  .nav-book,.nav-toggle,.site-nav .locale-link {padding-inline:7px;font-size:.94rem;white-space:nowrap}
+  .nav-toggle {min-width:42px}
+  .shop-band:lang(en) .container {gap:4px}
+  .shop-band:lang(en) ul {font-size:.75rem}
+  .shop-band:lang(en) a {font-size:1.2rem}
+}
+@media(min-width:1060px) and (max-width:1220px) {
+  .site-header-inner,.site-nav,.nav-links,.nav-main {gap:14px}
+  .nav-book {padding-inline:12px;font-size:1.125rem}
+  .sign-link {font-size:1.5rem}
+}

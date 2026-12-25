@@ -20,7 +20,7 @@ export function HelpWidget() {
   const [shown, setShown] = useState("");
   const launcher = useRef<HTMLButtonElement>(null);
 
-  if (HIDDEN.includes(pathname) || pathname.startsWith("/admin")) return null;
+  if (pathname === "/en" || pathname.startsWith("/en/") || HIDDEN.includes(pathname) || pathname.startsWith("/admin")) return null;
 
   const close = () => {
     setOpen(false);

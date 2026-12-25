@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { englishPath, englishSections } from "@/lib/languages";
 import { GUIDES } from "@/lib/guides";
 import { listPublishedPosts } from "@/lib/journal/store";
 import { siteUrl } from "@/lib/site";
@@ -9,6 +10,7 @@ import { vehiclePath } from "@/lib/vehicles/types";
 export const dynamic = "force-dynamic";
 
 const STATIC_PAGES: { path: string; priority: number; changeFrequency: "daily" | "weekly" | "monthly" }[] = [
+  { path: "/careers", priority: 0.7, changeFrequency: "monthly" },
   { path: "/", priority: 1, changeFrequency: "weekly" },
   { path: "/services", priority: 0.9, changeFrequency: "monthly" },
   { path: "/journal", priority: 0.9, changeFrequency: "daily" },
@@ -29,6 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [posts, bikes] = await Promise.all([listPublishedPosts().catch(() => []), listPublicVehicles().catch(() => [])]);
   const full = (src: string) => (/^https?:/.test(src) ? src : `${base}${src}`);
   return [
+    ...Object.keys(englishSections).map(key => ({ url: base + englishPath(key), changeFrequency: "weekly" as const, priority: key ? 0.7 : 0.9 })),
     ...STATIC_PAGES.map((p) => ({
       url: `${base}${p.path === "/" ? "" : p.path}`,
       changeFrequency: p.changeFrequency,
