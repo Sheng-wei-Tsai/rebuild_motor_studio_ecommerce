@@ -1,0 +1,128 @@
+/* Quote beside the bike: one thumb, greasy hands, 390 px.
+   Same hand as the manuals page: black on white, targets of 52px or more, condensed figures.
+   Yellow means one thing: the total is not complete. */
+.hub.qx {--rule:#c4c8cd;--mute:#4a5058;--warn:#ffd60a;--bad:#8e1610;--num:var(--font-figures),"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;padding:16px 0 40px;color:var(--ink)}
+/* This page keeps a bar at the bottom. The site header scrolls away, so a stray tap cannot reach its links. */
+body:has(.qx) {padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+body:has(.qx) .site-header {position:relative}
+.qx h1 {font-size:20px;letter-spacing:0;margin:0}
+.qx h2 {font-size:26px;line-height:1.25;margin:0 0 14px;overflow-wrap:anywhere}
+.qx h2:focus {outline:none}
+.qx h3 {font-size:21px;margin:34px 0 12px}
+.hub.qx p {color:var(--ink);margin:0;line-height:1.6}
+.qx button,.qx input {min-height:52px;font-size:17px;border-radius:6px;border-color:#7d838a;touch-action:manipulation}
+/* Clear of the bar and the keyboard when a field gets the focus. */
+.qx :is(input,textarea,button) {scroll-margin-block:150px 190px}
+.hub.qx [role=status] {background:none;color:var(--ink);padding:0;border-radius:0}
+
+.qx-top,.qx-top nav {display:flex;align-items:center;gap:12px}
+.qx-top {justify-content:space-between;margin-bottom:8px}
+.qx-top a {display:inline-flex;align-items:center;min-height:52px;padding:0 6px;font-weight:650}
+.qx .qx-top button {border-color:transparent;background:none;padding:0 6px}
+.hub.qx .qx-keep {font-size:15px;color:var(--mute);margin-bottom:14px}
+.qx-expired {background:var(--warn);border-radius:8px;padding:18px;margin-bottom:18px}
+.qx-expired form,.qx-expired>button {margin-top:12px}
+
+.qx-steps {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:24px}
+.qx .qx-steps button {min-height:56px;padding:0 4px;font-size:18px;font-weight:800;border:2px solid var(--ink)}
+.qx .qx-steps button[aria-pressed=true] {background:var(--ink);color:#fff}
+
+.qx-search {display:flex;gap:8px;position:sticky;top:0;z-index:2;padding:8px 0;background:#f2f3f5}
+.qx .qx-search input {flex:1;min-height:60px;padding:0 16px;font-size:22px;font-weight:650;border:3px solid var(--ink);border-radius:8px}
+.qx .qx-search input::placeholder {color:#6c727a;font-weight:400}
+.qx .qx-search input::-webkit-search-cancel-button {display:none}
+.qx .qx-search button {min-height:60px;flex:none}
+.qx-brands {display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 18px}
+.qx .qx-brands button {min-height:60px;padding:0 4px;font-size:19px;font-weight:800;border:2px solid var(--ink)}
+.qx-groups {display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 18px}
+.qx .qx-groups button {padding:0 2px;font-weight:650;font-size:16px}
+.hub.qx .qx-count {font-weight:650;margin-bottom:10px}
+.hub.qx .qx-warn {background:#fff;border:2px solid var(--ink);border-radius:6px;padding:12px 14px;margin-bottom:12px}
+
+.qx-list,.qx-lines {list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.qx-list li {border-bottom:1px solid var(--rule);content-visibility:auto;contain-intrinsic-size:auto 96px}
+.qx .qx-list button {display:grid;gap:2px;width:100%;min-height:72px;padding:12px 10px;text-align:left;border:0;border-radius:0;background:none;overflow-wrap:anywhere}
+.qx .qx-list button:hover {background:#fff}
+.qx-list button b {font-size:21px;line-height:1.3}
+.qx-list button span {font-size:15px;font-weight:400;color:var(--mute)}
+.qx .qx-list button[aria-current] {background:var(--ink);color:#fff}
+.qx-list button[aria-current] span {color:#d5d8dc}
+.qx-ticks label {display:grid;grid-template-columns:34px minmax(0,1fr);gap:16px;align-items:center;min-height:84px;padding:12px 10px;cursor:pointer;touch-action:manipulation}
+.qx .qx-ticks input {width:34px;height:34px;min-height:0;margin:0;padding:0;accent-color:var(--ink)}
+.qx-ticks label:has(:checked) {background:#fff;box-shadow:inset 6px 0 var(--ink)}
+.qx-ticks label:has(:focus-visible) {outline:3px solid #235cab;outline-offset:-3px}
+.qx-ticks span,.qx-name {display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.qx-ticks b,.qx-name b {font-size:19px;line-height:1.35}
+.qx-ticks em,.qx-name em {font:600 23px/1.2 var(--num);letter-spacing:.02em}
+.qx small {color:var(--mute);font-weight:400;font-size:14px}
+.qx-none {border:2px dashed #7d838a;border-radius:8px;padding:18px;margin:16px 0;background:#fff}
+.qx-none strong {display:block;font-size:21px;margin-bottom:6px}
+.qx-none button {margin-top:14px}
+.qx-swap {margin:0 0 6px}
+
+.hub.qx .qx-for {font-size:18px;font-weight:650;margin-bottom:16px}
+.qx-quote h2 {margin-bottom:2px}
+.qx-lines>li {background:#fff;border-bottom:1px solid var(--rule);padding:16px 14px 10px}
+.qx-name a {display:inline-flex;align-items:center;min-height:48px;font-size:15px;color:var(--mute);text-underline-offset:4px;justify-self:start}
+.qx-edit {display:grid;grid-template-columns:176px minmax(0,1fr);gap:12px;margin-top:4px}
+.qx-work {grid-template-columns:minmax(0,1fr) 128px;margin-top:0}
+.qx-field {min-width:0}
+.qx-field label {display:block;font-size:15px;color:var(--mute);margin-bottom:4px}
+.qx .qx-field input {width:100%;min-height:58px;padding:0 12px;font:600 27px/1 var(--num);border:2px solid var(--ink)}
+.qx .qx-field input::placeholder {font:400 18px var(--f-sans);color:#6c727a}
+.qx .qx-work .qx-field:first-child input {font:650 18px/1.3 var(--f-sans)}
+.qx .qx-field input[aria-invalid] {border-color:var(--bad);background:#fdecec}
+.qx-qty>div {display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:4px}
+.qx .qx-qty input {text-align:center;padding:0}
+.qx .qx-qty button {min-height:58px;padding:0;font-size:26px;border:2px solid var(--ink)}
+.hub.qx .qx-field p {font-size:14px;line-height:1.45;margin-top:6px;color:var(--mute)}
+.hub.qx p.qx-bad {color:var(--bad);font-weight:700}
+.qx-sum {display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.qx .qx-sum button {border-color:transparent;background:none;padding:0 6px;margin-left:-6px;text-decoration:underline;text-underline-offset:4px}
+.qx-sum strong {font:600 26px/1 var(--num)}
+.qx .qx-add {width:100%;min-height:58px;margin-top:12px;font-size:18px;border:2px dashed var(--ink)}
+.qx-days {display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.qx .qx-days button {min-height:58px;padding:0 2px;border:2px solid var(--ink)}
+.qx-date {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;margin:12px 0}
+.qx-text {display:block;width:100%;padding:14px;font:16px/1.6 var(--f-sans);border:1px solid #7d838a;border-radius:6px;background:#fff;resize:vertical}
+.qx .qx-clear {margin-top:18px;color:var(--bad);border-color:var(--bad)}
+
+.qx-bar {position:fixed;z-index:15;left:0;right:0;bottom:var(--kb,0px);background:var(--ink);color:#fff;padding:10px var(--gutter) calc(10px + env(safe-area-inset-bottom))}
+.qx-bar>div {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;max-width:1320px;margin:auto}
+.qx-bar output b {display:block;font:600 32px/1.05 var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.qx-bar output i {font:650 17px var(--f-sans)}
+.qx-bar output span {display:inline-block;font-size:15px;line-height:1.4}
+.qx-bar output[data-short] span {background:var(--warn);color:var(--ink);font-weight:700;padding:0 6px;border-radius:3px}
+.qx .qx-bar .primary {min-height:60px;min-width:132px;font-size:19px;font-weight:800;padding:0 16px}
+.qx-bar .qx-note {display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1320px;margin:0 auto 8px}
+.hub.qx .qx-bar .qx-note {color:#fff}
+.qx .qx-note button {background:none;color:#fff;border-color:#fff;flex:none}
+.qx-copy {display:none}
+.qx[data-view=quote] .qx-copy {display:block}
+.qx[data-view=quote] .qx-next {display:none}
+
+.qx-ask {border:0;border-radius:12px;padding:22px;width:min(440px,calc(100vw - 32px));color:var(--ink)}
+.qx-ask::backdrop {background:#000000a6}
+.qx-ask>div {display:grid;gap:10px;margin-top:20px}
+.qx-ask button {min-height:58px;font-size:18px}
+.qx-ask .danger {color:var(--bad);border-color:var(--bad)}
+.qx .qx-ask button:last-child {background:var(--ink);color:#fff;border-color:var(--ink)}
+
+@media(max-width:999px) {
+  .qx[data-view=bike] .qx-panel:not(.qx-bike),.qx[data-view=parts] .qx-panel:not(.qx-parts),.qx[data-view=quote] .qx-panel:not(.qx-quote) {display:none}
+}
+@media(max-width:374px) {
+  .qx-edit {grid-template-columns:minmax(0,1fr)}
+  .qx .qx-bar .primary {min-width:112px}
+}
+@media(min-width:1000px) {
+  .hub.qx {max-width:1320px}
+  .qx-steps {display:none}
+  .qx-body {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:start}
+  .qx[data-left=bike] .qx-parts,.qx[data-left=parts] .qx-bike {display:none}
+  .qx-quote {position:sticky;top:12px;max-height:calc(100svh - 212px);overflow-y:auto;background:#fff;border:1px solid var(--rule);border-radius:8px;padding:24px}
+  .qx-lines>li {padding-inline:4px}
+  .qx-groups {grid-template-columns:repeat(5,1fr)}
+  .qx-copy {display:block}
+  .qx-next {display:none}
+}

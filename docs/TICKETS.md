@@ -128,7 +128,7 @@
 | `#P8-2` | 公開站只留真的 | `blocked-by #P8-1` | 否 | H2、H6 補真資料，缺少時安全降級 | `#P8-1` |
 | `#P8-3` | 真實預約閉環 | `blocked-by #P8-1` | 否 | H1、H2、H3、H6、H7 | `#P8-1` |
 | `#P8-4` | 免個資保養行事曆 | `code-complete` | 否 | 無 | `#P8-2` |
-| `#P8-5` | 純原廠目錄與現場估價單 | `ready-for-agent` | 否 | H3 | `#P8-2` |
+| `#P8-5` | 純原廠目錄與現場估價單 | `code-complete` | 否 | H3 | `#P8-2` |
 
 H1–H7 為店主待辦，定義在 `PLAN.md` 8.2。
 
@@ -276,7 +276,7 @@ H1–H7 為店主待辦，定義在 `PLAN.md` 8.2。
 ---
 
 ### Ticket #P8-5 — 純台灣原廠目錄＋現場手機估價單 `/admin/quote`
-- **Phase**: `Phase 8` · **Status**: `blocked-by #P8-2` · **外部憑證**: 開發不需要，正式使用需 H3
+- **Phase**: `Phase 8` · **Status**: `code-complete`，未在實體手機與 LINE 內建瀏覽器試過 · **外部憑證**: 開發不需要，正式使用需 H3
 - **Owner**: `agent:claude` · **Branch**: `orca/p8-oem-quote`
 - **Why**: 目錄仍有 2,153 列 NCY／Webike，違反只用台灣原廠來源的規則。清乾淨後，師傅可在車旁用手機查料號、填自己的價格，把清楚的估價傳給客人，減少來回與漏項。
 - **做什麼**:
@@ -289,12 +289,14 @@ H1–H7 為店主待辦，定義在 `PLAN.md` 8.2。
   - `docs/hfd-stock.md`、`docs/materials-data-sources.md`、`docs/parts-database-plan.md`
   - `src/lib/quote.ts`、`src/app/admin/quote/*`、`src/app/api/admin/quote/route.ts`（新增）、`src/app/admin/stock/*`
   - `tests/unit/quote.test.ts`、`tests/unit/check.test.ts`、`tests/unit/guides-geo.test.ts`、`tests/e2e/quote.spec.ts`、`tests/e2e/local-stock.spec.ts`
+- **現況**: 目錄 4,588 列、1,378 組品牌加料號，移除 2,153 列。舊料號可查帳、盤點、退料與出清，拒絕進貨，已用舊版程式建立的測試帳本副本驗證，沒有動過店主的帳本。估價有效日沒有預設，每次由店主選。
+- **待店主決定**: 預設有效天數、估價是否寫明含稅。`src/lib/materials-data.ts` 的示範庫存仍含 Webike 與 KOSO 連結，正式環境不開放，未在此範圍修改。
 - **Guardrails**:
   - 店主電腦的既有帳本可能有 NCY／Webike 庫存。舊料號保留查帳、盤點與出清，但不能新增進貨，也不改寫歷史。先用帳本副本驗證。
   - 系統不建議售價，不存客人姓名、電話或車牌。估價只留在頁面，關閉即清除。
   - 不接雲端庫存，也不自動扣料。正式雲端帳本另開工單。
 - **Done when**:
-  - [ ] CSV 來源只剩五個核准標籤，網域全在官方白名單，既有 4,588 列官方資料內容不變
-  - [ ] Python 測試：匯入白名單外來源會失敗；含舊料號的帳本仍可讀取與核帳
-  - [ ] Vitest：金額為整數元、缺價不算 0 元、數量與長度有上限
-  - [ ] Playwright 手機 390：查料 → 填價 → 複製，內容正確；未登入 401，正式環境未設權杖 503
+  - [x] CSV 來源只剩五個核准標籤，網域全在官方白名單，既有 4,588 列官方資料內容不變
+  - [x] Python 測試：匯入白名單外來源會失敗；含舊料號的帳本仍可讀取與核帳
+  - [x] Vitest：金額為整數元、缺價不算 0 元、數量與長度有上限
+  - [x] Playwright 手機 390：查料 → 填價 → 複製，內容正確；未登入 401，正式環境未設權杖 503

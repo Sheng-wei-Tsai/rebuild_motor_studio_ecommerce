@@ -1,6 +1,6 @@
 # 好發達離線材料與庫存
 
-執行 `python3 scripts/hfd-catalog.py --test` 後開啟 `out/hfd.html`。車系篩選顯示目前收錄範圍，點選車型可查原始資料。訂料前請核對年式、機號與包裝規格。供應商品號可能是副廠配件，不能當作原廠料號使用。
+執行 `python3 scripts/hfd-catalog.py --test` 後開啟 `out/hfd.html`。車系篩選顯示目前收錄範圍，點選車型可查原始資料。訂料前請核對年式、機號與包裝規格。目錄只有台灣原廠公開的 4,588 列資料，共 1,378 組品牌加料號。
 
 ## 店主電腦
 
@@ -15,8 +15,9 @@
 ## 資料來源與更新
 
 - [三陽](https://tw.sym-global.com/service)、[光陽](https://www.kymco.com.tw/static/loveCar/oil/)及[台鈴](https://www.suzukimotor.com.tw/download_manual_beta.html)的油品目錄及車主手冊。手冊頁碼按 PDF 順序計算。電瓶、火星塞等規格可能對應多種商品，部分舊油品可能停售。
-- [Webike](https://exp.webike.tw/parts/br/t613867?limit=100) 的皮帶與其他商品採用完整供應商品號，保留星號、小數點與大小寫。帳本鍵統一大寫。
-- [NCY](https://www.ncy-motor.com.tw/cht/motorcycle-brake-pads.htm) 副廠來令片以國內車種與前後輪標示配對。執行 `python3 scripts/hfd-ncy.py` 會重用 data/parts-raw/ncy 的頁面快取，若需重新抓取先移走舊快取。輸出 review.csv 僅供覆核，不自動匯入。核對原頁後才將新增列放入 data/parts-raw/new.csv 並執行 hfd-merge-parts.py。新車型另更新車系對照和驗收數量。
+- 只收五個來源標籤：台灣山葉、三陽原廠、光陽原廠、光陽手冊、台鈴原廠，網址須在各原廠的台灣官網。規則寫在 `scripts/hfd_sources.py`，建目錄、合併新料號與開帳本都會檢查。有一列不符就整批拒絕，不會略過。
+- 合併新料號執行 `python3 scripts/hfd-merge-parts.py 新增檔.csv`。新車型另更新 `data/hfd-series.csv` 和驗收數量。
+- 2026 年 12 月移除 2,153 列副廠與經銷商資料（NCY 1,898、Webike 255），保留的 4,588 列逐字未改。只有那兩個來源的車型也一起離開目錄，缺口記在 `data/hfd-parts-gaps.csv`，不用相近車款補。
 - 目錄以品牌和代碼分組，來源主表每列保留一個型式、一個品名及查核網址。匯入的六欄均不可含半形逗號、雙引號或換行。執行 `python3 scripts/hfd-catalog.py --test` 可驗證格式、SQLite 完整性與兩種螢幕的查詢功能。
 
 ## 在暫存目錄練習
@@ -45,6 +46,17 @@ hfd_demo_stock audit
 
 省略 `--db` 時使用本機 `var/hfd-stock/real.sqlite`。首次初始化為空庫存。此檔案與 Next.js 模擬工單分開，沒有雲端同步。PIN 只管制程式內操作，有檔案權限的人可以直接讀取 SQLite。請限制電腦帳號和備份存取，工單只填代號，不要輸入個資。
 
+## 目錄已移除的舊料號
+
+舊帳本若有 NCY 或 Webike 的料號，照常開啟，歷史紀錄不改寫。這些料號登入後會列出，標示為舊料號。
+
+- 可以查帳、盤點、退料、結案，也可以用「出清」領到未結工單。出清須填原因，不檢查車型。
+- 不能再進貨、登錄報價或設定補貨，也不會出現在補貨清單。
+- 命令列為 `python3 scripts/hfd-stock.py sell-off 工單 品牌:料號 數量 原因 異動編號`。
+- 工單的車型若已離開目錄，不能再領一般材料。請先退料或結案，再用目錄內的型式開新工單。
+
+換用新版前，先複製一份帳本，用 `--db 副本路徑` 執行 `audit` 和 `stock` 核對，再開正式帳本。
+
 ## 比價與低庫存補貨
 
 1. 店主登入後選取本地材料，從「庫存操作」選「登錄報價」。同一供應商請用固定名稱，輸入同一包裝單位的新台幣單價。報價不影響成本或數量。
@@ -54,6 +66,16 @@ hfd_demo_stock audit
 
 ## 台灣原廠手冊與料號
 
-目錄只收台灣國內來源：台灣山葉零件目錄、光陽／三陽／台鈴官網車主或保養手冊、NCY 國內適配，以及 Webike 台灣供應商頁。舊號可能停產或更替。NCY 的碟盤與傳動升級件屬副廠適配資料，訂購前請確認尺寸、輪位及配套零件。
+目錄只收台灣國內來源：台灣山葉零件目錄、光陽／三陽／台鈴官網的車主手冊、保養手冊與油品目錄。舊號可能停產或更替。品名寫「手冊型號」或「手冊規格」的是規格代碼，不是訂貨料號。
 
 更新時在獨立暫存目錄下載官方 PDF，勿把 PDF 或快取提交進版本庫。需要 curl 及 Poppler pdftotext。台灣山葉目錄用 `scripts/hfd-stage-pdfs.py` 依封面代碼歸檔，再用 `scripts/hfd-extract-yamaha.py` 抽出常用耗材；封面須含 TAIWAN。光陽手冊見 https://www.kymco.com.tw/manuals ，三陽手冊見 https://tw.sym-global.com/service ，台鈴手冊見 https://www.suzukimotor.com.tw/download_manual_beta.html 。每列保留官方 `#page=N` 連結。原始 PDF 文字層可能有誤，請依頁碼核對後再合併。更新後執行 `python3 scripts/hfd-catalog.py --test`。
+
+## 現場估價
+
+`/admin/quote` 用同一份目錄，登入方式與其他後台相同，手機可用。流程是找車款、勾原廠料號、填數量與單價、加工資、選有效日、複製文字到 LINE。
+
+- 價格全部由店主輸入，系統不建議、不記住。沒填單價的項目寫「待確認」，不算進合計，合計會標示不完整。
+- 單價為整數元，最多 999,999。數量 1 到 99。一張最多 40 項零件、10 筆工資，有效日最長 60 天。
+- 沒有姓名、電話、車牌欄位。工資項目裡看似電話或車牌的文字會先遮蔽，遮蔽無法抓到所有寫法。
+- 估價只在開著的頁面裡，沒有送到伺服器，也沒有存在手機。關掉、重新整理或手機系統收掉分頁就沒了，請先複製再切到 LINE。
+- 不讀帳本數量，也不扣料。領料仍在 `/admin/stock` 或命令列操作。

@@ -114,7 +114,7 @@
 | 5 | **加好友連結指向未確認的 LINE ID** | `@haofada` 在程式內標示為猜測值，卻已用於 `/guide`、`/journal` 按鈕 | #P8-2、店主 H2 |
 | 6 | 店主後台無法登入 | `/api/admin/journal` 回 503，`JOURNAL_ADMIN_TOKEN` 未設定 | 店主 H3 |
 | 7 | `material_parts` 等三張表（001）沒有啟用 RLS | migration 內無 `enable row level security`，表內含成本欄位 | #P8-1 |
-| 8 | 目錄含白名單外來源 | `data/hfd-parts.csv` 6,741 列中，NCY 1,898 列、Webike 255 列。公開頁已過濾，本機庫存仍可查到 | #P8-5 |
+| 8 | 目錄含白名單外來源 | `data/hfd-parts.csv` 6,741 列中，NCY 1,898 列、Webike 255 列。公開頁已過濾，本機庫存仍可查到。**已移除，剩 4,588 列原廠資料，待合併上線** | #P8-5 |
 
 **更正**：Phase 7 文件所稱「1,835 筆純台灣原廠料號」包含 NCY 與 Webike。只計五個核准來源是 4,588 列、**1,378 組**不重複的品牌＋料號。對外文案不得再用 1,835。
 

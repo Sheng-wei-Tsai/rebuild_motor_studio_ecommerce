@@ -24,6 +24,18 @@ const rowsOf = async (bike: string) => (await lookupCatalog(bike)).specs.flatMap
 const partsOf = async (bike: string, category: string) =>
   (await lookupCatalog(bike)).specs.find((g) => g.category === category)?.rows.map((r) => r.partNo) ?? [];
 
+describe("the parts catalogue", () => {
+  it("holds only the five manufacturer sources, each on its own official domain", () => {
+    expect(csv).toHaveLength(4588);
+    expect(new Set(csv.map((c) => c[4]))).toEqual(new Set(OFFICIAL_SOURCES));
+    expect(OFFICIAL_SOURCES).toHaveLength(5);
+    for (const [, , , , , url] of csv) {
+      expect(new URL(url).protocol).toBe("https:");
+      expect(OFFICIAL_PART_HOSTS).toContain(new URL(url).hostname);
+    }
+  });
+});
+
 describe("catalog lookup", () => {
   it.each(["勁戰", "一代勁戰", "六代勁戰", "七代勁戰", "NXC125", "GQR125", "迪爵", "全新迪爵", "JET SL", "JET SR", "活力", "GP125", "Many", "雷霆", "SUI", "Saluto", "Swish", "Address", "JOG", "KRV"])(
     "%s returns only rows that exist in the CSV under a Taiwan manufacturer source",

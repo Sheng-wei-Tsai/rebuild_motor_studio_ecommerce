@@ -1,63 +1,29 @@
-# Materials Data Sources
+# 零件資料來源
 
-The materials admin is ready for inventory tracking, sales movement logging, weekly reports, and low-stock reorder alerts. The starter database intentionally marks most OEM part numbers as `待確認原廠料號` because wrong part numbers can cause incorrect ordering.
+只採用台灣原廠公開的資料。規則寫在 `scripts/hfd_sources.py`，匯入時逐列檢查，標籤或網域不符就整批拒絕。
 
-Use these catalog sources to verify each part number before changing `sourceStatus` to `verified-oem`.
+| 標籤 | 品牌 | 網域 | 內容 |
+| --- | --- | --- | --- |
+| 台灣山葉 | YAMAHA | www.yamaha-motor.com.tw | 零件目錄 PDF |
+| 三陽原廠 | SYM | tw.sym-global.com | 車主手冊 PDF |
+| 光陽原廠 | KYMCO | www.kymco.com.tw | 油品目錄網頁 |
+| 光陽手冊 | KYMCO | www.kymco.com.tw | 使用手冊 PDF |
+| 台鈴原廠 | SUZUKI | www.suzukimotor.com.tw | 車主手冊 PDF |
 
-| Brand | Source | Usage |
-| --- | --- | --- |
-| SYM | https://www.bike-parts-sym.com/sym-motorcycle | Model lookup, exploded diagrams, OEM references. |
-| KYMCO | https://www.kymcopartsonline.com/catalog/ | Scooter model catalog and genuine KYMCO parts lookup. |
-| Yamaha | https://global.yamaha-motor.com/business/mc/customer-support/genuine-parts/ | Genuine parts reference and OEM quality guidance. |
-| Honda | https://global.honda/en/motorcycle-aftersales/parts-oil.html | Genuine maintenance part categories. |
-| Suzuki | https://www.oemmotorparts.com/en/genuine-oem/suzuki | OEM model selection and parts diagrams. |
-| Vespa/Piaggio | https://piaggio.genuine-parts-catalogue.com/vespa-scooters | Vespa original spare parts diagrams and catalog. |
-| Webike 台灣摩托百貨 | https://exp.webike.tw/ | Taiwan supplier pages with product image, brand, product number, fitment, pricing, and company info. Useful as a supplier reference, not automatic image ownership. |
-| KOSO | https://www.koso.com.tw/ | Taiwan aftermarket brand. Webike product pages can be used as supplier references; KOSO pages/manuals should be used for deeper verification. |
+目前 `data/hfd-parts.csv` 有 4,588 列，1,378 組品牌加料號。更新方式見 [hfd-stock.md](hfd-stock.md)。
 
-## Seeded Real-Source Examples
+## 不採用
 
-These are already represented in `src/lib/materials-data.ts` with real supplier image URLs and source pages:
+- 副廠與經銷商網站，包含 NCY、KOSO、Webike。
+- 海外零件目錄。海外規格的料號可能與台灣車不同。
+- 沒有公開台灣料號的車款，例如本田與偉士牌。請用車身號碼問原廠，不用相近車款代替。
 
-| Item | Brand | Supplier/source page |
-| --- | --- | --- |
-| DL8-E4410-00 勁戰七代空氣濾清器總成 | YAMAHA 台灣山葉原廠零件 | https://exp.webike.tw/sd/t01060803 |
-| BB8-E7641-00 TRICITY 155 皮帶 | YAMAHA 台灣山葉原廠零件 | https://exp.webike.tw/sd/t01029051 |
-| 23100-BBA2-900 DOLLAR 125/150 皮帶 | KYMCO 光陽原廠零件 | https://exp.webike.tw/index.php/sd/t01038149 |
-| MO067000 內鏈調整器 | KOSO | https://exp.webike.tw/index.php/sd/t00871526 |
-| FP073R00 鋁合金開閉盤 | KOSO | https://exp.webike.tw/sd/t00871528 |
-| 45105-HKF-000-A JET EURO X 50 前煞車皮 | SYM official parts catalog | https://www.bike-parts-sym.com/sym-motorcycle/scooter_50/2003/JET_EURO_X_50_BL05W6_6_BC_ENGINE/FRONT-BRAKE--MASTER-CYLINDER/86/20/0/86 |
+目錄沒有價格。進價由店主在帳本登錄，售價由店主在估價時輸入。
 
-## Image Policy
+## 示範庫存
 
-The app can display supplier-hosted images as references in the admin during data cleanup. Before public production use, choose one:
+`src/lib/materials-data.ts` 是 `/admin/materials` 的模擬資料，正式環境不開放。裡面仍有 Webike 與 KOSO 的連結、圖片和價格，不能當作料號、售價或適配依據，也不要用 `npm run seed:db` 匯入正式資料庫。
 
-1. Ask the supplier for permission to use their product images and import them into your own storage.
-2. Use the supplier image only internally in the owner/admin dashboard.
-3. Replace with shop-owned photos taken after parts arrive.
+## 圖片
 
-Do not hotlink external product photos on a public customer-facing page unless the supplier explicitly allows it.
-
-## Import Process
-
-1. Pick one brand and one model family.
-2. Confirm year range and engine version from vehicle registration or frame number.
-3. Look up the exact OEM part number in the catalog.
-4. Update `src/lib/materials-data.ts`:
-   - `oemPartNumber`
-   - `sourceStatus: "verified-oem"`
-   - `fitments`
-   - `costTwd`, `retailTwd`, `supplierLeadDays`
-5. Add or update unit tests if the category or fitment rules change.
-
-## Production Database Decision
-
-The current implementation uses a seeded in-memory store for development and testing. For real owner use, choose one:
-
-| Option | Good for | Notes |
-| --- | --- | --- |
-| Supabase Postgres | Fast admin build, auth, database, storage | Recommended for first production version. |
-| Vercel Postgres | Simple Vercel-native database | Good if staying fully on Vercel. |
-| Existing POS/export CSV | If the shop already has inventory software | We can import daily CSV and avoid duplicate entry. |
-
-Do not rely on the in-memory store for real inventory because serverless deployments can reset memory.
+外部商品照片不放在公開頁面，除非供應商書面同意。請用店內自己拍的照片。
