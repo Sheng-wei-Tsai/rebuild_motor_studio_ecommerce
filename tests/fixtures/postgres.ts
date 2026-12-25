@@ -68,7 +68,7 @@ export class LocalPostgres {
       else {
         const [, not, op, rest] = /^(not\.)?(\w+)\.([\s\S]*)$/.exec(value)!;
         const list = () => rest.slice(1, -1).split(",").filter(Boolean).map((v) => literal(v.replace(/^"|"$/g, ""))).join(",") || "null";
-        const test = { eq: () => `= ${literal(rest)}`, neq: () => `<> ${literal(rest)}`, lt: () => `< ${literal(rest)}`, gt: () => `> ${literal(rest)}`, is: () => `is ${rest}`, in: () => `in (${list()})` }[op]!();
+        const test = { eq: () => `= ${literal(rest)}`, neq: () => `<> ${literal(rest)}`, lt: () => `< ${literal(rest)}`, gt: () => `> ${literal(rest)}`, gte: () => `>= ${literal(rest)}`, lte: () => `<= ${literal(rest)}`, is: () => `is ${rest}`, in: () => `in (${list()})` }[op]!();
         where.push(`${not ? "not " : ""}(t.${key} ${test})`);
       }
     }
