@@ -1,6 +1,9 @@
 // Measures the parts pages in Chromium at 390 px with a CPU 4 times slower, against a running
-// production server. Run one server at a time:
-//   JOURNAL_ADMIN_TOKEN=... npm run bench:parts:page -- http://127.0.0.1:3244 quote,bike,stock,cold,big
+// production server. After `npm run build`, start the desk of the production tests and measure it:
+//   export PW_PROD_PORT=3243 PW_DESK_KEY=$(openssl rand -hex 32)
+//   npx tsx scripts/parts-bench/serve.ts &
+//   npm run bench:parts:page -- quote,bike,stock,cold,big
+// A version from before the passkeys, for comparison: OLD_SITE=http://127.0.0.1:3245 JOURNAL_ADMIN_TOKEN=...
 //
 // "Ready" is from the browser's input event until the new results are in the page and laid out.
 // "Painted" also waits for the screen's next frame, so it can never be much under 16 ms.
@@ -9,10 +12,12 @@ import { loadavg } from "node:os";
 import { chromium, type CDPSession, type Page } from "@playwright/test";
 import { readCatalog } from "../../src/lib/guides";
 import { packRows } from "../../src/lib/parts-search/pack";
+import { DESK, member } from "../../tests/prod/desk";
 import { madeUpRows, quantile } from "./made-up";
 
-const [base = "http://127.0.0.1:3244", which = "quote,bike,stock,cold,big"] = process.argv.slice(2);
-const token = process.env.JOURNAL_ADMIN_TOKEN ?? "";
+const [which = "quote,bike,stock,cold,big"] = process.argv.slice(2);
+const old = process.env.OLD_SITE, token = process.env.JOURNAL_ADMIN_TOKEN ?? "";
+const base = old ?? DESK;
 const SLOWER = 4, GAP_MS = 90, ROUNDS = 3;
 const QUERIES = ["皮帶", "離合器牽轉具", "來令片", "4C6-E76", "7641", "勁戰 火星塞", "活力火星塞", "ZZ99排氣"];
 
@@ -35,11 +40,14 @@ const watch = () => {
 };
 
 async function open(network = false): Promise<{ page: Page; cdp: CDPSession; close: () => Promise<void> }> {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
+  const context = old ? await browser.newContext(phone) : (await member(browser, phone)).page.context();
   await context.addInitScript("globalThis.__name = (f) => f"); // a helper tsx adds to functions
   await context.addInitScript(watch);
-  const signedIn = await context.request.post(`${base}/api/admin/journal`, { headers: { origin: base, "content-type": "application/json" }, data: { action: "login", token } });
-  if (!signedIn.ok()) throw new Error(`sign-in: ${signedIn.status()}`);
+  if (old) {
+    const signedIn = await context.request.post(`${base}/api/admin/journal`, { headers: { origin: base, "content-type": "application/json" }, data: { action: "login", token } });
+    if (!signedIn.ok()) throw new Error(`sign-in: ${signedIn.status()}`);
+  }
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: SLOWER });
@@ -72,6 +80,7 @@ async function type(name: string, page: Page, field: string, queries = QUERIES) 
   }
   console.log(`\n## ${name}\n\n| Query | Keys | Ready p50 | Ready p95 | Painted p95 |\n| --- | --: | --: | --: | --: |`);
   console.log([...rows, line("All", all)].join("\n"));
+  console.log(`\nThe first key after opening the page: ready ${ms(all[0].ready)}. Keys over 16 ms: ${all.filter((x) => x.ready > 16).length} of ${all.length}`);
 }
 const line = (q: string, t: { ready: number; painted: number }[]) =>
   `| ${q} | ${t.length} | ${ms(quantile(t.map((x) => x.ready), 0.5))} | ${ms(quantile(t.map((x) => x.ready), 0.95))} | ${ms(quantile(t.map((x) => x.painted), 0.95))} |`;
