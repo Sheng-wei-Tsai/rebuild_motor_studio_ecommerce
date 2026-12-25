@@ -13,9 +13,9 @@ const concerns = [
 ];
 const tasks = [...services.map(s => [s.nameEn,s.plainName]), ["Vehicle scrapping","代辦機車報廢"], ["Replacement subsidy enquiry","詢問汰舊換新補助"]];
 
-export function Visit({ check = false }: { check?: boolean }) {
+export function Visit({ check = false, service }: { check?: boolean;service?:string }) {
   const choices = check ? concerns : tasks;
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState(check?0:Math.max(0,services.findIndex(s=>s.id===service)));
   const [bike, setBike] = useState("");
   const [copied, setCopied] = useState("");
   const note = "您好，" + (bike.trim() ? "我的車是 " + bike.trim() + "。" : "") +

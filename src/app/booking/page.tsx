@@ -1,3 +1,4 @@
+import { paired } from "@/lib/languages";
 import type { Metadata } from "next";
 import { BookingForm } from "@/components/BookingForm";
 import { HoursTable } from "@/components/HoursTable";
@@ -11,6 +12,7 @@ import { directionsUrl } from "@/lib/hours";
 import "./booking.css";
 
 export const metadata: Metadata = {
+  alternates: paired("/booking"),
   title: "預約進廠",
   description: "預約好發達車業機車保養、維修、排氣定檢與看車服務。",
 };

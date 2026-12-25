@@ -1,3 +1,4 @@
+import { paired } from "@/lib/languages";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: { absolute: title },
     description: guide.description,
     keywords: [...guide.keywords, "天母機車行", "士林機車行", "台北機車行", "好發達車業"],
-    alternates: { canonical: `/guide/${guide.slug}` },
+    alternates: paired(`/guide/${guide.slug}`),
     openGraph: {
       title,
       description: guide.description,

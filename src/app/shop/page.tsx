@@ -1,3 +1,4 @@
+import { paired } from "@/lib/languages";
 import type { Metadata } from "next";
 import { LetteredHeading } from "@/components/Lettering";
 import { ShopPhoto } from "@/components/Photos";
@@ -6,6 +7,7 @@ import { shopPhotos } from "@/lib/photos";
 import "./shop.css";
 
 export const metadata: Metadata = {
+  alternates: paired("/shop"),
   title: "零件配件",
   description: "好發達車業零件、油品與復古配件詢價。",
 };

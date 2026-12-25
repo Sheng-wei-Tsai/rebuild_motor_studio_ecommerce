@@ -1,3 +1,4 @@
+import { paired } from "@/lib/languages";
 import { ServiceRail } from "@/components/ServiceRail";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -11,6 +12,7 @@ import { shopPhotos } from "@/lib/photos";
 import "./services.css";
 
 export const metadata: Metadata = {
+  alternates: paired("/services"),
   title: "服務項目",
   description: "好發達車業提供機車保養、維修、排氣定檢、道路救援、二手車買賣與老偉士專修。",
 };

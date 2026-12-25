@@ -22,3 +22,31 @@
 .case-grid figure {margin:0}
 .case-grid img {width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;margin-bottom:12px}
 @media(max-width:800px){.en-hero,.work-list>div {grid-template-columns:minmax(0,1fr)}.work-list>div {gap:4px}.english h1 {font-size:clamp(2.65rem,12vw,4.7rem)}.en-hero .job-sheet {margin-top:14px}}
+.en-paths {background:#1c2024;color:white}
+.en-paths .container {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px}
+.en-paths a {display:grid;gap:6px;padding:24px 16px;font:1.8rem/1.16 var(--head);text-decoration:none;border-left:1px solid #ffffff30}
+.en-paths a:hover {background:#ab1231}
+.en-paths small {font:700 .76rem var(--body);letter-spacing:.14em;color:#f3c8bc}
+.english .en-section-title {margin-bottom:22px}
+@media(max-width:760px){.en-paths .container {grid-template-columns:1fr}.en-paths a {padding:18px 0;border-left:0;border-top:1px solid #ffffff30;grid-template-columns:95px 1fr;align-items:center;font-size:1.45rem}}
+.rider-photos {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(350px,100%),1fr));gap:20px;margin-block:32px}
+.rider-photos img {display:block;width:100%;max-width:750px;height:auto}
+.english .en-guide-steps {max-width:65ch;padding-left:1.5em;margin-block:24px}
+.en-guide-steps li {padding:14px 0;border-top:1px solid #bbb8ae}
+.english .en-hero>img {max-height:520px;object-fit:cover}
+.en-welcome {background:#f6f4ee;color:#15191e}
+.en-welcome .container {display:grid;align-items:center;grid-template-columns:1fr 1fr;gap:5%;padding-block:clamp(32px,4.6vw,70px)}
+.en-welcome .en-kicker {font:750 .8rem/1.45 var(--body);letter-spacing:.12em;color:#b10e2e}
+.en-welcome img {display:block;object-fit:cover;width:100%;height:auto;aspect-ratio:1.14;box-shadow:8px 8px 0 #bd1635}
+.en-welcome .button:not(.button-call){--b:#1c2024;--c:white}
+.en-quick {display:flex;flex-wrap:wrap;column-gap:22px;margin-top:14px}
+.en-quick a {display:flex;align-items:center;min-height:44px;font-weight:650}
+@media(max-width:760px){
+ .en-welcome .container {grid-template-columns:1fr;gap:24px;padding-block:24px}
+ .en-welcome img {grid-row:1;aspect-ratio:2.2;object-position:center 18%;box-shadow:5px 5px 0 #bd1635}
+ .en-welcome h1 {margin:12px 0;font-size:clamp(3.3rem,12vw,5rem)}
+ .en-welcome .button-row {margin-top:16px;gap:8px}
+ .en-welcome .button-row a {width:100%;min-height:48px}
+ .en-welcome .en-kicker {font-size:.69rem}
+ .en-quick a {font-size:1rem}
+}

@@ -1,3 +1,4 @@
+import { paired } from "@/lib/languages";
 import type { Metadata } from "next";
 import { cache } from "react";
 import { notFound } from "next/navigation";
@@ -28,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: { absolute: title },
     description: post.summary,
-    alternates: { canonical: `/journal/${post.slug}` },
+    alternates: paired(`/journal/${post.slug}`),
     openGraph: {
       title,
       description: post.summary,

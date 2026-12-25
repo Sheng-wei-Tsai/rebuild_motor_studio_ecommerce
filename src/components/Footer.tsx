@@ -8,7 +8,7 @@ import { shopInfo } from "@/lib/data";
 import { directionsUrl } from "@/lib/hours";
 
 const links = [
-  ["/careers", "技師招募"],
+  ["/trade", "買賣指南"], ["/careers", "技師招募"],
   ["/services", "服務項目"], ["/booking", "預約進廠"], ["/cases", "施工案例"], ["/journal", "維修日誌"],
   ["/guide", "保養指南"], ["/check", "車況快篩"], ["/used-bikes", "二手車"], ["/new", "新車"],
   ["/shop", "零件配件"], ["/about", "關於我們"], ["/contact#feedback", "意見回饋"],

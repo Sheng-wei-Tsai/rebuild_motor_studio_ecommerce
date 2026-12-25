@@ -124,6 +124,9 @@ test("a workshop post: many photos at once with an iPhone file, preview, publish
   const live = await page.getByRole("link", { name: "打開看看" }).getAttribute("href");
   expect(live).toMatch(/^\/journal\//);
   expect((await stranger.get(live!)).status()).toBe(200);
+  const english = await stranger.get("/en" + live);
+  expect(english.status()).toBe(200);
+  expect(await english.text()).toContain("Original notes in Chinese");
   expect((await stranger.get(srcs[0])).status()).toBe(200);
   await stranger.dispose();
 });
@@ -192,6 +195,12 @@ test("a used bike goes up, is corrected, sold and taken down from the phone", as
   // What a customer sees, on a phone and on a desk.
   const visitor = await browser.newContext({ baseURL });
   const site = await visitor.newPage();
+  await site.goto(live);
+  await site.locator(".locale-link").click();
+  await expect(site).toHaveURL(new URL("/en"+live,baseURL).href);
+  await expect(site.getByRole("main")).toContainText("NT$ 46,000");
+  await site.locator(".locale-link").click();
+  await expect(site).toHaveURL(new URL(live,baseURL).href);
   const problems: string[] = [];
   site.on("console", (m) => m.type() === "error" && problems.push(m.text()));
   const sizes = info.project.name === "mobile" ? [390, 768] : [360, 1440, 1920];
@@ -241,6 +250,9 @@ test("a used bike goes up, is corrected, sold and taken down from the phone", as
   await expect(site.getByRole("heading", { name: "這台車已經賣出" })).toBeVisible();
   await expect(site.getByRole("main").getByText("NT$")).toHaveCount(0);
   await shot(site, "bike-sold");
+  await site.goto("/en"+live);
+  await expect(site.getByRole("heading",{name:"Sold",exact:true})).toBeVisible();
+  await expect(site.getByRole("main")).not.toContainText("NT$");
   await site.goto("/used-bikes");
   await expect(site.getByRole("heading", { name: "最近售出" })).toBeVisible();
   await shot(site, "used-bikes-sold");
@@ -249,6 +261,7 @@ test("a used bike goes up, is corrected, sold and taken down from the phone", as
   // Taken down from the admin desk, which also leaves the shelf empty for the other tests.
   expect((await desk.post("/api/admin/vehicles", { data: { action: "unlisted", id: live.split("/").pop() } })).ok()).toBe(true);
   expect((await visitor.request.get(live)).status()).toBe(404);
+  expect((await visitor.request.get("/en"+live)).status()).toBe(404);
   await visitor.close();
   await desk.dispose();
 });
@@ -287,6 +300,12 @@ test("the admin desk adds a new bike, which joins the catalogue", async ({ page 
   await expect(page.getByRole("link", { name: /原廠規格/ })).toBeVisible();
   await page.waitForLoadState("networkidle");
   await shot(page, "new-bike");
+  const original = page.url();
+  await page.locator(".locale-link").click();
+  await expect(page).toHaveURL(/\/en\/new\/n-/);
+  await expect(page.getByRole("main")).toContainText("JET SL 158");
+  await page.locator(".locale-link").click();
+  await expect(page).toHaveURL(original);
   const id = page.url().split("/").pop();
   const gone = await page.request.post("/api/admin/vehicles", { data: { action: "unlisted", id }, headers: { origin: new URL(page.url()).origin } });
   expect(gone.ok()).toBe(true);

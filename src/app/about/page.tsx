@@ -1,3 +1,4 @@
+import { paired } from "@/lib/languages";
 import { HiringStrip } from "@/components/Hiring";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -8,6 +9,7 @@ import { shopPhotos } from "@/lib/photos";
 import "./about.css";
 
 export const metadata: Metadata = {
+  alternates: paired("/about"),
   title: "關於我們",
   description: "好發達車業的創店經過、使用的工具與機油，以及天母店內的樣子。",
 };

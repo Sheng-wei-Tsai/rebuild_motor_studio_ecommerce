@@ -16,16 +16,46 @@ export function bikeLine(v: PublicVehicle): string {
 }
 
 /** One bike the shop has in. The first on the page is shown large. */
-export function BikeCard({ bike, large }: { bike: PublicVehicle; large?: boolean }) {
+export function BikeCard({ bike, large, en }: { en?: boolean; bike: PublicVehicle; large?: boolean }) {
   const cover = bike.photos[0];
   return (
     <li className={large ? "bike-item bike-large" : "bike-item"}>
-      <Link href={vehiclePath(bike)}>
-        {cover && <Image src={cover.src} alt="" width={cover.width} height={cover.height} sizes={large ? "(max-width:899px) 100vw, 800px" : "(max-width:699px) 100vw, 640px"} preload={large} />}
+      <Link href={(en ? "/en" : "") + vehiclePath(bike)}>
+        {cover && (
+          <Image
+            src={cover.src}
+            alt=""
+            width={cover.width}
+            height={cover.height}
+            sizes={large ? "(max-width:899px) 100vw, 800px" : "(max-width:699px) 100vw, 640px"}
+            preload={large}
+          />
+        )}
         <h3>{bike.name}</h3>
-        <p className="bike-price">{bike.sold ? "已售出" : bike.priceTwd === null ? "價格請洽門市" : priceText(bike.priceTwd)}</p>
-        <p>{bikeLine(bike)}</p>
+        <p className="bike-price">
+          {bike.sold
+            ? en
+              ? "Sold"
+              : "已售出"
+            : bike.priceTwd === null
+              ? en
+                ? "Ask for price"
+                : "價格請洽門市"
+              : priceText(bike.priceTwd)}
+        </p>
+        <p>{en ? englishFacts(bike) : bikeLine(bike)}</p>
       </Link>
     </li>
   );
+}
+
+export function englishFacts(v: PublicVehicle) {
+  return [
+    v.year ?? "Ask for year",
+    v.kind === "used" && (v.mileageKm === null ? "Ask for mileage" : v.mileageKm.toLocaleString("en-US") + " km"),
+    v.displacementCc !== null && v.displacementCc + " cc",
+    v.color,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

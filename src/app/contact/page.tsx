@@ -1,3 +1,4 @@
+import { paired } from "@/lib/languages";
 import { Feedback } from "@/components/ServiceRail";
 import type { Metadata } from "next";
 import { ShopPhoto } from "@/components/Photos";
@@ -13,6 +14,7 @@ import "./contact.css";
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
+  alternates: paired("/contact"),
   title: "聯絡我們",
   description: "好發達車業地址、電話、營業時間與到店路線。",
 };
