@@ -1,0 +1,80 @@
+/* Scope the simplified shell to the owner landing page, including client navigation. */
+body:has(.hub.owner-home) {background:#f6f7f9}
+body:has(.owner-home) > :is(.shop-band,.site-header,.site-footer) {display:none}
+.hub.owner-home {
+  --accent:#cc1c31;
+  width:min(100% - 36px, 900px);
+  color:#20242c;
+  padding:0 0 max(32px,env(safe-area-inset-bottom));
+  margin:auto;
+}
+.owner-bar,.owner-bar a,.owner-title,.owner-title span,.owner-tools a,.owner-tools span {display:flex;align-items:center}
+.owner-bar {gap:9px;min-height:68px;border-bottom:1px solid #dee1e6;font-weight:800;font-size:17px;letter-spacing:.03em}
+.owner-bar a {margin-left:auto;min-height:44px;gap:4px;font-size:14px;font-weight:600;color:#555d69;text-decoration:none}
+.owner-bar svg,.owner-tools a > svg {width:17px;height:17px}
+.owner-title {justify-content:space-between;padding:19px 0 16px;gap:6px}
+.owner-title span {gap:8px;color:var(--accent);font:bold 11px Arial,sans-serif;letter-spacing:.17em}
+.owner-title span::before {content:"";width:20px;height:3px;border-radius:2px;background:currentColor}
+.owner-home .owner-title h1 {margin:9px 0 0;font-size:clamp(27px,8vw,39px);letter-spacing:.005em;line-height:1.25}
+.owner-scooter {width:41%;max-width:182px;height:auto}
+.owner-home .owner-panel .signin,.owner-home .owner-panel .desk-who,.owner-home .owner-panel [role=status] {
+  max-width:none;margin:0;padding:0;background:none;color:inherit;box-shadow:none;overflow:visible;
+}
+.owner-home .owner-panel [role=status] {min-height:102px;display:grid;place-items:center;color:#586272}
+.owner-panel .signin::before {display:none}
+.owner-home .owner-panel .signin .big {
+  border:none;min-height:54px;gap:10px;border-radius:14px;background:var(--accent);color:white;
+  font-size:17px;letter-spacing:.025em;box-shadow:0 3px 6px #a50c201a;
+}
+.owner-panel .signin .primary.big::before {
+  content:"";width:24px;height:24px;flex-shrink:0;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M8 9v1m8-1v1m-4-1v4h-1m-2 2q3 3 6 0'/%3E%3C/svg%3E");
+}
+.owner-home .owner-panel .signin a:not(.big) {justify-content:center;color:#555d69;font-size:14px;font-weight:550;text-decoration:none;gap:9px}
+.owner-panel .signin a:not(.big)::after {content:"";width:6px;height:6px;border:solid currentColor;border-width:1.6px 1.6px 0 0;transform:rotate(45deg)}
+.owner-home .owner-panel .signin p {color:#555d69}
+.owner-home .owner-panel .signin .signin-problem {color:#96192a;background:#ffebee}
+.owner-home .owner-panel .desk-who {background:white;border:1px solid #e3e6eb;padding:16px;overflow-wrap:anywhere}
+.owner-home .owner-panel .desk-who :is(a,button) {color:#303640;background:#f1f3f6;min-height:44px;padding:0 10px;font-size:14px}
+.owner-tools {display:grid;gap:24px;margin-block:15px 0}
+.owner-tools + h2 {padding-top:28px}
+.owner-home .owner-tools h2 {font-size:17px;letter-spacing:.015em;margin:0 0 12px}
+.owner-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.owner-grid a,.owner-list {border:1px solid #e4e7eb;background:white;border-radius:16px;box-shadow:0 2px 4px #182e4805}
+.owner-tools a {position:relative;gap:10px;font-size:16px;font-weight:650;text-decoration:none;line-height:1.4;transition:background-color .15s}
+.owner-grid a {flex-direction:column;align-items:flex-start;padding:15px;justify-content:space-between}
+.owner-tools span {justify-content:center;width:38px;height:38px;border-radius:12px;color:#bd263d;background:#ffebee;flex:none}
+.owner-grid a:nth-child(2) span {color:#176b55;background:#e3f5ed}
+.owner-grid a:nth-child(3) span {color:#995510;background:#fff2dc}
+.owner-grid a:nth-child(4) span {color:#345ca7;background:#e9f0ff}
+.owner-tools a > svg {color:#858e9c;flex:none;margin-left:auto}
+.owner-grid a > svg {position:absolute;right:13px;top:25px}
+.owner-list a {padding:11px 15px;min-height:60px;gap:12px;font-size:15px}
+.owner-list a:first-child {border-radius:15px 15px 0 0}
+.owner-list a:last-child {border-radius:0 0 15px 15px}
+.owner-list a + a::before {content:"";position:absolute;inset:0 16px auto 61px;height:1px;background:#ebeef1}
+.owner-list span {background:#f2f4f7;color:#495362;width:34px;height:34px;border-radius:10px}
+.owner-list span svg {width:20px}
+.owner-home :is(.owner-bar,.owner-panel,.owner-tools) :is(a,button):focus-visible {outline:3px solid #175bbb;outline-offset:3px}
+@media (hover:hover) {
+  .owner-tools a:hover,.owner-home .owner-panel .desk-who :is(a,button):hover {background:#edf1f6}
+  .owner-home .owner-panel .signin .big:hover {background:#ad1628}
+  .owner-bar a:hover,.owner-home .owner-panel .signin a:not(.big):hover {color:var(--accent)}
+}
+.owner-tools a:active {background:#e7ebf0}
+@media (min-width:650px) {
+  .owner-title {padding:30px 0 20px}
+  .owner-tools {grid-template-columns:1.1fr 1fr;gap:24px;margin-top:25px}
+  .owner-list {display:grid;grid-template-rows:repeat(3,1fr);flex:1}
+  .owner-tools section {display:flex;flex-direction:column}
+  .owner-grid {flex:1}
+  .owner-grid a {min-height:116px}
+  .owner-home .owner-panel .signin {display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap}
+  .owner-home .owner-panel .signin .big {width:310px}
+  .owner-panel .signin .signin-problem {order:1;width:100%}
+}
+@media (max-width:359px) {
+  .hub.owner-home {width:calc(100% - 28px)}
+  .owner-grid {gap:9px}
+  .owner-grid a {padding:12px 10px;font-size:15px}
+}
