@@ -1,5 +1,6 @@
+import { TrackedLink } from "@/components/marketing/TrackedLink";
 import { Neighbourhood } from "@/components/Neighbourhood";
-import { guides } from "../guide/entries";
+import { guides, visits } from "../guide/entries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -32,7 +33,7 @@ const intros: Record<Section, string> = {
     "From your first oil change to a classic Vespa rebuild. Tell us what you ride and we’ll discuss the work and cost with you.",
   cases: "A closer look at five jobs from our shop in Tianmu. These photos follow the work from the bench to the bike.",
   journal: "Read the latest notes from the workshop in the original Chinese.",
-  guide: "Prepare for a service, check what to bring and learn what to ask the mechanic.",
+  guide: "Find scooter repair, emissions testing and maintenance in Tianmu, Taipei. Each guide includes a Chinese phrase to show the mechanic.",
   booking:
     "Call to agree on a time before coming in. If you prefer to write, prepare a Chinese message below and send it to us yourself.",
   check: "Choose a symptom in English. Show the Chinese note at the shop or copy it into a private message.",
@@ -159,7 +160,7 @@ function Details({ name, selected }: { name: Section; selected?: string }) {
       return (
         <>
           <h2 className="en-section-title">At the workshop</h2>
-          <Rows items={services.slice(0, 3)} />
+          <PopularGuides />
           <Link className="text-link" href="/en/services">
             All workshop services →
           </Link>
@@ -172,6 +173,7 @@ function Details({ name, selected }: { name: Section; selected?: string }) {
           <Link className="text-link" href="/en/trade">
             Buying or selling a scooter? Start here →
           </Link>
+          <PopularGuides />
           <Rows items={services} />
         </>
       );
@@ -198,11 +200,11 @@ function Details({ name, selected }: { name: Section; selected?: string }) {
         <div className="work-list">
           {guides.map(([slug, title, note]) => (
             <div key={slug}>
-              <h2>{title}</h2>
+              <h2>{visits[slug].title}</h2>
               <div>
                 <p>{note}</p>
-                <Link href={"/en/guide/" + slug} className="text-link">
-                  Read in English →
+                <Link href={"/en/guide/" + slug} aria-label={"Read the guide · " + title} className="text-link">
+                  Read the guide →
                 </Link>
               </div>
             </div>
@@ -325,6 +327,18 @@ export default async function EnglishPage({ params, searchParams }: Props) {
   );
 }
 
+function PopularGuides() {
+  return (
+    <div className="guide-links">
+      {["tianmu-scooter-wont-start", "tianmu-exhaust-inspection", "vespa-classic-repair-taipei"].map((slug) => (
+        <Link key={slug} href={"/en/guide/" + slug}>
+          {visits[slug].title} <span aria-hidden="true">→</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 function EnglishHome() {
   return (
     <article lang="en" className="english">
@@ -349,7 +363,7 @@ function EnglishHome() {
               </Link>
             </div>
             <div className="en-quick">
-              <a href={shopInfo.telHref}>Call {shopInfo.phone}</a>
+              <TrackedLink event="booking_click" href={shopInfo.telHref}>Call {shopInfo.phone}</TrackedLink>
               <Link href="/en/trade">Buy or sell a scooter →</Link>
             </div>
           </div>

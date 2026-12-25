@@ -14,7 +14,7 @@ export function Header() {
   }, [en]);
   return (
     <>
-      <section className="shop-band steel" aria-label={en ? "Hours and phone" : "營業時間與電話"}>
+      <section lang={en ? "en" : "zh-Hant"} className="shop-band steel" aria-label={en ? "Hours and phone" : "營業時間與電話"}>
         <div className="container">
           <ul>
             <li>{en ? "Mon–Fri" : "平日"} {hours(shopInfo.hoursWeekday)}</li>
@@ -23,7 +23,7 @@ export function Header() {
           <a href={shopInfo.telHref} aria-label={`${en ? "Call" : "致電門市"} ${shopInfo.phone}`}>{shopInfo.phone}</a>
         </div>
       </section>
-      <header className="site-header">
+      <header lang={en ? "en" : "zh-Hant"} className="site-header">
         <div className="container site-header-inner">
           <Logo en={en} />
           <NavClient />

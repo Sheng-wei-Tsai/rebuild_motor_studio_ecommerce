@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { siteUrl } from "@/lib/site";
+import { siteUrl, googleVerification } from "@/lib/site";
 import { MarketingAdmin } from "./MarketingAdmin";
 
 export const metadata: Metadata = {
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function MarketingAdminPage() {
-  return <MarketingAdmin baseUrl={siteUrl()} />;
+  return <MarketingAdmin baseUrl={siteUrl()} verificationConfigured={Boolean(googleVerification())} />;
 }

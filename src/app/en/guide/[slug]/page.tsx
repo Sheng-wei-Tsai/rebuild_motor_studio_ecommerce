@@ -1,7 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { paired } from "@/lib/languages";
-import { guides } from "../entries";
+import { shopInfo } from "@/lib/data";
+import { getGuide } from "@/lib/guides";
+import { directionsUrl } from "@/lib/hours";
+import { shopPhotos } from "@/lib/photos";
+import { ShopPhoto } from "@/components/Photos";
+import { HoursTable } from "@/components/HoursTable";
+import { TrackView, TrackedLink } from "@/components/marketing/TrackedLink";
+import { guides, visits } from "../entries";
 import "../../english.css";
 
 const advice: Record<string, string[]> = {
@@ -41,40 +48,94 @@ const advice: Record<string, string[]> = {
 type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const guide = guides.find((g) => g[0] === slug);
-  return guide
-    ? {
-        title: { absolute: guide[1] + " | Haofada Tianmu" },
-        description: guide[2],
-        alternates: paired("/guide/" + slug, true),
-      }
-    : {};
+  const visit = visits[slug];
+  if (!guides.some(([key]) => key === slug) || !visit) notFound();
+  const title = visit.title + " | Haofada";
+  const alternates = paired("/guide/" + slug, true);
+  return {
+    title: { absolute: title },
+    description: visit.intro,
+    alternates,
+    openGraph: {
+      title,
+      description: visit.intro,
+      url: alternates.canonical,
+      locale: "en_US",
+      images: [shopPhotos[visit.photo].src],
+    },
+  };
 }
+
 export default async function Page({ params }: Props) {
   const { slug } = await params;
-  const guide = guides.find((g) => g[0] === slug);
-  if (!guide) notFound();
+  const guide = guides.find(([key]) => key === slug);
+  const visit = visits[slug];
+  const original = getGuide(slug);
+  if (!guide || !visit || !original) notFound();
+  const phoneFirst = original.serviceId === "roadside";
   return (
-    <article lang="en" className="english enamel en-details">
+    <article lang="en" className="english en-guide enamel">
+      <TrackView event="guide_view" />
       <div className="container">
-        <Link className="text-link" href="/en/guide">
-          ← Rider guides
-        </Link>
-        <h1>{guide[1]}</h1>
-        <ol className="en-guide-steps">
-          {[guide[2], ...advice[slug]].map((s) => (
-            <li key={s}>{s}</li>
-          ))}
-        </ol>
-        <p lang="zh-Hant">請先幫我檢查，列出需要更換的零件、工資和總價，等我確認再施工。謝謝！</p>
-        <p>Show this to ask for a parts and labour quote before work begins.</p>
-        <div className="button-row">
-          <Link className="button button-call" href="/en/booking">
-            Plan a visit
-          </Link>
-          <Link className="text-link" href={"/guide/" + slug}>
-            Original guide in Chinese →
-          </Link>
+        <nav aria-label="Breadcrumb">
+          <Link href="/en">Haofada</Link> / <Link href="/en/guide">Rider guides</Link>
+        </nav>
+        <div className="guide-lead">
+          <div>
+            <h1>{visit.title}</h1>
+            <p>{visit.intro}</p>
+            <div className="button-row">
+              <TrackedLink event="booking_click" className="button button-call" href={shopInfo.telHref}>
+                Call {shopInfo.phone}
+              </TrackedLink>
+              <a className="button" href="#phrase">
+                Show in Chinese ↓
+              </a>
+            </div>
+          </div>
+          <ShopPhoto
+            photo={{ ...shopPhotos[visit.photo], alt: "Inside Haofada scooter workshop in Tianmu" }}
+            sizes="(max-width:800px) 95vw, 40vw"
+            loading="eager"
+          />
+        </div>
+        <div className="guide-body">
+          <div>
+            <h2>{phoneFirst ? "Before you call" : "Before you visit"}</h2>
+            <ol className="en-guide-steps">
+              {[guide[2], ...advice[slug]].map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ol>
+            <section id="phrase">
+              <h2>Ask the mechanic</h2>
+              <p>{visit.translation}</p>
+              <p lang="zh-Hant">{visit.question}</p>
+              <TrackedLink
+                event="booking_click"
+                className="text-link"
+                href={"/en/booking?service=" + original.serviceId}
+              >
+                Prepare a visit request →
+              </TrackedLink>
+            </section>
+            <Link className="text-link" href={"/guide/" + slug}>
+              Original guide in Chinese →
+            </Link>
+          </div>
+          <aside>
+            <h2>Haofada Motor Studio</h2>
+            <p>{shopInfo.addressEn}</p>
+            <p lang="zh-Hant">{shopInfo.addressCn}</p>
+            <a className="text-link" href={directionsUrl} target="_blank" rel="noreferrer">
+              Get directions ↗
+            </a>
+            <HoursTable en />
+            <p>Call before visiting on Saturday. Preparing a note does not book a visit.</p>
+            <Link className="text-link" href="/en/contact">
+              Visiting from Shilin →
+            </Link>
+          </aside>
         </div>
       </div>
     </article>
