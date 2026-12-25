@@ -74,12 +74,17 @@ export function defaultCareDay(id: CareId, today: string) {
 // Calendar event
 // ---------------------------------------------------------------------------
 
-export type CareEvent = { item: CareItem; date: string; base: string; channel: Channel };
+export type CareEvent = { english?: boolean; item: CareItem; date: string; base: string; channel: Channel };
 const START = "10:00";
 const END = "10:30";
 
-const bookingLink = ({ item, base, channel }: CareEvent) => `${base}/booking?service=${item.service}&utm_source=${channel}`;
-const eventText = (e: CareEvent) => ({
+const bookingLink = ({ item, base, channel, english }: CareEvent) => `${base}${english ? "/en" : ""}/booking?service=${item.service}&utm_source=${channel}`;
+const eventNames = {maintenance:"Scooter maintenance", "emission-test":"Emissions test", rain:"Brakes and tyres", trip:"Pre-trip check"};
+const eventText = (e: CareEvent) => e.english ? {
+  title: eventNames[e.item.id] + " – Haofada Motor Studio",
+  details: ["Personal reminder only. No appointment has been booked.", bookingLink(e), shopInfo.phone].join("\n"),
+  place: shopInfo.addressEn,
+} : ({
   title: `機車${e.item.short}：${shopInfo.nameCn}`,
   details: [`${e.item.name}。這是你自己設的提醒，還沒有預約。`, `預約：${bookingLink(e)}`, `電話：${shopInfo.phone}`].join("\n"),
   place: `${shopInfo.nameCn} ${shopInfo.addressCn}`,
@@ -110,7 +115,7 @@ function fold(line: string) {
 export function careIcs(e: CareEvent, now: Date): string {
   const { title, details, place } = eventText(e);
   const lines = [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Haofada Motor Studio//Care reminder//ZH-TW", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:-//Haofada Motor Studio//Care reminder//${e.english ? "EN" : "ZH-TW"}`, "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
     "BEGIN:VTIMEZONE", "TZID:Asia/Taipei",
     "BEGIN:STANDARD", "DTSTART:19700101T000000", "TZOFFSETFROM:+0800", "TZOFFSETTO:+0800", "TZNAME:CST", "END:STANDARD",
     "END:VTIMEZONE",

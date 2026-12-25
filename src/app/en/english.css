@@ -1,0 +1,24 @@
+.en-hero {display:grid;grid-template-columns:1fr .96fr;gap:clamp(30px,5vw,88px);align-items:center;padding-block:clamp(40px,6vw,90px)}
+.english h1 {font:clamp(3.2rem,6.7vw,7.2rem)/.98 var(--head);letter-spacing:-.015em;margin:18px 0 26px;text-wrap:balance}
+.english p {font-size:1.125rem;line-height:1.7;max-width:54ch}
+.english .button-row {margin-top:26px}
+.english .en-hiring {margin-top:18px}
+.en-hero img {width:100%;height:auto;display:block;border:9px solid var(--enamel);box-shadow:0 10px 25px #0006;transform:rotate(1deg)}
+.en-details {padding-block:clamp(40px,6vw,82px);border-top:14px solid;border-image:var(--pull) 14}
+.en-hero label {display:grid;gap:6px;font-weight:600;margin-top:18px}
+.en-hero .job-sheet {min-width:0}
+.en-hero .job-sheet p {font-size:1rem}
+.en-hero .job-sheet :is(input,select) {min-height:46px;background:#fff;border:1px solid #999891;padding:7px 10px;min-width:0;width:100%;font-size:1rem;font-weight:400}
+.en-hero .mechanic-note {padding:12px 0;border-block:1px dashed #777;overflow-wrap:anywhere;user-select:all}
+.en-hero .button-row .button {margin:0}
+.work-list {margin:0;border-top:3px solid var(--ink)}
+.work-list>div {display:grid;grid-template-columns:1fr 1.5fr;align-items:baseline;padding:24px 0;gap:16px;border-bottom:1px solid var(--line-c)}
+.work-list dt,.work-list h2,.en-contact h2,.case-grid h2 {font:clamp(1.85rem,3vw,2.75rem)/1.1 var(--head);margin-bottom:6px}
+.work-list dd {font-size:1.125rem;line-height:1.7;margin:0}
+.en-contact,.case-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(315px,100%),1fr));gap:36px}
+.work-list ~ .en-contact {border-top:3px solid var(--ink);padding-top:30px;margin-top:36px}
+.en-contact h2 {margin-bottom:18px}
+.en-contact table {margin-bottom:18px}
+.case-grid figure {margin:0}
+.case-grid img {width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;margin-bottom:12px}
+@media(max-width:800px){.en-hero,.work-list>div {grid-template-columns:minmax(0,1fr)}.work-list>div {gap:4px}.english h1 {font-size:clamp(2.65rem,12vw,4.7rem)}.en-hero .job-sheet {margin-top:14px}}

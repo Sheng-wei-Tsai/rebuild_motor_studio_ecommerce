@@ -1,3 +1,4 @@
+import { HiringStrip } from "@/components/Hiring";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LetteredHeading, Lettering } from "@/components/Lettering";
@@ -46,6 +47,7 @@ export default function AboutPage() {
           </figure>
         </div>
       </section>
+      <HiringStrip />
     </>
   );
 }
