@@ -18,4 +18,4 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/admin/:path*", "/post"] };
+export const config = { matcher: ["/admin/:path*", "/post/:path*"] };

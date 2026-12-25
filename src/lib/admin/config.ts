@@ -1,7 +1,7 @@
 // Where the owner's sign-in may run.
 //
 //   ADMIN_RP_ID + ADMIN_ORIGIN valid (and a database) -> "passkey"
-//   neither set, `next dev` or tests                  -> "demo": a button, sessions in memory only
+//   neither set, no database, `next dev` or tests     -> "demo": a button, everything in memory only
 //   anything else                                     -> "unavailable": every owner API answers 503
 //
 // A passkey belongs to one domain (the relying-party id) and stops working when
@@ -34,6 +34,8 @@ export function adminMode(env: Env = process.env): AdminMode {
     if (!passkeyConfig(env)) return "unavailable";
     return production && !(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) ? "unavailable" : "passkey";
   }
+  // A developer's computer connected to a real database holds real customers: no demo button there either.
+  if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) return "unavailable";
   return !production && (env.NODE_ENV === "development" || env.NODE_ENV === "test") ? "demo" : "unavailable";
 }
 

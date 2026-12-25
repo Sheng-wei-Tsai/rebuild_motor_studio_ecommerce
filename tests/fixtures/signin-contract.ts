@@ -241,8 +241,9 @@ export function accessContract(pg: LocalPostgres | null) {
     expect((await second.send(access)).status).toBe(401);
     expect((await second.signIn(key)).status).toBe(401);
     expect((await new Browser().enrol(new SoftPasskey(), byOther)).status).toBe(401);
-    // Never the last one.
-    const mine = (await passkeys.find({ person_id: id }))[0].id;
+    // Never the last one that works. A phone from the old domain does not count.
+    await passkeys.insert({ ...(await passkeys.find({ person_id: id }))[0], id: randomUUID(), credential_id: "o".repeat(43), rp_id: "old.test", added_by: "setup", name: "舊手機" });
+    const mine = (await passkeys.find({ person_id: id, rp_id: "localhost" }))[0].id;
     expect((await phone.act("disable", { id: mine })).status).toBe(409);
     expect((await phone.act("remove_person", { id })).status).toBe(409);
   });
