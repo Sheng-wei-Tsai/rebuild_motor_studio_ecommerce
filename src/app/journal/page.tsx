@@ -1,3 +1,4 @@
+import { paired } from "@/lib/languages";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LetteredHeading } from "@/components/Lettering";
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
   title: "維修日誌｜天母機車行施工紀錄",
   description:
     "好發達車業維修日誌：天母、士林在地機車行的每日施工紀錄，包含大保養、換機油、傳動清潔、煞車與化油器整理，以實拍照片記錄每一台車。",
-  alternates: { canonical: "/journal" },
+  alternates: paired("/journal"),
   openGraph: {
     title: "維修日誌｜天母好發達車業",
     description: "天母、士林在地機車行的每日施工紀錄。",

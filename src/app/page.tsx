@@ -1,3 +1,4 @@
+import { paired } from "@/lib/languages";
 import { HiringStrip } from "@/components/Hiring";
 import { ServiceRail } from "@/components/ServiceRail";
 import Image from "next/image";
@@ -17,6 +18,7 @@ import { casePhoto, shopPhotos } from "@/lib/photos";
 import "./home.css";
 
 // Keeps the page static while refreshing the live Google rating every hour.
+export const metadata = { alternates: paired("/") };
 export const revalidate = 3600;
 
 const carburetor = cases.find((c) => c.id === "carburetor-maintenance")!;

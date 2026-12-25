@@ -1,0 +1,49 @@
+.rider {background:#f7f5ee;color:#191c20}
+.rider-hero {background:#1e2428;color:#fff}
+.rider-hero .container,.rider-layout {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:clamp(28px,6vw,90px);align-items:center}
+.rider-hero .container {padding-block:clamp(28px,4vw,65px)}
+.rider-hero img {width:100%;height:auto;aspect-ratio:1.35;object-fit:cover;object-position:center 57%;border-radius:4px}
+.rider .rider-label {font:700 .78rem/1.5 var(--body);letter-spacing:.16em;border-left:32px solid #ec3347;padding-left:12px}
+.rider .rider-hero h1 {font:clamp(3rem,5.4vw,5.75rem)/1.02 var(--head);letter-spacing:0;margin:20px 0}
+.rider-hero p {max-width:50ch;color:#e6e8e9}
+.rider-hero nav {display:flex;gap:6px;margin-top:24px;max-width:430px}
+.rider-hero a {flex:1;display:grid;place-items:center;border:1px solid #ffffff6b;border-radius:4px;min-height:48px;color:white;text-decoration:none;font-weight:700}
+.rider-hero a[aria-current],.rider-note .button {background:#bf1536;border-color:#bf1536}
+.rider-hero a:hover,.rider-note .button:hover {background:#94122a}
+.rider-layout {align-items:start;padding-block:clamp(32px,5vw,76px)}
+.rider-layout h2 {font:clamp(1.85rem,3.1vw,2.8rem)/1.16 var(--head);letter-spacing:0}
+.rider-steps div:first-child {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rider-steps div:first-child span {white-space:nowrap;font-weight:bold;font-variant-numeric:tabular-nums}
+.rider-steps progress {display:block;appearance:none;width:100%;height:5px;border:0;background:#dbdad2;margin:18px 0 4px;accent-color:#167252}
+.rider-steps progress::-webkit-progress-bar {background:#dbdad2}
+.rider-steps progress::-webkit-progress-value {background:#167252}
+.rider-steps div:not(:first-child) h2,.rider-faq h2 {margin:34px 0 10px}
+.rider-steps label {display:flex;gap:15px;border-bottom:1px solid #cfcec6;padding:18px 0;cursor:pointer;line-height:1.6}
+.rider-steps input {width:23px;height:23px;flex:none;margin:3px 0 0;accent-color:#167252}
+.rider-steps input:checked+span {color:#32614e}
+.rider-steps button {background:none;border:none;text-decoration:underline;min-height:44px;cursor:pointer;padding:0}
+.rider-steps button:disabled {opacity:.55;cursor:default}
+.rider-faq summary {font-weight:700;cursor:pointer;padding:14px 0}
+.rider-faq details {border-bottom:1px solid #cfcec6}
+.rider-faq details p {padding-bottom:18px}
+.rider-faq h3 {margin-top:32px;font-size:1.55rem}
+.rider-faq a,.rider aside>a {display:flex;align-items:center;min-height:48px;font-weight:650;color:#941432;line-height:1.4;padding:8px 0}
+.rider-note {border-top:5px solid var(--sign);background:#fff;padding:clamp(20px,2.6vw,38px);box-shadow:0 6px 22px #2924130d;margin-bottom:18px}
+.rider-note p {margin:15px 0;line-height:1.6}
+.rider-note p[lang=zh-Hant] {padding:16px 0;border-block:1px dashed #bcb8ae;user-select:all}
+.rider-note small {display:block;font-size:.92rem;line-height:1.5;margin-top:12px}
+.rider-note .button {width:100%;color:white;letter-spacing:0}
+.rider aside>a {border-bottom:1px solid #cfcec6}
+.rider :focus-visible {outline:3px solid #2488ce;outline-offset:4px}
+@media(max-width:760px){
+ .rider-hero .container,.rider-layout {grid-template-columns:minmax(0,1fr);gap:24px}
+ .rider-hero img {height:clamp(145px,39vw,230px);grid-row:1}
+ .rider-hero nav {font-size:1rem}
+ .rider-layout>div {display:contents}
+ .rider-faq {grid-row:3}
+ .rider-hero .rider-label {font-size:.72rem}
+ .rider-hero h1 {margin:12px 0}
+}
+.rider-hero .rider-jump {display:inline-flex;align-items:center;border:0;text-decoration:underline;text-underline-offset:4px;font-size:1rem}
+.rider-hero .rider-jump:hover {background:transparent;color:#ffc6ce}
+#shop-note {scroll-margin-top:145px}

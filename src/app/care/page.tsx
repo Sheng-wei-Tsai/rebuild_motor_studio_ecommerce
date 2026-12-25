@@ -1,3 +1,4 @@
+import { paired } from "@/lib/languages";
 import type { Metadata } from "next";
 import { LetteredHeading } from "@/components/Lettering";
 import { taipeiDay } from "@/lib/booking";
@@ -13,7 +14,7 @@ const description = "把下次保養、排氣定檢、雨季前和出門前的�
 export const metadata: Metadata = {
   title,
   description,
-  alternates: { canonical: "/care" },
+  alternates: paired("/care"),
   openGraph: { title: `${title}｜天母好發達車業`, description, url: "/care", type: "website", locale: "zh_TW", images: ["/assets/original-logo.png"] },
 };
 

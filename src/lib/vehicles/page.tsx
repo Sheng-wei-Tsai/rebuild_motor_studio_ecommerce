@@ -1,3 +1,4 @@
+import { paired } from "@/lib/languages";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -20,7 +21,7 @@ export async function bikeMetadata(kind: VehicleKind, id: string): Promise<Metad
   return {
     title,
     description,
-    alternates: { canonical: vehiclePath(bike) },
+    alternates: paired(vehiclePath(bike)),
     openGraph: { title, description, type: "website", locale: "zh_TW", images: bike.photos.slice(0, 1).map((p) => shareImage({ ...p, publicUrl: p.src })) },
   };
 }

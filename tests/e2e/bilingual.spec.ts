@@ -1,24 +1,24 @@
 import { expect, test } from "@playwright/test";
 
-test("an applicant can switch languages both ways and call the shop", async ({page}) => {
+test("an applicant can switch languages both ways and call the shop", async ({ page }) => {
   await page.goto("/about");
-  await page.getByRole("link", {name:/了解工作與應徵方式/}).click();
+  await page.getByRole("link", { name: /了解工作與應徵方式/ }).click();
   await expect(page).toHaveURL(/\/careers$/);
   await page.locator(".locale-link").click();
   await expect(page).toHaveURL(/\/en\/careers$/);
-  await expect(page.locator("html")).toHaveAttribute("lang","en");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("h1")).toContainText("motorcycle technicians");
-  await expect(page.locator(".job-sheet a[href^='tel:']")).toHaveAttribute("href","tel:+886228735552");
+  await expect(page.locator(".job-sheet a[href^='tel:']")).toHaveAttribute("href", "tel:+886228735552");
   await page.locator(".locale-link").click();
-  await expect(page.locator("html")).toHaveAttribute("lang","zh-Hant");
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh-Hant");
   await expect(page.locator("h1")).toContainText("機車技師");
 });
 
-test("a rider can use a local Chinese note and navigate in English", async ({page}) => {
+test("a rider can use a local Chinese note and navigate in English", async ({ page }) => {
   await page.goto("/en");
   await page.locator(".nav-book").click();
   await expect(page).toHaveURL(/\/en\/booking$/);
-  await page.getByLabel("What do you need?").selectOption({label:"Emission Test"});
+  await page.getByLabel("What do you need?").selectOption({ label: "Emission Test" });
   await page.getByLabel("Scooter model").fill("Cygnus");
   await expect(page.locator(".mechanic-note")).toContainText("驗排氣");
   await expect(page.locator(".mechanic-note")).toContainText("Cygnus");
@@ -27,14 +27,78 @@ test("a rider can use a local Chinese note and navigate in English", async ({pag
   await expect(page).toHaveURL(/\/booking$/);
 });
 
-test("English menu, opening hours and calendar", async ({page, request}) => {
+test("English menu, opening hours and calendar", async ({ page, request }) => {
   await page.goto("/en/services");
   if (await page.locator(".nav-toggle").isVisible()) await page.locator(".nav-toggle").click();
   await page.locator(".nav-main").getByText("Visit us").click();
   await expect(page.locator("main")).toContainText("Sunday");
   await expect(page.locator("main")).toContainText("Closed");
-  const date = new Date(Date.now()+10*86_400_000).toISOString().slice(0,10);
-  const response = await request.get("/api/care/calendar?lang=en&item=maintenance&date="+date);
+  const date = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+  const response = await request.get("/api/care/calendar?lang=en&item=maintenance&date=" + date);
   expect(response.status()).toBe(200);
   expect(await response.text()).toContain("SUMMARY:Scooter maintenance");
+});
+
+test("buyer and seller can keep their place across languages without leaking private fields", async ({ page }) => {
+  await page.goto("/en/trade?intent=sell&note=private");
+  const toggle = page.locator(".locale-link");
+  await expect(toggle).toHaveAttribute("href", "/trade?intent=sell");
+  await page.getByRole("checkbox").first().check();
+  await toggle.click();
+  await expect(page.locator("h1")).toContainText("在台灣買賣機車");
+  await expect(page.locator(".rider-note")).toContainText("我想賣機車");
+  await expect(page.getByRole("checkbox").first()).toBeChecked();
+  await toggle.click();
+  await expect(page).toHaveURL(/\/en\/trade\?intent=sell$/);
+  await page.getByRole("link", { name: "Buy new", exact: true }).click();
+  await expect(page.locator(".rider-note")).toContainText("我想買新機車");
+  await expect(page.getByRole("checkbox").first()).not.toBeChecked();
+  await page.getByRole("link", { name: "Buy used", exact: true }).click();
+  await expect(page.locator(".rider-steps")).toContainText("30 days");
+  await expect(page.locator(".rider-steps")).toContainText("Five years");
+  await expect(page.locator(".rider-note")).toContainText("想買二手機車");
+  await page.getByRole("link", { name: /Used scooters & availability/ }).click();
+  await expect(page).toHaveURL(/\/en\/used-bikes$/);
+  await expect(page.locator("main")).toContainText("Call");
+});
+
+test("model filters, guide pages and booking service have a matching destination", async ({ page }) => {
+  const toggle = page.locator(".locale-link");
+  await page.goto("/new?brand=SYM&type=adv&token=secret");
+  await toggle.click();
+  await expect(page).toHaveURL(/\/en\/new\?brand=SYM&type=adv$/);
+  await expect(page.locator(".new-bikes")).toContainText("KRNBT");
+  await expect(page.locator(".new-bikes section")).toHaveCount(1);
+  await toggle.click();
+  await expect(page).toHaveURL(/\/new\?brand=SYM&type=adv$/);
+  await page.goto("/guide/vespa-classic-repair-taipei");
+  await toggle.click();
+  await expect(page.locator("h1")).toContainText("Classic Vespa");
+  await toggle.click();
+  await expect(page).toHaveURL(/\/guide\/vespa-classic-repair-taipei$/);
+  await page.goto("/booking?service=used-bike-trade&bike=private");
+  await toggle.click();
+  await expect(page).toHaveURL(/\/en\/booking\?service=used-bike-trade$/);
+  await expect(page.locator(".mechanic-note")).toContainText("二手");
+});
+
+test("checklists and shop notes still work with restricted browser permissions", async ({ page }) => {
+  await page.addInitScript(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith("hfd-trade-")) throw new DOMException("Full", "QuotaExceededError");
+      write.call(this, key, value);
+    };
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+  });
+  await page.goto("/en/trade?intent=sell");
+  const first = page.getByRole("checkbox").first();
+  await first.check();
+  await expect(page.locator(".rider-steps progress")).toHaveAttribute("value", "1");
+  await page.getByRole("button", { name: "Reset checklist" }).click();
+  await expect(first).not.toBeChecked();
+  await page.locator(".rider-jump").click();
+  await expect(page.locator("#shop-note")).toBeInViewport();
+  await page.getByRole("button", { name: "Copy Chinese message" }).click();
+  await expect(page.locator("#shop-note")).toContainText("show this screen");
 });

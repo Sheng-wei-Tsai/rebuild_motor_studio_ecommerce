@@ -1,3 +1,4 @@
+import { paired } from "@/lib/languages";
 import type { Metadata } from "next";
 import { LetteredHeading } from "@/components/Lettering";
 import { shopInfo } from "@/lib/data";
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
   title,
   description,
   keywords: ["機車症狀查詢", "機車火星塞規格", "起步抖動", "冷車難發", "天母機車行", "士林機車維修"],
-  alternates: { canonical: "/check" },
+  alternates: paired("/check"),
   openGraph: {
     title: `${title}｜天母好發達車業`,
     description,

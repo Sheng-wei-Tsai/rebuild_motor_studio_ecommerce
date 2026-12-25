@@ -1,3 +1,4 @@
+import { paired } from "@/lib/languages";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Title } from "@/components/Title";
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   description:
     "天母、士林騎士的機車保養指南：排氣定檢、勁戰與迪爵保養、老偉士牌專修、發不動檢查清單與 10,000 公里大保養，附台灣官方手冊料號對照。",
   keywords: ["天母機車行", "士林機車行", "台北機車保養", "天母機車保養"],
-  alternates: { canonical: "/guide" },
+  alternates: paired("/guide"),
   openGraph: {
     title: "保養指南｜天母好發達車業",
     description: "天母、士林騎士的機車保養與維修指南。",

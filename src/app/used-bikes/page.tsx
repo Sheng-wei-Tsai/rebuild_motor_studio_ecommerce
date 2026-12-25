@@ -13,6 +13,7 @@ import "./used-bikes.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
+  alternates:{canonical:"/used-bikes",languages:{en:"/en/used-bikes","zh-Hant":"/used-bikes"}},
   title: "二手車與老偉士詢問",
   description: "好發達車業二手車庫存請洽門市，老偉士整修可看真實施工紀錄並預約現場估價。",
 };
@@ -30,6 +31,7 @@ export default async function UsedBikesPage() {
         <div className="container">
           <LetteredHeading id="used" text="二手車" />
           <div>
+            <Link className="text-link" href="/trade">買賣過戶清單與中英問句 →</Link>
             {bikes.length ? (
               <>
                 <p>店裡現在有 {bikes.length} 台。看車前請先來電，確認車還在。有車要賣，也可以先說車型、年份和里程。</p>
