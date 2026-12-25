@@ -1,22 +1,22 @@
 import { expect, test } from "@playwright/test";
+import { DEAD, DESK, member } from "./desk";
 
-test("the quote page is closed to visitors, off without a token, and works for the shop", async ({ page, request }) => {
+test("the quote page is closed to visitors, and works for the shop", async ({ request, browser, viewport }) => {
   const signedOut = await request.get("/api/admin/quote");
   expect(signedOut.status()).toBe(401);
   expect(signedOut.headers()["cache-control"]).toContain("no-store");
-  const off = `http://127.0.0.1:${Number(process.env.PW_PROD_PORT ?? 3117) + 1}`;
-  expect((await request.get(`${off}/api/admin/quote`)).status()).toBe(503);
+  expect((await request.get(`${DEAD.replace("localhost", "127.0.0.1")}/api/admin/quote`)).status()).toBe(503);
 
-  const response = await request.get("/api/admin/quote", { headers: { authorization: `Bearer ${process.env.PW_LAUNCH_ADMIN}` } });
+  const { page } = await member(browser, { viewport });
+  const response = await page.request.get(`${DESK}/api/admin/quote`);
   expect(response.headers()["cache-control"]).toContain("no-store");
   expect((await response.json()).bikes.length).toBeGreaterThan(200);
+  await page.getByRole("button", { name: "登出" }).click();
+  await expect(page.getByRole("button", { name: "刷臉或按指紋登入" })).toBeVisible();
 
-  await page.goto(`${off}/admin/quote`);
-  await expect(page.getByText("後台尚未設定登入權杖")).toBeVisible();
-  await page.goto("/admin/quote");
+  await page.goto(`${DESK}/admin/quote`);
   await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(1);
   await expect(page.getByRole("searchbox")).toHaveCount(0);
-  await page.getByLabel("店主權杖").fill(process.env.PW_LAUNCH_ADMIN!);
-  await page.getByRole("button", { name: "登入" }).click();
+  await page.getByRole("button", { name: "刷臉或按指紋登入" }).click();
   await expect(page.getByRole("searchbox", { name: "車款或型式代碼" })).toBeVisible();
 });

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 import { PostApp } from "./PostApp";
 import "./post.css";
 
@@ -13,6 +14,8 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: "#0d0e10", viewportFit: "cover" };
 
-export default function PostPage() {
+export default async function PostPage() {
+  // Rendered per visit: its scripts carry this visit's nonce (src/proxy.ts).
+  await connection();
   return <PostApp />;
 }

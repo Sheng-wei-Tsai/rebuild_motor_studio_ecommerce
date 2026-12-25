@@ -1,20 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { sessionCall, setFreshAsk } from "./api";
+import { demoSignIn, setFreshAsk } from "./api";
+import { provePasskey } from "./passkey";
 import "./signin.css";
 
-/** Asks 「是你本人嗎」 before a protected action. One per page, in admin/layout.tsx. */
+/** Asks for the passkey again before a protected action. One per page, in admin/layout.tsx. */
 export function FreshCheck() {
   const box = useRef<HTMLDialogElement>(null);
   const answer = useRef<(ok: boolean) => void>(() => {});
+  const [mode, setMode] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setFreshAsk(() => new Promise<boolean>((resolve) => {
+    setFreshAsk((next) => new Promise<boolean>((resolve) => {
       answer.current(false);
       answer.current = resolve;
+      setMode(next);
       setProblem("");
       box.current?.showModal();
     }));
@@ -23,9 +26,9 @@ export function FreshCheck() {
 
   async function confirm() {
     setBusy(true);
-    const { ok } = await sessionCall({ action: "demo" });
+    const problem = mode === "demo" ? ((await demoSignIn()) ? "" : "沒有確認成功，請再試一次。") : await provePasskey(true).then((r) => (r.ok ? "" : r.problem));
     setBusy(false);
-    if (!ok) return setProblem("沒有確認成功，請再試一次。");
+    if (problem) return setProblem(problem);
     answer.current(true);
     box.current?.close();
   }
@@ -33,12 +36,11 @@ export function FreshCheck() {
   return (
     <dialog ref={box} className="hub fresh" aria-labelledby="fresh-title" onClose={() => answer.current(false)}>
       <h2 id="fresh-title">確認是你本人</h2>
-      <p>這個動作比較重要，請再確認一次。</p>
+      <p>這個動作比較重要，請再刷一次臉或按一次指紋。</p>
       {problem ? <p className="jadmin-problem" role="alert">{problem}</p> : null}
-      <div className="pills">
-        <button type="button" className="primary" disabled={busy} onClick={confirm}>確認</button>
-        <button type="button" onClick={() => box.current?.close()}>取消</button>
-      </div>
+      {/* A button, not an automatic prompt: Safari wants a tap before each passkey. */}
+      <button type="button" className="primary big" disabled={busy} onClick={confirm}>{busy ? "確認中…" : "確認"}</button>
+      <button type="button" className="plain" onClick={() => box.current?.close()}>取消</button>
     </dialog>
   );
 }
