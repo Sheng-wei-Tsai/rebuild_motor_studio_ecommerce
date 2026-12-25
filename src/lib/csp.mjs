@@ -44,6 +44,16 @@ export const publicPolicy = (photos = "") => policy("'self' 'unsafe-inline'", "'
  */
 export const ownerPolicy = (nonce, photos = "") => policy(`'self' 'nonce-${nonce}'`, dev ? "'self' 'unsafe-inline'" : `'self' 'nonce-${nonce}'`, photos);
 
+/**
+ * What is left on the desk's host beside its pages: files, and "not found" for an unknown
+ * /api, /_next or picture address. No inline scripts, since nobody can give them a nonce.
+ * @param {string} [photos]
+ */
+export const deskPolicy = (photos = "") => policy("'self'", "'self' 'unsafe-inline'", photos);
+
+/** A window another site opened, or that opened another site, gets no hold on the desk's. */
+export const OWN_WINDOW = { key: "Cross-Origin-Opener-Policy", value: "same-origin" };
+
 /** @param {Record<string, string | undefined>} env */
 export const photoOrigin = (env) => URL.parse(env.SUPABASE_URL ?? env.NEXT_PUBLIC_SUPABASE_URL ?? "")?.origin ?? "";
 

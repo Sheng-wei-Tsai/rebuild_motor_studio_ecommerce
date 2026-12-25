@@ -133,8 +133,25 @@ describe("every route has a guard", () => {
 // Each must fail the check above; before, all four passed.
 describe("a door added later is noticed", () => {
   const leak = 'import { requireBookingStore } from "@/lib/booking/store";\n';
-  const quote = "src/app/api/admin/quote/route.ts";
+  // A route of the test's own, so that rewriting a real one cannot take a case away.
+  const path = "src/app/api/admin/example/route.ts";
   const guard = "  const auth = await checkAdmin(request);";
+  const refusal = "  if (!auth.ok) return json({}, auth.status);";
+  const example = `import { checkAdmin } from "@/lib/journal/admin-auth";
+const json = (data: unknown, status = 200) => Response.json(data, { status });
+export async function GET(request: Request) {
+${guard}
+${refusal}
+  return json({ ok: true });
+}
+`;
+  /** Fails when the text to change is not there, or there twice: then the case would test nothing. */
+  const change = (text: string, from: string, to: string) => {
+    expect(text.split(from), from).toHaveLength(2);
+    expect(to).not.toBe(from);
+    return text.replace(from, () => to);
+  };
+  const check = (text: string) => guardFirst({ ...source, [path]: text }, path, "GET", "admin");
   const all = "requireBookingStore().list()";
 
   it.each<[string, string, string, RegExp]>([
@@ -150,27 +167,40 @@ describe("a door added later is noticed", () => {
     ["a page with a database connection of its own", "src/app/leak/page.tsx", 'export default async () => <pre>{await (await fetch("https://x", { headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY! } })).text()}</pre>;', /reads the database/],
   ])("%s", (_, path, text, problem) => {
     const extra = { "src/components/admin/CustomerList.tsx": `${leak}export const List = async () => <pre>{JSON.stringify(await ${all})}</pre>;` };
+    for (const name of Object.keys({ ...extra, [path]: text })) expect(source[name], `${name} exists now: give this case another name`).toBeUndefined();
     const found = hiddenDoors({ ...source, ...extra, [path]: text });
     expect(found.join("\n")).toMatch(problem);
     expect(found.every((f) => f.startsWith(`${path}:`))).toBe(true);
   });
 
   it("a branch before the guard, however it is written", () => {
-    const at = (before: string, more = "") => guardFirst({ ...source, [quote]: leak + more + source[quote].replace(guard, `${before}\n${guard}`) }, quote, "GET", "admin");
-    expect(source[quote]).toContain(guard);
+    const at = (before: string, more = "") => check(leak + more + change(example, guard, `${before}\n${guard}`));
     expect(at("")).toBeNull();
     expect(at(`  if (new URL(request.url).searchParams.has("export")) return json(await ${all});`)).toMatch(/before the guard/);
     expect(at('  if (request.url.endsWith("?open")) return json({});')).toMatch(/answer before the guard/);
     expect(at(`  const rows = await ${all};`)).toMatch(/uses requireBookingStore/);
     expect(at("  await everything();", `const everything = () => ${all};\n`)).toMatch(/uses requireBookingStore/);
     expect(at('  await import("@/lib/booking/store");')).toMatch(/loads code/);
+    expect(at('  if (request.url.endsWith("?open")) throw new Error(request.url);')).toMatch(/answer before the guard/);
+  });
+
+  it("a leak inside the refusal, or in a default value", () => {
+    const refuse = (text: string) => check(leak + change(example, refusal, text));
+    expect(refuse("  if (!auth.ok) {\n    const status = auth.status;\n    return json({}, status);\n  }")).toBeNull();
+    expect(refuse(`  if (!auth.ok) return json(await ${all}, auth.status);`)).toMatch(/uses requireBookingStore/);
+    expect(refuse(`  if (!auth.ok) {\n    if (request.url.endsWith("?export")) return json(await ${all});\n    return json({}, auth.status);\n  }`)).toMatch(/uses requireBookingStore/);
+    expect(refuse('  if (!auth.ok) {\n    await import("@/lib/booking/store");\n    return json({}, auth.status);\n  }')).toMatch(/loads code/);
+    const signature = "GET(request: Request)";
+    expect(check(leak + change(example, signature, "GET(request: Request, now = Date.now())"))).toBeNull();
+    expect(check(leak + change(example, signature, `GET(request: Request, rows = ${all})`))).toMatch(/uses requireBookingStore/);
+    const short = 'import { forAdmin } from "@/lib/journal/admin-http";\nexport async function GET(request: Request) { return forAdmin(request, async () => ({})); }';
+    expect(check(leak + change(short, signature, `GET(request: Request, { rows } = { rows: ${all} })`))).toMatch(/uses requireBookingStore/);
   });
 
   it("a guard that is looked at late, copied, or only looks like the real one", () => {
-    const check = (text: string) => guardFirst({ ...source, [quote]: text }, quote, "GET", "admin");
     const real = 'import { forAdmin } from "@/lib/journal/admin-http";\n';
     expect(check(`${real}export async function GET(request: Request) { return forAdmin(request, async () => ({})); }`)).toBeNull();
-    expect(check(source[quote].replace("if (!auth.ok)", "if (!auth.ok && !request.url)"))).toMatch(/at once/);
+    expect(check(change(example, "if (!auth.ok)", "if (!auth.ok && !request.url)"))).toMatch(/at once/);
     expect(check("const forAdmin = async (_: Request, work: () => unknown) => Response.json(work());\nexport async function GET(request: Request) { return forAdmin(request, () => ({})); }")).not.toBeNull();
     expect(check(`${real}export async function GET(request: Request) { return forAdmin(new Request(request.url), async () => ({})); }`)).not.toBeNull();
     expect(check(`${leak}${real}export async function GET(request: Request) { return forAdmin(request, async () => ({}), { log: String(await ${all}) }); }`)).toMatch(/before the guard/);

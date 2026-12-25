@@ -132,7 +132,7 @@ export function guardFirst(all: Source, path: string, method: string, guard: "ad
   const early = (node: ts.Node, inHelper = false, seen = new Set<ts.Node>()): string | null => {
     if (seen.has(node)) return null;
     seen.add(node);
-    if (ts.isReturnStatement(node) && !inHelper) return "it can answer before the guard";
+    if ((ts.isReturnStatement(node) || ts.isThrowStatement(node)) && !inHelper) return "it can answer before the guard";
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) return "it loads code before the guard";
     if (ts.isTypeNode(node)) return null;
     if (ts.isIdentifier(node)) {
@@ -149,6 +149,9 @@ export function guardFirst(all: Source, path: string, method: string, guard: "ad
   };
 
   const [name, module] = GUARDS[guard];
+  // A default value is worked out before the first line runs.
+  const inDefaults = handler.parameters.map((p) => early(p, true)).find(Boolean);
+  if (inDefaults) return inDefaults;
   const steps = handler.body.statements;
   for (const [i, step] of steps.entries()) {
     const call = ts.isReturnStatement(step) ? callOf(step.expression, name, module) : null;
@@ -159,7 +162,9 @@ export function guardFirst(all: Source, path: string, method: string, guard: "ad
       if (d.initializer && ts.isAwaitExpression(d.initializer) && callOf(d.initializer.expression, "checkAdmin", "src/lib/journal/admin-auth.ts")) {
         const next = steps[i + 1];
         const turnsAway = next && ts.isIfStatement(next) && next.expression.getText() === `!${d.name.getText()}.ok` && (ts.isReturnStatement(next.thenStatement) || (ts.isBlock(next.thenStatement) && next.thenStatement.statements.some(ts.isReturnStatement)));
-        return turnsAway ? null : "checkAdmin must be followed at once by `if (!auth.ok) return …`";
+        if (!turnsAway) return "checkAdmin must be followed at once by `if (!auth.ok) return …`";
+        // The refusal is for strangers: it may answer, but not with anything from the database.
+        return early(next.thenStatement, true);
       }
     }
     const problem = early(step);

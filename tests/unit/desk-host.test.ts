@@ -61,7 +61,27 @@ describe("the desk's pages on another host", () => {
         expect([res.status, to.origin, to.pathname + to.search], path).toEqual([307, DESK, path]);
       }
     expect(visit("desk.test", "/admin").headers.get("location")).toBeNull();
-    expect(visit("desk.test", "/admin").headers.get("content-security-policy")).toContain("'nonce-");
+    for (const path of ["/admin", "/Admin/access", "/POST"]) expect(visit("desk.test", path).headers.get("content-security-policy"), path).toContain("'nonce-");
+    expect(visit("desk.test", "/admin/launch").headers.get("content-security-policy")).toBeNull();
+  });
+});
+
+describe("the headers of the desk's host", () => {
+  const rules = async () => (await nextConfig.headers!()).filter((r) => r.has);
+  it("allow no inline script beside the desk's pages, and leave those pages to src/proxy.ts", async () => {
+    const [files, all, ...more] = await rules();
+    expect(more).toEqual([]);
+    for (const rule of [files, all]) expect(rule.has).toEqual([{ type: "host", value: "desk\\.test" }]);
+    expect(files.headers).toEqual([{ key: "Content-Security-Policy", value: expect.stringContaining("script-src 'self' 'wasm-unsafe-eval'") }]);
+    // Next lets a header from here win over the one a route sends, so these must not match.
+    const fits = (path: string) => new RegExp(`^${files.source}$`, "i").test(path);
+    expect(["/admin", "/admin/launch", "/post", "/Admin/access"].filter(fits)).toEqual([]);
+    expect(["/", "/api/none", "/_next/none", "/cases/none", "/administrator"].filter((p) => !fits(p))).toEqual([]);
+    expect([all.source, all.headers]).toEqual(["/:path*", [{ key: "Cross-Origin-Opener-Policy", value: "same-origin" }]]);
+  });
+  it("are not given to a site without a desk of its own", async () => {
+    vi.stubEnv("ADMIN_ORIGIN", "");
+    expect(await rules()).toEqual([]);
   });
 });
 

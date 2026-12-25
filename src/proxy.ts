@@ -28,4 +28,6 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/admin/:path*", "/post/:path*"] };
+// In capitals too: /Admin/none is no page, but its "not found" needs the same host and policy,
+// and next.config.mjs, which does not look at capitals, leaves it to this file.
+export const config = { matcher: ["/:desk([aA][dD][mM][iI][nN]|[pP][oO][sS][tT])/:path*"] };
