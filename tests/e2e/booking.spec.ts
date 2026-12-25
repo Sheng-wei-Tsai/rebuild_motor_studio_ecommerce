@@ -199,8 +199,8 @@ test.describe("online intake", () => {
     await expect(status).toHaveText("已取消");
     await expect(page.getByRole("button", { name: "改期", exact: true })).toHaveCount(0);
     await desk.getByRole("button", { name: "重新整理" }).click();
-    await expect(desk.getByRole("region", { name: "待處理" })).toContainText("已取消");
-    await desk.getByRole("region", { name: "待處理" }).getByRole("button", { name: "我知道了" }).click();
+    const cancelled = desk.getByRole("region", { name: "待處理" }).getByRole("listitem").filter({ hasText: "測試車主" }).filter({ hasText: "已取消" });
+    await cancelled.getByRole("button", { name: "我知道了" }).click();
     await expect(desk.getByRole("region", { name: "最近 30 天結案" })).toContainText("測試車主");
     await shop.close();
 
