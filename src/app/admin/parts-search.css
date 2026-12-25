@@ -1,0 +1,6 @@
+/* Shared by the quote and stock pages. What was found is underlined in the shop's red:
+   on the quote page yellow already means "the total is not complete". */
+.ps-search {display:flex;gap:8px;position:sticky;top:0;z-index:2;padding:8px 0;background:#f2f3f5}
+.ps-search input::-webkit-search-cancel-button {display:none}
+.ps-more {height:1px;border:0;list-style:none}
+mark {background:none;color:inherit;text-decoration:underline 3px #e0161d;text-underline-offset:3px;text-decoration-skip-ink:none}

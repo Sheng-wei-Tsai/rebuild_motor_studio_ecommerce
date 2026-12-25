@@ -1,52 +1,51 @@
 // Rules for the on-the-spot quote at /admin/quote. Shared by the page, its API and the tests.
 //
 //  * Part numbers come from the manufacturers' rows of data/hfd-parts.csv only.
+//  * Searching them is in parts-search/; here is what a quote needs from it.
 //  * The shop types every price. Nothing here suggests, remembers or stores one.
 //  * A missing price is 待確認. It is never counted as 0.
 
 import { taipeiDay } from "@/lib/booking";
 import { cleanText, findBike } from "@/lib/check/options";
 import { shopInfo } from "@/lib/data";
+import { fold } from "@/lib/parts-search/fold";
+import { BRANDS, inText, readTerms, type Brand, type Catalog } from "@/lib/parts-search/search";
 
 export const QUOTE_LIMITS = { parts: 40, labour: 10, qty: 99, price: 999_999, name: 30, days: 60 };
 
-export const BRANDS = { SYM: "三陽", KYMCO: "光陽", YAMAHA: "山葉", SUZUKI: "台鈴" } as const;
-export type QuoteBrand = keyof typeof BRANDS;
+export { BRANDS };
+export type QuoteBrand = Brand;
 
-type Row = { brand: string; partNo: string; item: string; model: string; source: string; url: string };
-export type QuoteBike = { brand: QuoteBrand; model: string; series: string; count: number };
+/** `places` are its ids in the catalogue, `text` is what a search for a bike reads. */
+export type QuoteBike = { brand: QuoteBrand; model: string; series: string; count: number; places: number[]; text: string };
 /** One part number of one bike. `pages` is empty when the source is a web page, not a PDF. */
 export type QuotePart = { partNo: string; item: string; source: string; url: string; pages: number[] };
 
-export const partKey = (p: QuotePart) => `${p.partNo}|${p.item}`;
+export const partKey = (p: { partNo: string; item: string }) => `${p.partNo}|${p.item}`;
+export const bikeKey = (b: { brand: string; model: string }) => `${b.brand}:${b.model}`;
 
 // ---- Finding the bike and its parts ----------------------------------------
 
-export function listBikes(rows: Row[], seriesOf: Map<string, string>): QuoteBike[] {
-  const parts = new Map<string, Set<string>>();
-  for (const r of rows) {
-    const key = `${r.brand}:${r.model}`;
-    if (!parts.has(key)) parts.set(key, new Set());
-    parts.get(key)!.add(`${r.partNo}|${r.item}`);
+export function listBikes(cat: Catalog): QuoteBike[] {
+  const bikes = new Map<string, QuoteBike>();
+  for (const { id, brand, model, series } of cat.places) {
+    const bike = bikes.get(bikeKey({ brand, model }));
+    if (bike) bike.places.push(id);
+    else bikes.set(bikeKey({ brand, model }), {
+      brand: brand as QuoteBrand, model, series, count: 0, places: [id],
+      text: [brand, BRANDS[brand as QuoteBrand], series, model].map(fold).join("\n"),
+    });
   }
-  return [...parts].map(([key, found]) => {
-    const cut = key.indexOf(":");
-    return { brand: key.slice(0, cut) as QuoteBrand, model: key.slice(cut + 1), series: seriesOf.get(key) ?? "", count: found.size };
-  }).sort((a, b) => a.model.localeCompare(b.model, "zh-Hant", { numeric: true }));
+  for (const bike of bikes.values()) bike.count = new Set(bike.places.flatMap((p) => cat.partsOf[p])).size;
+  return [...bikes.values()];
 }
 
-export function listParts(rows: Row[], brand: string, model: string): QuotePart[] {
-  const found = new Map<string, QuotePart>();
-  for (const r of rows) {
-    if (r.brand !== brand || r.model !== model) continue;
-    const key = `${r.partNo}|${r.item}`;
-    const part = found.get(key) ?? { partNo: r.partNo, item: r.item, source: r.source, url: r.url, pages: [] };
-    const page = Number(/#page=(\d+)$/.exec(r.url)?.[1]);
-    if (page && !part.pages.includes(page)) part.pages = [...part.pages, page].sort((a, b) => a - b);
-    found.set(key, part);
-  }
-  const rank = (p: QuotePart) => (PART_GROUPS.findIndex((g) => g.pattern.test(p.item)) + 1) || 99;
-  return [...found.values()].sort((a, b) => rank(a) - rank(b));
+/** A part as this bike's factory pages list it, or null when they do not. */
+export function partFor(cat: Catalog, id: number, bike: QuoteBike): QuotePart | null {
+  const rows = cat.listings(id).filter((l) => bike.places.includes(l.place.id));
+  if (!rows.length) return null;
+  const pages = new Set(rows.map((l) => Number(/#page=(\d+)$/.exec(l.url)?.[1] ?? 0)).filter(Boolean));
+  return { partNo: cat.parts[id].partNo, item: cat.parts[id].item, source: rows[0].place.source, url: rows[0].url, pages: [...pages].sort((a, b) => a - b) };
 }
 
 /** Everyday jobs first. The catalogues print 剎車 and 蓄電池; the shop says 煞車 and 電瓶. */
@@ -62,40 +61,37 @@ export const PART_GROUPS = [
   { name: "燈泡", pattern: /燈泡/ },
   { name: "保險絲", pattern: /保險絲/ },
 ];
-const SAME_WORD: [RegExp, RegExp][] = [
-  [/^(煞車)?(來令片?|煞車皮)$/, /[剎煞]車[片塊]組/],
-  ...PART_GROUPS.map((g): [RegExp, RegExp] => [new RegExp(`^${g.name}$`), g.pattern]),
-];
 
-const norm = (text: string) => text.normalize("NFKC").toUpperCase().replace(/煞/g, "剎").replace(/[\s\-()]/g, "");
-const terms = (text: string) => text.normalize("NFKC").trim().split(/\s+/).filter(Boolean);
-
-export function findParts(parts: QuotePart[], text: string): QuotePart[] {
-  const wanted = terms(text);
-  return parts.filter((p) => {
-    const blob = norm(p.item + "|" + p.partNo);
-    return wanted.every((t) => blob.includes(norm(t)) || SAME_WORD.some(([word, pattern]) => word.test(t) && pattern.test(p.item)));
+/** For each part, the place of its group above. Parts in no group come last. */
+export function groupRanks(cat: Catalog): number[] {
+  const known = new Map<string, number>();
+  return cat.parts.map(({ item }) => {
+    let rank = known.get(item);
+    if (rank === undefined) known.set(item, rank = (PART_GROUPS.findIndex((g) => g.pattern.test(item)) + 1) || 99);
+    return rank;
   });
 }
 
 /** Yamaha's catalogues carry type codes, never a generation, so 六代 cannot narrow anything. */
 export const GENERATION = /[一二三四五六七八1-8]\s*代/g;
+export const withoutGeneration = (text: string) => text.normalize("NFKC").replace(GENERATION, " ");
 
-export function findBikes(bikes: QuoteBike[], text: string, brand: QuoteBrand | null): QuoteBike[] {
-  const pool = brand ? bikes.filter((b) => b.brand === brand) : bikes;
-  const wanted = terms(text.normalize("NFKC").replace(GENERATION, " ")).map(norm);
-  const found = pool.filter((b) => {
-    const blob = norm([b.brand, BRANDS[b.brand], b.series, b.model].join("|"));
-    return wanted.every((t) => blob.includes(t));
-  });
-  if (found.length) return found;
-  // A street name such as CYGNUS that the catalogue does not print.
-  const known = findBike(text);
-  return known ? pool.filter((b) => b.brand === known.brand && ((known.series && b.series === known.series) || known.model?.test(b.model))) : [];
+/** Bikes whose brand, series or model holds every word. */
+export function namedBikes(bikes: QuoteBike[], text: string, brand: QuoteBrand | null): QuoteBike[] {
+  const wanted = readTerms(withoutGeneration(text));
+  return bikes.filter((b) => (!brand || b.brand === brand) && inText(b.text, wanted));
 }
 
-export const bikeName = ({ brand, model, series }: QuoteBike) =>
-  [BRANDS[brand], norm(model).includes(norm(series)) ? "" : series, model].filter(Boolean).join(" ");
+export function findBikes(bikes: QuoteBike[], text: string, brand: QuoteBrand | null): QuoteBike[] {
+  const found = namedBikes(bikes, text, brand);
+  if (found.length) return found;
+  // A street name that the catalogue does not print.
+  const known = findBike(text);
+  return known ? bikes.filter((b) => (!brand || b.brand === brand) && b.brand === known.brand && ((known.series && b.series === known.series) || known.model?.test(b.model))) : [];
+}
+
+export const bikeName = ({ brand, model, series }: { brand: string; model: string; series: string }) =>
+  [BRANDS[brand as QuoteBrand], fold(model).includes(fold(series)) ? "" : series, model].filter(Boolean).join(" ");
 
 // ---- Money -------------------------------------------------------------------
 
