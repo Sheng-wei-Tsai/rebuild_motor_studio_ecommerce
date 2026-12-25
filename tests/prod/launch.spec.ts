@@ -41,6 +41,10 @@ test("launch report is private and fails closed", async ({ request, browser, vie
     // The shared token of old opens nothing.
     expect((await request.get(`${DESK}${path}`, { headers: { authorization: `Bearer ${process.env.PW_DESK_KEY}` } })).status()).toBe(401);
   }
+  const guest = await browser.newPage({ viewport });
+  await guest.goto(`${DESK}/admin`);
+  await expect(guest.locator('a[href="/admin/launch"]')).toHaveCount(0);
+  await guest.close();
   const { page } = await member(browser, { viewport });
   const report = await page.request.get(`${DESK}/api/admin/launch`);
   expect(report.status()).toBe(200);
