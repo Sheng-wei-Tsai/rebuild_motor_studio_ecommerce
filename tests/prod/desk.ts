@@ -4,9 +4,11 @@ import { randomUUID } from "node:crypto";
 import { expect, type Browser, type BrowserContextOptions, type CDPSession, type Page } from "@playwright/test";
 
 const base = Number(process.env.PW_PROD_PORT ?? 3117);
-/** The server whose database never answers. */
-export const DEAD = `http://localhost:${base}`;
-export const DESK = `http://localhost:${base + 1}`;
+/** The desk of the server whose database never answers. */
+export const DEAD = `http://desk.localhost:${base}`;
+export const DESK = `http://desk.localhost:${base + 1}`;
+/** The public site of the same server as DESK. */
+export const SITE = `http://localhost:${base + 1}`;
 const DATABASE = `http://127.0.0.1:${base - 1}`;
 
 export async function sql(text: string): Promise<string> {
@@ -19,7 +21,7 @@ export async function sql(text: string): Promise<string> {
 /** `npm run admin:setup`, the way a person runs it. */
 export async function setup(name: string): Promise<{ output: string; link: string }> {
   const child = spawn("npm", ["run", "--silent", "admin:setup"], {
-    env: { ...process.env, SUPABASE_URL: DATABASE, SUPABASE_SERVICE_ROLE_KEY: process.env.PW_DESK_KEY, ADMIN_RP_ID: "localhost", ADMIN_ORIGIN: DESK, FORCE_COLOR: "0" },
+    env: { ...process.env, SUPABASE_URL: DATABASE, SUPABASE_SERVICE_ROLE_KEY: process.env.PW_DESK_KEY, ADMIN_RP_ID: "desk.localhost", ADMIN_ORIGIN: DESK, NEXT_PUBLIC_SITE_URL: SITE, FORCE_COLOR: "0" },
   });
   let output = "";
   child.stdout.on("data", (chunk) => (output += chunk));
@@ -61,6 +63,11 @@ export async function member(browser: Browser, options?: BrowserContextOptions, 
   await phone.page.getByRole("button", { name: "現在登入" }).click();
   await expect(phone.page.locator(".desk-who")).toContainText(name);
   return { ...phone, name };
+}
+/** Answers the dialog that asks who is holding the phone. */
+export async function confirm({ page }: Pick<Phone, "page">) {
+  await page.getByRole("dialog").getByRole("button", { name: "確認", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
 }
 /** A request the page itself could make, with its cookies. */
 export const ask = (page: Page, path: string, body?: unknown) =>

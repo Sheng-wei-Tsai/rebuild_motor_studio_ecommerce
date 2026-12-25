@@ -33,7 +33,7 @@
 
 | 變數 | 用途 | 未設定時 |
 |---|---|---|
-| `NEXT_PUBLIC_SITE_URL` | 正式網址（https），用於 LINE 卡片、sitemap | 預設 `http://localhost:3000` |
+| `NEXT_PUBLIC_SITE_URL` | 官網的網址（https），用於 LINE 卡片、sitemap | 預設 `http://localhost:3000` |
 | `LINE_CHANNEL_SECRET` | 驗證 webhook 簽章 | `/api/line/webhook` 回 503 |
 | `LINE_CHANNEL_ACCESS_TOKEN` | 回覆、推播、下載照片、部署圖文選單 | 不回覆／不推播 |
 | `LINE_OWNER_USER_IDS` | 店家 LINE userId（逗號分隔） | 所有人都視為車主，不會建立草稿 |
@@ -41,7 +41,7 @@
 | `LINE_OFFICIAL_ACCOUNT_ID` | 官網「加入 LINE」按鈕，填已確認的官方帳號 ID（含 `@`） | 不顯示加好友按鈕，改為致電門市 |
 | `DEMO_PAGES_ENABLED`（選用） | 只影響開發環境：填 `true` 以外的值就關閉模擬頁。任何正式版（含預覽部署）一律關閉 | 開發與測試開啟，其他環境回 404 |
 | `JOURNAL_SHORTCUT_TOKEN` | iPhone 捷徑上傳用 Bearer 權杖 | `/api/journal/shortcut-upload` 回 503 |
-| `ADMIN_RP_ID`／`ADMIN_ORIGIN` | 後台登入（刷臉或指紋）使用的網域與網址，見 [`security.md`](./security.md) | 正式環境回 503；本機按「以示範模式登入」 |
+| `ADMIN_ORIGIN`／`ADMIN_RP_ID` | 後台與發文頁自己的網址，不能和官網同一個。LINE、捷徑和 QR code 裡的後台與發文連結都用它，見 [`security.md`](./security.md) | 後台與發文頁在正式環境回 503，傳到 LINE 的照片仍可發文；本機按「以示範模式登入」 |
 | `SUPABASE_URL`／`SUPABASE_SERVICE_ROLE_KEY` | 永久儲存（Postgres＋Storage） | 改用伺服器記憶體（重啟即清空，只適合本機） |
 | `INSTAGRAM_PUBLISH_ENABLED`／`INSTAGRAM_ACCESS_TOKEN`（選用） | 自動發 IG（第 5 節）。開關要填 `true` | 不發 IG，後台仍可複製文案 |
 | `GOOGLE_DRIVE_FOLDER_ID`／`GOOGLE_SERVICE_ACCOUNT_EMAIL`／`GOOGLE_SERVICE_ACCOUNT_KEY`（選用） | 共用資料夾（第 7 節） | 不檢查資料夾 |
@@ -166,7 +166,7 @@ NEXT_PUBLIC_SITE_URL=https://你的網域 LINE_CHANNEL_ACCESS_TOKEN=... node scr
   "title": "JET SL 換機油＋傳動清潔｜天母機車行 好發達車業",
   "previewUrl": "https://<你的網域>/admin/journal?draft=jd_...", "lineNotified": true }
 ```
-`lineNotified: true` 表示已推播預覽卡片到 `LINE_OWNER_USER_IDS`，在 LINE 點「✅ 發布到官網」即可。若 LINE 尚未設定，也可以開 `previewUrl` 在後台發布。
+`lineNotified: true` 表示已推播預覽卡片到 `LINE_OWNER_USER_IDS`，在 LINE 點「✅ 發布到官網」即可。若 LINE 尚未設定，也可以開 `previewUrl` 在後台發布（這是後台的網址，和上傳用的官網網址不同）。
 
 **也支援 JSON：** `Content-Type: application/json`，本文 `{"note":"...","photos":[{"filename":"a.jpg","mimeType":"image/jpeg","dataBase64":"..."}]}`。
 

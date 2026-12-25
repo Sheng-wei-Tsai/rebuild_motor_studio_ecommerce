@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 import { DEAD, DESK, member } from "./desk";
 
 test("the service library is closed to visitors and open to the shop", async ({ page, request, browser, viewport }) => {
-  expect((await request.get("/api/admin/manuals")).status()).toBe(401);
+  expect((await request.get(`${DEAD}/api/admin/manuals`)).status()).toBe(401);
   expect((await request.get("/api/cron/manual-sources")).status()).not.toBe(200);
-  expect((await request.get(`${DEAD.replace("localhost", "127.0.0.1")}/api/admin/manuals`)).status()).toBe(503);
+  expect((await request.get(`${DEAD.replace("desk.localhost", "127.0.0.1")}/api/admin/manuals`)).status()).toBe(503);
 
   const phone = await member(browser, { viewport });
   const data = await (await phone.page.request.get(`${DESK}/api/admin/manuals`)).json();

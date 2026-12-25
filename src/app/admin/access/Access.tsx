@@ -187,7 +187,7 @@ export function Access() {
             <li key={i}><time dateTime={line.at}>{when(line.at)}</time><span>{eventName(line.event)}{line.about ? `：${line.about}` : ""}</span><small>{[line.person, line.device].filter(Boolean).join("　")}</small></li>
           ))}
         </ul>
-        {data.refusedCodes ? <p>過去 24 小時有 {data.refusedCodes} 次輸入錯的代碼。沒有人因此進來，只是不逐行列出。</p> : null}
+        {data.refusedCodes ? <p>過去 24 小時記到 {data.refusedCodes} 次輸入錯的代碼（每小時最多記 30 次）。輸入錯的進不來，所以不逐行列出。</p> : null}
         <p>紀錄保留兩年，任何人都不能從後台修改或刪除。</p>
       </details>
     </div>
