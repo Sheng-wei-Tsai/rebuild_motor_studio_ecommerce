@@ -1,3 +1,5 @@
+import { siteUrl } from "@/lib/site";
+import { directionsUrl } from "@/lib/hours";
 import { services, shopInfo } from "@/lib/data";
 
 export const AREAS_SERVED = ["天母", "天母東路", "石牌", "蘭雅", "芝山", "士林", "北投", "榮總周邊", "台北"];
@@ -11,14 +13,25 @@ function socialUrls(): string[] {
 }
 
 export function buildLocalBusinessSchema() {
+  const base = siteUrl();
+  const [weekdayOpen, weekdayClose] = shopInfo.hoursWeekday.split("-");
+  const [satOpen, satClose] = shopInfo.hoursSaturday.split("-");
   const sameAs = socialUrls();
   return {
     "@context": "https://schema.org",
     "@type": "MotorcycleRepair",
-    "@id": `${process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "") || "http://localhost:3000"}/#shop`,
-    name: `${shopInfo.nameCn} | ${shopInfo.nameEn}`,
-    image: "/assets/original-logo.png",
-    telephone: shopInfo.phone,
+    "@id": base + "/#shop",
+    url: base + "/",
+    name: shopInfo.nameCn,
+    alternateName: shopInfo.nameEn,
+    image: base + "/assets/owner/191031-0004_orig.jpg",
+    logo: base + "/assets/original-logo.png",
+    telephone: shopInfo.telHref.slice(4),
+    hasMap: directionsUrl,
+    subjectOf: [
+      { "@type": "WebPage", url: base + "/contact", inLanguage: "zh-Hant" },
+      { "@type": "WebPage", url: base + "/en/contact", inLanguage: "en" },
+    ],
     address: {
       "@type": "PostalAddress",
       streetAddress: shopInfo.addressCn,
@@ -35,14 +48,14 @@ export function buildLocalBusinessSchema() {
       {
         "@type": "OpeningHoursSpecification",
         dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-        opens: "09:30",
-        closes: "20:00",
+        opens: weekdayOpen,
+        closes: weekdayClose,
       },
       {
         "@type": "OpeningHoursSpecification",
         dayOfWeek: "Saturday",
-        opens: "09:30",
-        closes: "17:00",
+        opens: satOpen,
+        closes: satClose,
       },
       {
         "@type": "OpeningHoursSpecification",
@@ -51,16 +64,21 @@ export function buildLocalBusinessSchema() {
         closes: "00:00",
       },
     ],
-    priceRange: "$$",
-    areaServed: AREAS_SERVED,
-    makesOffer: ["機車保養", "機車維修", "排氣定檢", "二手車買賣", "老偉士專修"],
+    areaServed: [...AREAS_SERVED, "Tianmu", "Shilin", "Zhishan", "Taipei"],
     // Prices are omitted until confirmed (docs/launch-decisions.md).
     hasOfferCatalog: {
       "@type": "OfferCatalog",
       name: "好發達車業服務項目",
       itemListElement: services.map((s) => ({
         "@type": "Offer",
-        itemOffered: { "@type": "Service", name: s.nameCn, description: s.description },
+        itemOffered: {
+          "@type": "Service",
+          name: s.nameCn,
+          alternateName: s.nameEn,
+          description: s.description,
+          provider: { "@id": base + "/#shop" },
+          url: base + "/en/booking?service=" + s.id,
+        },
       })),
     },
     ...(sameAs.length ? { sameAs } : {}),

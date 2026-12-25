@@ -1,0 +1,12 @@
+.district {background:#f6f4ee;color:#191b1d;border-top:1px solid #c3c2bd}
+.district .container {display:grid;grid-template-columns:1fr 1.9fr;gap:6vw;padding-block:clamp(36px,6vw,90px)}
+.district header>p,.district-answer>span {color:#b01031;font:750 .82rem/1.5 var(--body);letter-spacing:.13em}
+.district h2 {font:clamp(2.5rem,4vw,4.5rem)/1.1 var(--head);margin:12px 0 26px}
+.district address {font-style:normal;display:grid;gap:5px}
+.district a {display:inline-flex;align-items:center;min-height:44px;font-size:1rem;color:#a90e2c;font-weight:700;text-underline-offset:4px}
+.district-answer {display:grid;grid-template-columns:auto 1fr;gap:clamp(12px,2vw,32px);scroll-margin-top:140px;border-top:1px solid #bab8b2;padding:24px 0 14px}
+.district-answer:first-child {border-top:4px solid #26292b}
+.district-answer h3 {font:700 clamp(1.2rem,1.6vw,1.5rem)/1.32 var(--body);text-wrap:pretty}
+.district-answer p {font-size:1.06rem;line-height:1.68;margin:10px 0 0;max-width:62ch}
+.district-answer:target {border-top-color:#be1236}
+@media(max-width:800px){.district .container{grid-template-columns:1fr;gap:22px}.district h2{margin:8px 0 16px}}

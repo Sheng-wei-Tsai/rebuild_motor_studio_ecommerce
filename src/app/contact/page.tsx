@@ -1,3 +1,4 @@
+import { Neighbourhood } from "@/components/Neighbourhood";
 import { paired } from "@/lib/languages";
 import { Feedback } from "@/components/ServiceRail";
 import type { Metadata } from "next";
@@ -16,7 +17,7 @@ export const revalidate = 3600;
 export const metadata: Metadata = {
   alternates: paired("/contact"),
   title: "聯絡我們",
-  description: "好發達車業地址、電話、營業時間與到店路線。",
+  description: "天母好發達車業的地址、電話、營業時間與到店路線。從芝山、陽明山來店驗排氣或檢查煞車，提供英文操作的中文報修小卡。",
 };
 
 export default function ContactPage() {
@@ -60,6 +61,7 @@ export default function ContactPage() {
           </div>
         </div>
       </section>
+      <Neighbourhood />
       <Feedback />
       <GoogleReviewsSection variant="card" />
     </>
