@@ -39,6 +39,9 @@ export default async function Page() {
                 Sell my scooter
               </Link>
             </div>
+            {!available.length && (
+              <p><Link className="text-link" href="/en/trade?intent=buy#shop-note">Ask about stock in Chinese →</Link></p>
+            )}
             <a className="text-link en-hiring" href={shopInfo.telHref}>
               Call {shopInfo.phone}
             </a>
@@ -46,6 +49,7 @@ export default async function Page() {
           <ShopPhoto
             photo={{ ...shopPhotos.exhaust, alt: "A mechanic working on a customer’s white Vespa" }}
             sizes="(max-width:800px) 90vw, 36vw"
+            loading="eager"
           />
         </div>
       </header>

@@ -60,7 +60,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
   return entries.flatMap(entry=>{
     const path=entry.url.slice(base.length);
-    if(!/^\/(guide|journal|used-bikes|new)\//.test(path))return [entry];
+    if (!/^\/(guide|journal|used-bikes|new)\//.test(path)) {
+      const section = path.replace(/^\/en(\/|$)/, "/").slice(1);
+      if (!Object.hasOwn(englishSections, section)) return [entry];
+      return [{ ...entry, alternates: { languages: {
+        "zh-Hant": section ? base + "/" + section : base,
+        en: base + englishPath(section),
+      } } }];
+    }
     const en=base+"/en"+path;
     const alternates={languages:{"zh-Hant":entry.url,en}};
     return [{...entry,alternates},{...entry,url:en,alternates}];

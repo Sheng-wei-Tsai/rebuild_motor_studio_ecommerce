@@ -12,3 +12,18 @@ describe("local business schema", () => {
     expect(schema.telephone).toContain("2873");
   });
 });
+
+it("identifies one bilingual shop and links every service to the same provider", () => {
+  const shop = buildLocalBusinessSchema();
+  expect(shop.alternateName).toContain("HAOFADA");
+  expect(shop.telephone).toBe("+886228735552");
+  expect(shop.hasMap).toContain(encodeURIComponent(shop.address.streetAddress));
+  expect(shop.image).toMatch(/^https?:\/\//);
+  expect(shop.subjectOf.map((page) => page.inLanguage)).toEqual(["zh-Hant", "en"]);
+  expect(shop).not.toHaveProperty("priceRange");
+  for (const { itemOffered } of shop.hasOfferCatalog.itemListElement) {
+    expect(itemOffered.provider["@id"]).toBe(shop["@id"]);
+    expect(itemOffered.alternateName).toMatch(/[a-z]/i);
+    expect(itemOffered.url).toContain("/en/booking?service=");
+  }
+});

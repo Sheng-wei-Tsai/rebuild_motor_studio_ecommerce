@@ -1,3 +1,4 @@
+import { Neighbourhood } from "@/components/Neighbourhood";
 import { guides } from "../guide/entries";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -13,7 +14,10 @@ import { casePhoto, shopPhotos } from "@/lib/photos";
 import { Visit } from "../Visit";
 import "../english.css";
 
-type Props = { params: Promise<{ path?: string[] }>; searchParams: Promise<{ work?: string; service?: string }> };
+type Props = {
+  params: Promise<{ path?: string[] }>;
+  searchParams: Promise<{ work?: string; service?: string; concern?: string }>;
+};
 type Detail = [string, string];
 function section(path: string[] = []): Section {
   const key = path.join("/");
@@ -22,7 +26,7 @@ function section(path: string[] = []): Section {
 }
 
 const intros: Record<Section, string> = {
-  "": "New to Taipei? Compare scooters, get ready for a transfer or explain a repair in Chinese. Our workshop is just off Tianmu East Road.",
+  "": "Scooter repair, maintenance and emissions tests in Tianmu, Shilin, Taipei. Choose a problem in English and show our mechanic a Chinese note at the shop.",
   trade: "Check documents and compare quotes when buying or selling a scooter in Taipei.",
   services:
     "From your first oil change to a classic Vespa rebuild. Tell us what you ride and we’ll discuss the work and cost with you.",
@@ -31,7 +35,7 @@ const intros: Record<Section, string> = {
   guide: "Prepare for a service, check what to bring and learn what to ask the mechanic.",
   booking:
     "Call to agree on a time before coming in. If you prefer to write, prepare a Chinese message below and send it to us yourself.",
-  check: "Choose the closest description below. Show the Chinese note to the mechanic so you can explain what changed.",
+  check: "Choose a symptom in English. Show the Chinese note at the shop or copy it into a private message.",
   care: "Choose your next service date and save a reminder. This won’t book an appointment.",
   shop: "Ask us about oils, brake pads, tyres and replacement parts. Please check availability before making the trip.",
   new: "Considering a new SYM, KYMCO or Yamaha scooter? Tell us how you ride and what you want to carry.",
@@ -40,13 +44,15 @@ const intros: Record<Section, string> = {
   about:
     "Our founder started learning the trade at Kun Hong Motorcycle Shop in 2002 and opened Haofada in Tianmu in 2017.",
   contact:
-    "We’re in Shilin, Taipei, just off Tianmu East Road. Show the Chinese address below to a driver or use the map for directions.",
+    "Find Haofada Motor Studio in Tianmu, Shilin, Taipei. Check shop hours, get directions from Zhishan or Tianmu Circle and prepare a repair note in English.",
   careers: "Apply for a motorcycle technician position at Haofada Motor Studio in Tianmu, Taipei.",
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const key = section((await params).path);
-  const title = englishSections[key] + " | Haofada Motor Studio";
+  const title =
+    (key === "contact" ? "Tianmu scooter workshop · Hours and directions" : englishSections[key]) +
+    " | Haofada Motor Studio";
   const url = englishPath(key);
   return {
     title: { absolute: title },
@@ -250,7 +256,7 @@ export default async function EnglishPage({ params, searchParams }: Props) {
   return (
     <article lang="en" className="english">
       <section className="wall lit">
-        <div className="container en-hero">
+        <div className={visit ? "container en-hero en-visit" : "container en-hero"}>
           <div>
             <p className="workshop-tag">HAOFADA　/　TAIPEI</p>
             <h1>{englishSections[name]}</h1>
@@ -271,7 +277,12 @@ export default async function EnglishPage({ params, searchParams }: Props) {
             </div>
           </div>
           {visit ? (
-            <Visit service={choices.service} check={name === "check"} />
+            <Visit
+              key={name + (choices.concern === "brakes" ? "-brakes" : "")}
+              service={choices.service}
+              check={name === "check"}
+              brakes={choices.concern === "brakes"}
+            />
           ) : name === "care" ? (
             <form className="job-sheet enamel" action="/api/care/calendar">
               <input type="hidden" name="lang" value="en" />
@@ -308,6 +319,7 @@ export default async function EnglishPage({ params, searchParams }: Props) {
           </div>
         </section>
       )}
+      {name === "contact" && <Neighbourhood en />}
       {(name === "about" || name === "cases") && <HiringStrip en />}
     </article>
   );
@@ -319,54 +331,65 @@ function EnglishHome() {
       <header className="en-welcome">
         <div className="container">
           <div>
-            <p className="en-kicker">HAOFADA MOTOR STUDIO　 /　 TAIPEI</p>
+            <p className="en-kicker">HAOFADA MOTOR STUDIO　/　TAIPEI</p>
             <h1>
-              Scooter care
+              Scooter repair
               <br />
               in Tianmu
             </h1>
             <p>
-              Buying your first scooter, selling before a move or booking a repair? Get a checklist and Chinese phrases
-              to use at the counter.
+              Choose a symptom in English. Show the mechanic a Chinese note that asks for a quote before work begins.
             </p>
             <div className="button-row">
-              <Link className="button button-call" href="/en/trade">
-                Buy or sell a scooter →
+              <Link className="button button-call" href="/en/check">
+                Explain a problem →
               </Link>
-              <Link className="button" href="/en/check">
-                Explain a problem
+              <Link className="button" href="/en/contact">
+                Hours &amp; directions
               </Link>
             </div>
             <div className="en-quick">
               <a href={shopInfo.telHref}>Call {shopInfo.phone}</a>
-              <a href={directionsUrl} target="_blank" rel="noreferrer">
-                Directions ↗
-              </a>
+              <Link href="/en/trade">Buy or sell a scooter →</Link>
             </div>
           </div>
-          <ShopPhoto
-            photo={{ ...shopPhotos.lift, alt: "A mechanic servicing a scooter at Haofada in Tianmu" }}
-            sizes="(max-width:760px) 100vw, 45vw"
-            loading="eager"
-          />
+          <figure className="en-workshop">
+            <ShopPhoto
+              photo={{ ...shopPhotos.lift, alt: "A mechanic servicing a scooter at Haofada in Tianmu" }}
+              sizes="(max-width:760px) 100vw, 45vw"
+              loading="eager"
+            />
+            <figcaption>
+              <span lang="zh-Hant">{shopInfo.nameCn}</span>
+              <a href={directionsUrl} target="_blank" rel="noreferrer">
+                Lane 8, Tianmu East Road ↗
+              </a>
+            </figcaption>
+          </figure>
         </div>
       </header>
       <nav className="en-paths" aria-label="Scooter shopping">
         <div className="container">
           <Link href="/en/used-bikes">
-            <small>01 / USED</small>Find a used scooter ↗
+            <small>01 / USED</small>Check used inventory →
           </Link>
           <Link href="/en/trade?intent=sell">
-            <small>02 / SELL</small>Leaving Taiwan? ↗
+            <small>02 / SELL</small>Selling before a move? →
           </Link>
           <Link href="/en/new">
-            <small>03 / NEW</small>Compare new models ↗
+            <small>03 / NEW</small>Compare new models →
           </Link>
         </div>
       </nav>
 
       <section className="enamel en-details">
         <div className="container">
+          <div className="en-local-links">
+            <h2>New to Shilin?</h2>
+            <Link href="/en/contact#tianmu">From Taipei American School →</Link>
+            <Link href="/en/contact#zhishan">Emissions tests near Zhishan →</Link>
+            <Link href="/en/contact#yangmingshan">Commuting from Yangmingshan →</Link>
+          </div>
           <Details name="" />
           <Link className="text-link en-hiring" href="/en/careers">
             We’re hiring motorcycle technicians →
