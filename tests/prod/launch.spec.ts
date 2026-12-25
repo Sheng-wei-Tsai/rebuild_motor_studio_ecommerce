@@ -46,7 +46,10 @@ test("launch report is private and fails closed", async ({ request, browser, vie
   expect(report.status()).toBe(200);
   expect(report.headers()["cache-control"]).toContain("no-store");
   expect(await report.text()).not.toContain(process.env.PW_DESK_KEY);
-  await page.goto(`${DESK}/admin/launch`);
+  await page.goto(`${DESK}/admin`);
+  await page.getByRole("link", { name: /上線體檢/ }).click();
+  await expect(page.getByText("005 · bookings", { exact: true })).toBeVisible();
+  await expect(page.getByText("010 · bookings.phone_key", { exact: true })).toBeVisible();
   await expect(page.getByText("001 · material_parts")).toBeVisible();
   await page.locator("summary").click();
   await checkWidth(page);

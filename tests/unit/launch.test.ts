@@ -50,15 +50,17 @@ describe("launch readiness", () => {
     observePlaces("google");
     const transport = vi.fn(healthy);
     const report = await launchChecks(env, transport);
-    expect(transport).toHaveBeenCalledTimes(28);
+    expect(transport).toHaveBeenCalledTimes(30);
     for (const [url, init] of transport.mock.calls) {
       expect(init).toMatchObject({ method: "GET", cache: "no-store", redirect: "error" });
       expect(init?.signal).toBeDefined();
       expect(["database.example", "api.line.me"]).toContain(new URL(String(url)).hostname);
       // Rows are never read, except the day the Instagram token ends and how many phones can sign in.
-      if (/rest\/v1\/\w/.test(String(url))) expect(String(url)).toMatch(/\?limit=0$|instagram_account\?select=expires_at&limit=1$|admin_passkeys\?select=id&revoked_at=is\.null&rp_id=eq\.desk\.example&limit=3$/);
+      if (/rest\/v1\/\w/.test(String(url))) expect(String(url)).toMatch(/\?limit=0$|bookings\?select=phone_key&limit=0$|instagram_account\?select=expires_at&limit=1$|admin_passkeys\?select=id&revoked_at=is\.null&rp_id=eq\.desk\.example&limit=3$/);
     }
-    expect(report.checks.filter(c => /^00[1-8]/.test(c.name))).toHaveLength(22);
+    expect(report.checks.filter(c => /^(00[1-8]|010)/.test(c.name))).toHaveLength(24);
+    expect(report.checks.find(c => c.name === "005 · bookings")).toMatchObject({ status: "就緒" });
+    expect(report.checks.find(c => c.name === "010 · bookings.phone_key")).toMatchObject({ status: "就緒" });
     expect(report.checks.filter(wired).every(c => c.status === "就緒")).toBe(true);
     for (const check of report.checks) {
       expect(check.docs).toMatch(/^https:\/\//);
@@ -88,14 +90,52 @@ describe("launch readiness", () => {
       const url = String(input);
       if (url.includes("material_parts")) return Response.json({ code: "42501" }, { status: 403 });
       if (url.includes("journal-photos")) return Response.json({ public: false });
-      if (url.includes("?limit")) return Response.json({ code: "PGRST205" }, { status: 404 });
+      if (url.includes("limit=0")) return Response.json({ code: "PGRST205" }, { status: 404 });
       if (url.endsWith("/info")) return Response.json({ basicId: random() });
       if (url.endsWith("/endpoint")) return Response.json({ active: true, endpoint: "https://other.example" });
       return healthy(input);
     });
-    expect(report.checks.filter(c => c.status === "資料表缺少")).toHaveLength(21);
+    expect(report.checks.filter(c => c.status === "資料表缺少")).toHaveLength(23);
     expect(report.checks.find(c => c.name.includes("material_parts"))?.status).toBe("連線失敗");
     for (const c of report.checks.filter(c => /LINE|journal-photos/.test(c.name))) expect(c.status).toBe("未設定");
+  });
+
+  it("tells a missing bookings table from a missing phone_key, a dead network and a ready schema", async () => {
+    const leak = { name: "測試客人", phone: "0900000000", phone_key: "0900000000", note: env.SUPABASE_SERVICE_ROLE_KEY };
+    const bookingUrl = (input: RequestInfo | URL) => String(input).includes("/rest/v1/bookings");
+    const missingTable = await launchChecks(env, async input =>
+      bookingUrl(input) ? Response.json({ code: "PGRST205", message: JSON.stringify(leak) }, { status: 404 }) : healthy(input));
+    expect(missingTable.checks.find(c => c.name === "005 · bookings")).toMatchObject({ status: "資料表缺少", next: expect.stringContaining("005") });
+    expect(missingTable.checks.find(c => c.name === "010 · bookings.phone_key")).toMatchObject({ status: "資料表缺少", next: expect.stringContaining("005") });
+
+    const oldTable = await launchChecks(env, async input => {
+      const url = String(input);
+      if (url.includes("select=phone_key")) return Response.json({ code: "PGRST204", hint: leak.phone }, { status: 400 });
+      if (url.includes("/rest/v1/bookings")) return Response.json([leak]);
+      return healthy(input);
+    });
+    expect(oldTable.checks.find(c => c.name === "005 · bookings")).toMatchObject({ status: "就緒" });
+    expect(oldTable.checks.find(c => c.name === "010 · bookings.phone_key")).toMatchObject({
+      status: "欄位缺少", next: expect.stringContaining("phone_key"),
+    });
+
+    const down = await launchChecks(env, async input => {
+      if (bookingUrl(input)) throw new Error(JSON.stringify({ ...env, ...leak }));
+      return healthy(input);
+    });
+    expect(down.checks.find(c => c.name === "005 · bookings")?.status).toBe("連線失敗");
+    expect(down.checks.find(c => c.name === "010 · bookings.phone_key")?.status).toBe("連線失敗");
+
+    const ready = await launchChecks(env, async input => bookingUrl(input) ? Response.json([leak]) : healthy(input));
+    expect(ready.checks.find(c => c.name === "005 · bookings")?.status).toBe("就緒");
+    expect(ready.checks.find(c => c.name === "010 · bookings.phone_key")?.status).toBe("就緒");
+
+    for (const report of [missingTable, oldTable, down, ready]) {
+      const text = JSON.stringify(report);
+      expect(text).not.toContain(leak.phone);
+      expect(text).not.toContain(leak.name);
+      expect(text).not.toContain(env.SUPABASE_SERVICE_ROLE_KEY);
+    }
   });
 
   it("isolates transport failures and reports the observed fallback without querying Google", async () => {

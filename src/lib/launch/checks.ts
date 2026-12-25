@@ -16,6 +16,7 @@ const tables = {
   "001": ["material_parts", "material_fitments", "material_movements"],
   "002": ["line_webhook_events", "line_bindings", "journal_drafts", "journal_photos"],
   "003": ["marketing_channel_events"],
+  "005": ["bookings"],
   "006": ["line_sessions", "vehicles", "vehicle_photos", "instagram_posts", "instagram_account", "post_devices", "post_links", "album_items"],
   "008": ["admin_people", "admin_passkeys", "admin_sessions", "admin_codes", "admin_challenges", "admin_audit"],
 };
@@ -23,7 +24,7 @@ const tables = {
 const supabaseDocs = "https://supabase.com/docs/guides/database/postgres/row-level-security";
 const lineDocs = "https://developers.line.biz/en/docs/messaging-api/receiving-messages/";
 const placesDocs = "https://developers.google.com/maps/documentation/places/web-service/place-details";
-type Status = "就緒" | "未設定" | "連線失敗" | "資料表缺少";
+type Status = "就緒" | "未設定" | "連線失敗" | "資料表缺少" | "欄位缺少";
 type Check = { name: string; status: Status; next: string; docs: string };
 type Env = Record<string, string | undefined>;
 
@@ -51,6 +52,8 @@ export async function launchChecks(env: Env = process.env, transport: typeof fet
       names.map(table => ({
         path: `/rest/v1/${table}?limit=0`, name: `${version} · ${table}`, version, docs: supabaseDocs,
       }))),
+    { path: "/rest/v1/bookings?select=phone_key&limit=0", name: "010 · bookings.phone_key",
+      version: "010", column: "phone_key", docs: supabaseDocs },
     { path: "/storage/v1/bucket/journal-photos", name: "journal-photos",
       docs: "https://supabase.com/docs/guides/storage/buckets/creating-buckets" },
   ];
@@ -71,11 +74,14 @@ export async function launchChecks(env: Env = process.env, transport: typeof fet
         return res.ok && bucket.public === true ? row(name, "就緒", "發布前檢查照片隱私。", docs) : failed;
       }
       if (!("version" in probe)) return failed;
+      // Zero-row reads only. Success bodies are discarded so booking rows never enter the report.
       if (res.ok) return row(name, "就緒", "確認 RLS 與 migration 紀錄。", docs);
       const { code } = await res.json();
-      return code === "PGRST205" || code === "42P01"
-        ? row(name, "資料表缺少", `核對 migration ${probe.version} 紀錄與 schema 快取，經核准後再補。勿刪表重建。`, docs)
-        : failed;
+      if (code === "PGRST205" || code === "42P01")
+        return row(name, "資料表缺少", `核對 migration ${probe.version === "010" ? "005" : probe.version} 紀錄與 schema 快取，經核准後再補。勿刪表重建。`, docs);
+      if ("column" in probe && (code === "PGRST204" || code === "42703"))
+        return row(name, "欄位缺少", "核對 migration 010 是否已加上 phone_key。舊版 bookings 表仍在，勿刪表重建。資料表可讀仍須另核對 RLS。", docs);
+      return failed;
     } catch {
       return failed;
     }
