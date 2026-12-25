@@ -21,7 +21,7 @@ const shot = async (page: Page, name: string, fullPage = true) => {
 
 async function admin(baseURL: string): Promise<APIRequestContext> {
   const context = await playwrightRequest.newContext({ baseURL, extraHTTPHeaders: { origin: baseURL } });
-  expect((await context.post("/api/admin/journal", { data: { action: "login", demo: true } })).ok()).toBe(true);
+  expect((await context.post("/api/admin/session", { data: { action: "demo" } })).ok()).toBe(true);
   return context;
 }
 async function signIn(page: Page, baseURL: string) {
@@ -256,7 +256,7 @@ test("a used bike goes up, is corrected, sold and taken down from the phone", as
 test("the admin desk adds a new bike, which joins the catalogue", async ({ page }, info) => {
   await page.setViewportSize({ width: info.project.name === "mobile" ? 390 : 1440, height: 900 });
   await page.goto("/admin/vehicles");
-  await page.getByRole("button", { name: "示範登入" }).click();
+  await page.getByRole("button", { name: "以示範模式登入" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "二手車、新車" })).toBeVisible();
   await page.getByLabel("種類").selectOption("new");
   await page.getByLabel("一句話").fill("JET SL 158 黑 98000元");

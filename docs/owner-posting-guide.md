@@ -58,7 +58,7 @@ Instagram 上的舊貼文不會自動改，請自己到 IG 編輯或刪除。
 | Vercel（網站主機）和正式網址 | 讓網站上線 | 要 |
 | Supabase | 存照片、文章和車子 | 要 |
 | LINE 官方帳號（開啟 Messaging API）和每位師傅的 LINE ID | 收照片、送預覽卡片、登入手機 | 要 |
-| 一組後台密碼（`JOURNAL_ADMIN_TOKEN`） | 進後台、停用手機 | 要 |
+| 後台網址與兩支手機（做法見 [`security.md`](./security.md)） | 刷臉或按指紋進後台、停用手機 | 要 |
 | Instagram **商業或創作者**帳號，加一個 Meta 開發者帳號 | 官網發布後自動發 IG | 想自動發 IG 才要 |
 | Google 帳號和一個雲端硬碟資料夾 | 照片放進資料夾就變草稿 | 不用也可以 |
 

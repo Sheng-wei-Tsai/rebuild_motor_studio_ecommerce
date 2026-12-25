@@ -5,12 +5,12 @@ import { getBookingStore, OWNER_ACTIONS, type OwnerAction } from "@/lib/booking/
 import { checkAdmin, writeAllowed, type AdminAuth } from "@/lib/journal/admin-auth";
 import { ownerLineUserIds } from "@/lib/line/client";
 
-const denied = (auth: AdminAuth & { ok: false }) => fail(auth.status === 503 ? "admin_not_configured" : "unauthorized", auth.status, { mode: auth.mode });
+const denied = (auth: AdminAuth & { ok: false }) => fail(auth.error, auth.status, { mode: auth.mode });
 const isAction = (value: unknown): value is OwnerAction => typeof value === "string" && Object.hasOwn(OWNER_ACTIONS, value);
 
 /** Owner console data, including contact details. Sign-in is shared with /api/admin/journal. */
 export async function GET(request: Request) {
-  const auth = checkAdmin(request);
+  const auth = await checkAdmin(request);
   if (!auth.ok) return denied(auth);
   const store = getBookingStore();
   const settings = {
@@ -28,9 +28,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = checkAdmin(request);
+  const auth = await checkAdmin(request);
   if (!auth.ok) return denied(auth);
-  if (!writeAllowed(request, auth)) return fail("forbidden", 403);
+  if (!writeAllowed(request)) return fail("forbidden", 403);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const { id, rev, action } = body ?? {};
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id) || !Number.isInteger(rev)) return fail("bad_request", 400);

@@ -1,0 +1,62 @@
+/* Who can sign in. One plate per person, one row per phone. */
+.access h2 {display:flex;align-items:baseline;gap:10px;margin:0;font-size:26px;overflow-wrap:anywhere}
+.access h2 small {font-size:14px;font-weight:700;color:#fff;background:#ffffff2b;padding:2px 9px;border-radius:4px}
+.access button {min-height:50px;font-size:16px;touch-action:manipulation}
+.access-demo {background:#fff1c2;color:#4c3700!important;padding:12px 14px;border-radius:8px}
+.access-alert {margin:0 0 18px;padding:16px 18px;border-radius:10px;background:var(--red);color:#fff!important}
+.access-alert b {font-size:20px}
+.hub.access .access-alert p {color:#fff;margin:6px 0 0}
+.access-person {margin:0 0 20px;border-radius:14px;overflow:hidden;background:#fff;border:1px solid #d8dbdf}
+.access-person>header {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;background:#141619;color:#fff}
+.access-person>header button {border-color:#fff;background:none;color:#fff;flex:none}
+.access-person>header button:hover {background:#fff;color:var(--ink)}
+.access-person>p {padding:0 18px}
+.access-phone {display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 18px;border-top:1px solid #e1e3e6}
+.access-person>header+.access-phone {border-top:0}
+.access-phone[data-here] {box-shadow:inset 6px 0 0 var(--red)}
+.access-phone>div:first-child {flex:1 1 300px;min-width:0}
+.access-phone b {font-size:20px}
+.access-phone mark {margin-left:10px;padding:2px 9px;border-radius:4px;background:var(--red);color:#fff;font-size:13px;font-weight:750}
+.access .access-phone p {margin:4px 0 0;font-size:15px}
+.access .access-on {color:#0d5a36;font-weight:650}
+.access-acts,.access-sure {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.access .access-off {color:var(--red-deep);border-color:var(--red-deep)}
+.access-sure {padding:12px 14px;background:#fff4f4;border:1px solid #f3c6c8;border-radius:8px}
+.access .access-sure p {flex:1 1 100%;margin:0;color:var(--red-deep);font-weight:650}
+.access-person>.access-sure {margin:0 18px 16px}
+.access .access-quiet {margin:0 10px 8px;border-color:transparent;background:none;color:#535b67;font-weight:600;text-decoration:underline;text-underline-offset:.24em}
+.access-code {margin:0 0 20px;padding:24px 18px;border-radius:14px;background:#141619;color:#fff;text-align:center}
+.access-code h2 {justify-content:center}
+.access-code img {display:block;margin:18px auto;border-radius:10px;width:min(260px,100%);height:auto}
+.hub.access .access-code p {color:#d5d9de;overflow-wrap:anywhere}
+.access-code strong {display:block;font:700 clamp(21px,5.6vw,34px)/1.4 var(--f-mono);letter-spacing:.04em;overflow-wrap:anywhere}
+.access-pair {display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:0 0 20px}
+.access-pair h2 {margin-bottom:14px}
+.access-pair form {display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.access-pair label {flex:1 1 180px;font-weight:650}
+.access-pair input {display:block;width:100%;margin-top:6px;min-height:50px;font-size:17px}
+.access-pair p {margin:12px 0}
+.sheet {margin:0 0 20px;padding:26px 22px;background:#fff;border:3px solid var(--ink);border-radius:4px}
+.sheet ol {columns:2;column-gap:40px;margin:18px 0;padding-left:30px}
+.sheet li {break-inside:avoid;padding:8px 0;font:700 19px/1.4 var(--f-mono)}
+.hub .sheet-keep {color:var(--red-deep);font-weight:750}
+.access-log ul {list-style:none;margin:10px 0;padding:0}
+.access-log li {display:grid;grid-template-columns:110px 1fr auto;gap:4px 14px;padding:10px 0;border-top:1px solid #dcdfe3}
+.access-log summary {min-height:50px;font-size:18px}
+/* Sign-in state on /admin. */
+.desk-who {display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin:0 0 22px;padding:16px 18px;border-radius:12px;background:#141619;color:#fff}
+.desk-who b {font-size:20px}
+.desk-who div {display:flex;gap:8px;flex-wrap:wrap}
+.hub .desk-who :is(a,button) {display:inline-flex;align-items:center;min-height:50px;padding:0 16px;border:1px solid #fff;border-radius:7px;background:none;color:#fff;font-size:16px;font-weight:650;text-decoration:none}
+@media(max-width:700px) {
+  .access-pair {grid-template-columns:minmax(0,1fr)}
+  .access-acts,.access-acts button:first-child {flex:1 1 auto}
+  .sheet ol {columns:1}
+  .access-log li {grid-template-columns:100px 1fr}
+  .access-log small {grid-column:2}
+}
+@media print {
+  body:has(.sheet) {background:none}
+  body:has(.sheet) :is(.site-header,footer,.access>:not(.sheet),.sheet .pills,.sheet-keep) {display:none!important}
+  .sheet {border:0;padding:0}
+}

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { DEAD, DESK, member } from "./desk";
 
 async function checkWidth(page: Page) {
   await page.evaluate(() => document.fonts.ready);
@@ -29,26 +30,23 @@ for (const path of ["/journal", "/journal/known-post"]) {
   });
 }
 
-test("launch report is private and fails closed", async ({ request, page }, info) => {
-  const headers = { Authorization: `Bearer ${process.env.PW_LAUNCH_ADMIN}` };
+test("launch report is private and fails closed", async ({ request, browser, viewport }, info) => {
   for (const path of ["/admin/launch", "/api/admin/launch"]) {
-    const base = Number(process.env.PW_PROD_PORT ?? 3117);
-    for (const [port, status] of [[base, 401], [base + 1, 503]]) {
-      const denied = await request.get(`http://127.0.0.1:${port}${path}`);
+    // Not signed in, and the right server under a name that is not the desk's own.
+    for (const [site, status] of [[DEAD, 401], [DESK, 401], [DESK.replace("localhost", "127.0.0.1"), 503]] as const) {
+      const denied = await request.get(`${site}${path}`);
       expect(denied.status()).toBe(status);
       expect(await denied.text()).not.toMatch(/material_parts|SUPABASE|journal-photos/);
     }
+    // The shared token of old opens nothing.
+    expect((await request.get(`${DESK}${path}`, { headers: { authorization: `Bearer ${process.env.PW_DESK_KEY}` } })).status()).toBe(401);
   }
-  const report = await request.get("/api/admin/launch", { headers });
+  const { page } = await member(browser, { viewport });
+  const report = await page.request.get(`${DESK}/api/admin/launch`);
   expect(report.status()).toBe(200);
   expect(report.headers()["cache-control"]).toContain("no-store");
-  expect(await report.text()).not.toContain(process.env.PW_LAUNCH_ADMIN);
-  expect((await report.json()).checks[0].status).toBe("連線失敗");
-  const login = await page.request.post("/api/admin/journal", {
-    data: { action: "login", token: process.env.PW_LAUNCH_ADMIN },
-  });
-  expect(login.ok()).toBe(true);
-  await page.goto("/admin/launch");
+  expect(await report.text()).not.toContain(process.env.PW_DESK_KEY);
+  await page.goto(`${DESK}/admin/launch`);
   await expect(page.getByText("001 · material_parts")).toBeVisible();
   await page.locator("summary").click();
   await checkWidth(page);
@@ -70,10 +68,9 @@ test("public pages omit self ratings and fit the viewport", async ({ page, reque
 });
 
 test("posting stays shut to strangers and says so when the database is away", async ({ page, request }) => {
-  const base = Number(process.env.PW_PROD_PORT ?? 3117);
   for (const path of ["/api/admin/vehicles", "/api/admin/devices"])
-    for (const [port, status] of [[base, 401], [base + 1, 503]])
-      expect((await request.get(`http://127.0.0.1:${port}${path}`)).status(), path).toBe(status);
+    for (const [site, status] of [[DEAD, 401], [DEAD.replace("localhost", "127.0.0.1"), 503]] as const)
+      expect((await request.get(`${site}${path}`)).status(), path).toBe(status);
   expect((await request.get("/api/post")).status()).toBe(401);
   expect((await request.post("/api/post", { data: { action: "publish", type: "used", id: "u-0000000000" } })).status()).toBe(401);
   expect((await request.post("/api/post/photo?type=used&batch=x&day=2026-01-01&photo=x&index=0", { data: "x" })).status()).toBe(401);

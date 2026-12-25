@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as route from "@/app/api/admin/quote/route";
@@ -9,6 +8,7 @@ import {
   addDays, bikeName, findBikes, labourName, listBikes, partFor, partKey, partTotal, QUOTE_LIMITS, quoteProblems, quoteText,
   quoteTotal, readPrice, readQty, totalLabel, validDay, type LabourLine, type PartLine, type Quote, type QuoteBike, type QuotePart,
 } from "@/lib/quote";
+import { adminHeaders } from "../fixtures/admin";
 
 const { parts: rows } = await readCatalog();
 const catalog = openCatalog(await readPack());
@@ -171,11 +171,9 @@ describe("finding a bike and its parts", () => {
 });
 
 describe("/api/admin/quote", () => {
-  const ADMIN = randomBytes(32).toString("hex");
-  const get = (query = "", headers: Record<string, string> = { authorization: `Bearer ${ADMIN}` }) =>
-    route.GET(new Request(`http://localhost/api/admin/quote${query}`, { headers }));
+  const get = async (query = "", headers?: Record<string, string>) =>
+    route.GET(new Request(`http://localhost/api/admin/quote${query}`, { headers: headers ?? (await adminHeaders()) }));
   beforeEach(() => {
-    vi.stubEnv("JOURNAL_ADMIN_TOKEN", ADMIN);
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("no network in this test"); }));
   });
   afterEach(() => {
@@ -183,12 +181,11 @@ describe("/api/admin/quote", () => {
     vi.unstubAllGlobals();
   });
 
-  it("is closed signed out, and in production without a token", async () => {
+  it("is closed signed out, and in production without the sign-in set up", async () => {
     expect((await get("", {})).status).toBe(401);
     expect((await get("?brand=SYM&model=x", { authorization: "Bearer wrong" })).status).toBe(401);
-    vi.stubEnv("JOURNAL_ADMIN_TOKEN", "");
     vi.stubEnv("NODE_ENV", "production");
-    expect((await get()).status).toBe(503);
+    expect((await get("", {})).status).toBe(503);
   });
 
   it("returns the catalogue without a price, and an empty 304 for the hash the page already has", async () => {
@@ -201,10 +198,10 @@ describe("/api/admin/quote", () => {
 
     const tag = res.headers.get("etag")!;
     for (const known of [tag, `W/${tag}`, `"old", ${tag}`]) {
-      const again = await get("", { authorization: `Bearer ${ADMIN}`, "if-none-match": known });
+      const again = await get("", { ...(await adminHeaders()), "if-none-match": known });
       expect([again.status, await again.text(), again.headers.get("etag")]).toEqual([304, "", tag]);
     }
-    expect((await get("", { authorization: `Bearer ${ADMIN}`, "if-none-match": '"old"' })).status).toBe(200);
+    expect((await get("", { ...(await adminHeaders()), "if-none-match": '"old"' })).status).toBe(200);
     // Knowing the hash is not a sign-in.
     const out = await get("", { "if-none-match": tag });
     expect(out.status).toBe(401);

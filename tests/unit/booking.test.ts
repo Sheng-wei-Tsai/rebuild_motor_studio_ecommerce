@@ -105,7 +105,7 @@ describe("booking intake switch", () => {
     const values = {
       NODE_ENV: "production", BOOKING_ONLINE_ENABLED: "true", BOOKING_SLOT_CAPACITY: "2", BOOKING_RETENTION_DAYS: "30",
       SUPABASE_URL: "http://127.0.0.1:9", SUPABASE_SERVICE_ROLE_KEY: newBookingToken(),
-      CRON_SECRET: newBookingToken(), JOURNAL_ADMIN_TOKEN: newBookingToken(), ...patch,
+      CRON_SECRET: newBookingToken(), ADMIN_RP_ID: "shop.test", ADMIN_ORIGIN: "https://shop.test", ...patch,
     };
     for (const [key, value] of Object.entries(values)) vi.stubEnv(key, value);
     return bookingIntake();
@@ -113,7 +113,7 @@ describe("booking intake switch", () => {
 
   it("opens only when every production decision is made", () => {
     expect(env()).toEqual({ open: true, capacity: 2, retentionDays: 30 });
-    for (const key of ["BOOKING_ONLINE_ENABLED", "BOOKING_SLOT_CAPACITY", "BOOKING_RETENTION_DAYS", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "CRON_SECRET", "JOURNAL_ADMIN_TOKEN"])
+    for (const key of ["BOOKING_ONLINE_ENABLED", "BOOKING_SLOT_CAPACITY", "BOOKING_RETENTION_DAYS", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "CRON_SECRET", "ADMIN_RP_ID", "ADMIN_ORIGIN"])
       expect(env({ [key]: "" }), key).toEqual({ open: false });
   });
 
