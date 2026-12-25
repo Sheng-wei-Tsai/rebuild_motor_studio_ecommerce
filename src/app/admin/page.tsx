@@ -15,7 +15,6 @@ const tools = [
   ["/admin/marketing", "評論與免費流量"],
   ["/admin/stock", "料號與本機庫存"],
   ["/admin/quote", "現場估價"],
-  ["/admin/access", "誰能登入"],
 ];
 const simulated = [
   ["/admin/insights", "顧客行為分析"],

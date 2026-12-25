@@ -10,6 +10,7 @@ import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
+import { after } from "next/server";
 import { record } from "./audit";
 import { findCode, spendCode } from "./codes";
 import { passkeyConfig } from "./config";
@@ -97,7 +98,8 @@ export async function checkPasskey(request: Request, answer: unknown, who: Admin
   } catch {
     // Wrong origin, domain, challenge, signature or count, or no face/finger/PIN. All the same to the caller.
   }
-  if (known && (await noiseAllowed())) await record("passkey.refused", { person: known.person_id, passkey: known.id });
+  // After the answer: the extra work must not show that this passkey is known.
+  if (known) after(async () => void ((await noiseAllowed()) && (await record("passkey.refused", { person: known.person_id, passkey: known.id }))));
   return null;
 }
 

@@ -123,6 +123,13 @@ describe("where the desk may open", () => {
     }
   });
 
+  it("offers no demo in development either, once a real database is connected", () => {
+    env({ NODE_ENV: "development", ADMIN_RP_ID: "", ADMIN_ORIGIN: "" });
+    expect(adminMode()).toBe("unavailable");
+    vi.stubEnv("SUPABASE_URL", "");
+    expect(adminMode()).toBe("demo");
+  });
+
   it("turns away an address that is not the desk's own", async () => {
     env();
     const at = async (host: string) => (await session(new Request(`https://${host}/api/admin/session`, { headers: { host } }))).json();

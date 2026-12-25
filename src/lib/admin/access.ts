@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { record } from "./audit";
 import { CODE_MINUTES, makeCode, makeRecoveryCodes } from "./codes";
-import { deskUrl } from "./config";
+import { deskUrl, passkeyConfig } from "./config";
 import { iso, type Admin } from "./sessions";
 import { audit, codes, passkeys, people, sessions, type PasskeyRow } from "./tables";
 import { JournalError } from "@/lib/journal/types";
@@ -80,7 +80,9 @@ export async function disableDevice(id: string): Promise<void> {
   const active = await passkeys.find({ revoked_at: null });
   const phone = active.find((p) => p.id === id);
   if (!phone) throw new JournalError("not_found", "這支手機已經停用了。");
-  if (active.length === 1) throw new JournalError("invalid_input", "這是最後一支能登入的手機。請先加入另一支，再停用它。");
+  // Phones from before a change of domain are on the list, but cannot sign in.
+  const working = active.filter((p) => p.rp_id === passkeyConfig()?.rpId);
+  if (working.length === 1 && working[0].id === id) throw new JournalError("invalid_input", "這是最後一支能登入的手機。請先加入另一支，再停用它。");
   await disable([phone]);
 }
 

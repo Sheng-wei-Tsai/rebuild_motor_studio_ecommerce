@@ -1,5 +1,5 @@
-// Rows of 008_admin_signin.sql. In demo mode (development only) everything stays
-// in this process: a demo session can never reach the shop's database.
+// Rows of 008_admin_signin.sql. In demo mode (development without a database only)
+// everything stays in this process.
 
 import { memoryTable, table, type Table, type Unique } from "@/lib/store/table";
 import { adminMode } from "./config";

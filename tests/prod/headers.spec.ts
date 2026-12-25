@@ -55,6 +55,8 @@ test("a script put into a page by somebody else does not run", async ({ browser,
     await clean(page);
     expect(await attack(), path).toEqual({ ran: false, sent: false });
   }
+  // Addresses under them that do not exist are covered too.
+  for (const path of ["/admin/none", "/post/none"]) expect((await page.request.get(`${DESK}${path}`)).headers()["content-security-policy"], path).toContain("'nonce-");
   // Written into the page on its way out, as a hole in the site would do it.
   await page.route("**/admin/join", async (route) => {
     const response = await route.fetch();
