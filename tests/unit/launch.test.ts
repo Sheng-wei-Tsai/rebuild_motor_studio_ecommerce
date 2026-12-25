@@ -13,8 +13,8 @@ const env = {
   LINE_CHANNEL_SECRET: random(),
   GOOGLE_PLACES_ID: random(),
   GOOGLE_PLACES_API_KEY: random(),
-  ADMIN_RP_ID: "shop.example",
-  ADMIN_ORIGIN: "https://shop.example",
+  ADMIN_RP_ID: "desk.example",
+  ADMIN_ORIGIN: "https://desk.example",
   INSTAGRAM_PUBLISH_ENABLED: "true",
   INSTAGRAM_ACCESS_TOKEN: random(),
   CRON_SECRET: random(),
@@ -56,7 +56,7 @@ describe("launch readiness", () => {
       expect(init?.signal).toBeDefined();
       expect(["database.example", "api.line.me"]).toContain(new URL(String(url)).hostname);
       // Rows are never read, except the day the Instagram token ends and how many phones can sign in.
-      if (/rest\/v1\/\w/.test(String(url))) expect(String(url)).toMatch(/\?limit=0$|instagram_account\?select=expires_at&limit=1$|admin_passkeys\?select=id&revoked_at=is\.null&rp_id=eq\.shop\.example&limit=3$/);
+      if (/rest\/v1\/\w/.test(String(url))) expect(String(url)).toMatch(/\?limit=0$|instagram_account\?select=expires_at&limit=1$|admin_passkeys\?select=id&revoked_at=is\.null&rp_id=eq\.desk\.example&limit=3$/);
     }
     expect(report.checks.filter(c => /^00[1-8]/.test(c.name))).toHaveLength(22);
     expect(report.checks.filter(wired).every(c => c.status === "就緒")).toBe(true);

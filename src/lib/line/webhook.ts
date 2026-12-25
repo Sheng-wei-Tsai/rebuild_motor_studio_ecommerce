@@ -7,6 +7,7 @@
 // are claimed in the database first, the work runs after the response, and an
 // event is only marked done when it is.
 
+import { deskUrl } from "@/lib/admin/config";
 import { getBookingStore } from "@/lib/booking/store";
 import type { Fetch } from "@/lib/instagram/client";
 import { markLineUnfollowed, upsertLineBinding } from "@/lib/journal/store";
@@ -269,7 +270,7 @@ async function handleEvent(event: LineEvent, deps: WebhookDeps) {
     }
     const params = new URLSearchParams(event.postback.data);
     if (Object.hasOwn(LINE_BOOKING_ACTIONS, params.get("action") ?? "")) {
-      await reply([text(await handleBookingPostback(params, base))]);
+      await reply([text(await handleBookingPostback(params))]);
       return;
     }
     await withAnswer(ownerContext(event, deps), (ctx) => handleOwnerTap(params, ctx));
@@ -287,16 +288,16 @@ async function withAnswer(ctx: OwnerContext, run: (ctx: OwnerContext) => Promise
 }
 
 /** Never throws: this delivery will not be retried, so the shop must hear about a failure. */
-async function handleBookingPostback(params: URLSearchParams, base: string): Promise<string> {
+async function handleBookingPostback(params: URLSearchParams): Promise<string> {
   const action = LINE_BOOKING_ACTIONS[params.get("action")!];
   const id = params.get("id") ?? "";
   const rev = Number(params.get("rev"));
   if (!/^[0-9a-f-]{36}$/.test(id) || !Number.isInteger(rev)) return "找不到這筆預約，可能已清除。";
   try {
     const store = getBookingStore();
-    if (store) return bookingActionReply(await store.act(id, rev, action), action, base);
+    if (store) return bookingActionReply(await store.act(id, rev, action), action);
   } catch {
     console.error("booking postback failed");
   }
-  return `這次操作沒有完成，請稍後再按一次，或到後台處理：\n${base}/admin/bookings`;
+  return `這次操作沒有完成，請稍後再按一次，或到後台處理：\n${deskUrl()}/admin/bookings`;
 }

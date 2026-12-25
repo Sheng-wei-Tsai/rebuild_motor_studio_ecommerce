@@ -1,6 +1,7 @@
 // LINE cards for bikes. The preview shows exactly what was understood, what is
 // missing and what the website will say instead, so nothing is a surprise.
 
+import { deskUrl } from "@/lib/admin/config";
 import { photoDigest } from "@/lib/journal/blobs";
 import { photoGrid, siteUrl, text, type LineMessage } from "@/lib/line/client";
 import { ASK_SHOP, factRows, KIND_NAME, priceText, STATUS_NAME, vehiclePath, type Vehicle } from "@/lib/vehicles/types";
@@ -64,7 +65,7 @@ export function buildVehiclePreview(v: Vehicle, options: { instagram: boolean; b
           ...(ready && options.instagram ? [button("上架官網，也發 IG", { action: "v_publish_all", ...id }, "primary", "#101113")] : []),
           button("這是維修日誌，不是賣車", { action: "v_journal", id: v.id }, "link"),
           button("取消這台", { action: "v_cancel", id: v.id }, "link"),
-          link("在後台編輯", `${base}/admin/vehicles?id=${encodeURIComponent(v.id)}`),
+          link("在後台編輯", `${deskUrl()}/admin/vehicles?id=${encodeURIComponent(v.id)}`),
         ],
       },
     },

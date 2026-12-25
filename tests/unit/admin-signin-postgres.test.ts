@@ -29,11 +29,16 @@ describe.skipIf(!bin)("008_admin_signin.sql on Postgres", { timeout: 30_000 }, (
       await expect(as("service_role", `delete from public.${table}`), table).rejects.toThrow(/permission denied/);
       await expect(as("service_role", `truncate public.${table} cascade`), table).rejects.toThrow(/permission denied/);
     }
-    for (const f of ["admin_limit(text,integer,integer)", "admin_tidy()", "admin_stamp()"])
-      for (const role of ["anon", "authenticated"]) expect(await pg.sql(`select has_function_privilege('${role}', 'public.${f}', 'execute')`), f).toBe("f");
+    for (const f of (await pg.sql("select oid::regprocedure from pg_proc where pronamespace = 'public'::regnamespace")).split("\n"))
+      for (const role of ["anon", "authenticated"]) expect(await pg.sql(`select has_function_privilege('${role}', '${f}', 'execute')`), f).toBe("f");
+    for (const role of ["anon", "authenticated"])
+      expect(await pg.sql(`select has_sequence_privilege('${role}', 'public.admin_audit_id_seq', 'usage, select, update')`)).toBe("f");
     // The parts that decide who gets in cannot be rewritten in place.
     for (const sql of [
-      "update public.admin_passkeys set public_key = public_key", "update public.admin_passkeys set person_id = person_id", "update public.admin_codes set expires_at = now()",
+      "update public.admin_passkeys set public_key = public_key", "update public.admin_passkeys set person_id = person_id", "update public.admin_passkeys set revoked_at = null",
+      "update public.admin_codes set used_at = null", "update public.admin_people set removed_at = null",
+      `insert into public.admin_people (id, name) values (gen_random_uuid(), '乙')`, "insert into public.admin_passkeys select * from public.admin_passkeys", "insert into public.admin_codes select * from public.admin_codes",
+      "update public.admin_codes set expires_at = now()",
       "update public.admin_codes set code_hash = code_hash", "update public.admin_sessions set expires_at = now()", "update public.admin_challenges set challenge = challenge",
       "update public.admin_audit set event = event", "select 1 from public.admin_limits",
     ]) await expect(as("service_role", sql), sql).rejects.toThrow(/permission denied/);
@@ -42,7 +47,7 @@ describe.skipIf(!bin)("008_admin_signin.sql on Postgres", { timeout: 30_000 }, (
   it("caps every lifetime by its own clock", async () => {
     await seed();
     const code = (kind: string, created: string, expires: string) =>
-      as("service_role", `insert into public.admin_codes (id, kind, person_id, code_hash, created_at, expires_at) values ('${randomUUID()}', '${kind}', '${person}', '${randomUUID().replaceAll("-", "").repeat(2)}', ${created}, ${expires})`);
+      pg.sql(`insert into public.admin_codes (id, kind, person_id, code_hash, created_at, expires_at) values ('${randomUUID()}', '${kind}', '${person}', '${randomUUID().replaceAll("-", "").repeat(2)}', ${created}, ${expires})`);
     await code("setup", "now()", "now() + interval '15 minutes'");
     await expect(code("setup", "now()", "now() + interval '1 day'")).rejects.toThrow(/check constraint/);
     await expect(code("setup", "now() + interval '1 day'", "now() + interval '1 day'")).rejects.toThrow(/check constraint/);

@@ -1,5 +1,4 @@
-// The whole sign-in through its API routes. Run on process memory (admin-signin.test.ts)
-// and on 008_admin_signin.sql in a throwaway Postgres (admin-signin-postgres.test.ts).
+// The whole sign-in through its API routes, on 008_admin_signin.sql in a throwaway Postgres.
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GET as access, POST as accessAct } from "@/app/api/admin/access/route";
@@ -7,7 +6,7 @@ import { POST as enrolAct } from "@/app/api/admin/enrol/route";
 import { GET as session, POST as sessionAct } from "@/app/api/admin/session/route";
 import { makeCode } from "@/lib/admin/codes";
 import { setupCode } from "@/lib/admin/setup";
-import { audit, codes, passkeys, people, sessions } from "@/lib/admin/tables";
+import { audit, codes, passkeys, sessions } from "@/lib/admin/tables";
 import { forAdmin } from "@/lib/journal/admin-http";
 import { resetMemoryTables } from "@/lib/store/table";
 import { SoftPasskey } from "./passkey";
@@ -21,6 +20,7 @@ type Json = Record<string, never> & { options: never; error?: string; code?: str
 /** A browser: keeps its cookies, sends them back. */
 class Browser {
   jar = new Map<string, string>();
+  key: SoftPasskey | null = null;
   constructor(readonly address = randomUUID(), readonly agent = "Mozilla/5.0 (iPhone)") {}
   async send(route: (r: Request) => Promise<Response>, body?: unknown, headers: Record<string, string> = {}) {
     const res = await route(new Request(`${ORIGIN}/api/admin/x`, {
@@ -39,39 +39,46 @@ class Browser {
   }
   async signIn(key: SoftPasskey, twist = {}, fresh = false) {
     const { data } = await this.send(sessionAct, { action: "begin", fresh });
+    this.key ??= key;
     return this.send(sessionAct, { action: "finish", fresh, answer: key.get(data.options, twist) });
   }
   async enrol(key: SoftPasskey, code: string, twist = {}) {
     const { status, data } = await this.send(enrolAct, { action: "begin", code });
     return status === 200 ? this.send(enrolAct, { action: "finish", answer: key.create(data.options, twist) }) : { status, data };
   }
-  act = (action: string, more = {}) => this.send(accessAct, { action, ...more });
+  /** The first half of a change to who may sign in: what the phone must sign. */
+  ask = async (action: string, more = {}) => (await this.send(accessAct, { action, ...more })).data;
+  /** A change with its own passkey check, as the page does it. */
+  async act(action: string, more = {}) {
+    const first = await this.send(accessAct, { action, ...more });
+    return first.data.code === "confirm_passkey" ? this.send(accessAct, { action, ...more, answer: this.key!.get(first.data.options) }) : first;
+  }
 }
 
-const addPerson = async (name: string) => {
+/** Somebody new, with a setup code. */
+async function newcomer(name: string) {
   const id = randomUUID();
-  await people.insert({ id, name, removed_at: null });
-  return id;
-};
+  return { id, code: (await makeCode("setup", { id, add: name }, null))! };
+}
 /** Someone set up with the command, signed in on their phone. */
 async function owner(name = "甲") {
-  const id = await addPerson(name);
+  const { id, code } = await newcomer(name);
   const phone = new Browser();
   const key = new SoftPasskey();
-  expect((await phone.enrol(key, await makeCode("setup", id, null))).status).toBe(200);
+  expect((await phone.enrol(key, code)).status).toBe(200);
   expect((await phone.signIn(key)).status).toBe(200);
   return { id, phone, key };
 }
 const events = async () => (await audit.find({}, { order: "at" })).map((l) => l.event);
 
-/** `pg`: a started Postgres with 008_admin_signin.sql, or null for process memory. */
-function cleanDesk(pg: LocalPostgres | null) {
+/** `pg`: a started Postgres with 008_admin_signin.sql. */
+function cleanDesk(pg: LocalPostgres) {
   beforeEach(async () => {
     resetMemoryTables();
-    if (pg) await pg.sql(`truncate ${TABLES.split(", ").map((t) => `public.${t}`).join(", ")}`);
-    const env = { ADMIN_RP_ID: "localhost", ADMIN_ORIGIN: ORIGIN, SUPABASE_URL: pg ? "http://pg.test" : "", SUPABASE_SERVICE_ROLE_KEY: pg ? "local" : "", LINE_CHANNEL_ACCESS_TOKEN: "" };
+    await pg.sql(`truncate ${TABLES.split(", ").map((t) => `public.${t}`).join(", ")}`);
+    const env = { ADMIN_RP_ID: "localhost", ADMIN_ORIGIN: ORIGIN, SUPABASE_URL: "http://pg.test", SUPABASE_SERVICE_ROLE_KEY: "local", LINE_CHANNEL_ACCESS_TOKEN: "" };
     for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
-    if (pg) vi.stubGlobal("fetch", pg.fetch);
+    vi.stubGlobal("fetch", pg.fetch);
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -81,12 +88,11 @@ function cleanDesk(pg: LocalPostgres | null) {
 }
 
 /** Codes, passkeys, challenges and fresh checks. */
-export function signInContract(pg: LocalPostgres | null) {
+export function signInContract(pg: LocalPostgres) {
   cleanDesk(pg);
 
   it("a setup code enrols one phone, which then signs in by itself", async () => {
-    const id = await addPerson("甲");
-    const code = await makeCode("setup", id, null);
+    const { code } = await newcomer("甲");
     const phone = new Browser(), key = new SoftPasskey();
     const { data } = await phone.send(enrolAct, { action: "begin", code: code.toLowerCase().replaceAll("-", " ") });
     expect(data).toMatchObject({ person: "甲", options: { rp: { id: "localhost" }, authenticatorSelection: { residentKey: "required", userVerification: "required" } } });
@@ -121,27 +127,39 @@ export function signInContract(pg: LocalPostgres | null) {
     await expect(setupCode("甲")).rejects.toThrow(/ADMIN_RP_ID/);
   });
 
+  it("the public site can move to another address without anybody joining again", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://shop.vercel.test");
+    const { phone, key } = await owner();
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://www.shop.test");
+    expect((await phone.send(access)).status).toBe(200);
+    expect((await new Browser().signIn(key)).status).toBe(200);
+    // The desk's own host is what the passkeys belong to: moving that ends them.
+    vi.stubEnv("ADMIN_RP_ID", "desk.localhost");
+    vi.stubEnv("ADMIN_ORIGIN", "http://desk.localhost:3231");
+    const moved = new Browser(), there = { host: "desk.localhost:3231", origin: "http://desk.localhost:3231" };
+    const { data } = await moved.send(sessionAct, { action: "begin" }, there);
+    expect((await moved.send(sessionAct, { action: "finish", answer: key.get(data.options, { origin: there.origin }) }, there)).status).toBe(401);
+    expect((await moved.send(sessionAct, { action: "finish", answer: key.get(data.options, { origin: there.origin, rpId: "desk.localhost" }) }, there)).status).toBe(401);
+  });
+
   it("a code used on two phones at once lets one in", async () => {
-    const code = await makeCode("setup", await addPerson("甲"), null);
+    const { code } = await newcomer("甲");
     const results = await Promise.all(Array.from({ length: 5 }, () => new Browser().enrol(new SoftPasskey(), code)));
     expect(results.map((r) => r.status).sort()).toEqual([200, 401, 401, 401, 401]);
     expect(await passkeys.find({})).toHaveLength(1);
   });
 
   it("a cancelled try does not cost the code, and the code runs out by itself", async () => {
-    const id = await addPerson("甲");
-    const code = await makeCode("setup", id, null);
+    const { id, code } = await newcomer("甲");
     const phone = new Browser();
     await phone.send(enrolAct, { action: "begin", code });
     expect((await phone.enrol(new SoftPasskey(), code, { verified: false })).status).toBe(401);
     expect((await phone.enrol(new SoftPasskey(), code, { origin: "https://evil.test" })).status).toBe(401);
     expect((await phone.enrol(new SoftPasskey(), code, { crossOrigin: true })).status).toBe(401);
     expect((await phone.enrol(new SoftPasskey(), code)).status).toBe(200);
-    if (pg) {
-      const late = await makeCode("setup", id, null);
-      await pg.sql("update public.admin_codes set expires_at = now() - interval '1 second' where used_at is null");
-      expect((await new Browser().enrol(new SoftPasskey(), late)).status).toBe(401);
-    }
+    const late = (await makeCode("setup", { id }, null))!;
+    await pg.sql("update public.admin_codes set expires_at = now() - interval '1 second' where used_at is null");
+    expect((await new Browser().enrol(new SoftPasskey(), late)).status).toBe(401);
   });
 
   it("refuses another site, another domain, a copy, a stolen answer and a phone that did not ask for a face", async () => {
@@ -178,18 +196,15 @@ export function signInContract(pg: LocalPostgres | null) {
     const asked = await c.send(sessionAct, { action: "begin" });
     const five = await Promise.all(Array.from({ length: 5 }, () => { const x = new Browser(); x.jar = new Map(c.jar); return x.send(sessionAct, { action: "finish", answer: key.get(asked.data.options) }); }));
     expect(five.filter((r) => r.status === 200)).toHaveLength(1);
-    if (pg) {
-      const late = new Browser();
-      const { data: old } = await late.send(sessionAct, { action: "begin" });
-      await pg.sql("update public.admin_challenges set expires_at = now() - interval '1 second' where used_at is null");
-      expect((await late.send(sessionAct, { action: "finish", answer: key.get(old.options) })).status).toBe(401);
-    }
+    const late = new Browser();
+    const { data: old } = await late.send(sessionAct, { action: "begin" });
+    await pg.sql("update public.admin_challenges set expires_at = now() - interval '1 second' where used_at is null");
+    expect((await late.send(sessionAct, { action: "finish", answer: key.get(old.options) })).status).toBe(401);
   });
 
   it("takes a count that stays at 0, and refuses one that goes back", async () => {
-    const id = await addPerson("甲");
     const phone = new Browser(), key = new SoftPasskey(ORIGIN, "localhost", true);
-    await phone.enrol(key, await makeCode("setup", id, null));
+    await phone.enrol(key, (await newcomer("甲")).code);
     expect((await phone.signIn(key)).status).toBe(200);
     expect((await phone.signIn(key)).status).toBe(200);
     expect((await phone.signIn(key, { count: 2 })).status).toBe(401);
@@ -216,10 +231,10 @@ export function signInContract(pg: LocalPostgres | null) {
 }
 
 /** Phones, people, recovery and limits. */
-export function accessContract(pg: LocalPostgres | null) {
+export function accessContract(pg: LocalPostgres) {
   cleanDesk(pg);
 
-  it("lists phones, adds one after a fresh check, signs one out and turns one off", async () => {
+  it("lists phones, adds one, signs one out and turns one off", async () => {
     const { phone, id } = await owner();
     const made = await phone.act("invite", { name: "乙" });
     expect(made.data).toMatchObject({ person: "乙", minutes: 15, link: expect.stringMatching(/^http:\/\/localhost:3231\/admin\/join#[2-9A-Z-]{24}$/) });
@@ -242,7 +257,7 @@ export function accessContract(pg: LocalPostgres | null) {
     expect((await second.signIn(key)).status).toBe(401);
     expect((await new Browser().enrol(new SoftPasskey(), byOther)).status).toBe(401);
     // Never the last one that works. A phone from the old domain does not count.
-    await passkeys.insert({ ...(await passkeys.find({ person_id: id }))[0], id: randomUUID(), credential_id: "o".repeat(43), rp_id: "old.test", added_by: "setup", name: "舊手機" });
+    await pg.sql(`insert into public.admin_passkeys (id, person_id, credential_id, public_key, rp_id, name, added_by) values (gen_random_uuid(), '${id}', '${"o".repeat(43)}', '${"k".repeat(100)}', 'old.test', '舊手機', 'setup')`);
     const mine = (await passkeys.find({ person_id: id, rp_id: "localhost" }))[0].id;
     expect((await phone.act("disable", { id: mine })).status).toBe(409);
     expect((await phone.act("remove_person", { id })).status).toBe(409);
@@ -286,10 +301,25 @@ export function accessContract(pg: LocalPostgres | null) {
     expect(statuses).toEqual([...Array(7).fill(401), 429, 429, 429].slice(0, 10));
     for (let i = 0; i < 45; i++) await stranger.send(sessionAct, { action: "begin" });
     expect((await stranger.send(sessionAct, { action: "begin" })).status).toBe(429);
-    // Same address, but a browser that has signed in before, even with a session long over.
+    // Same address, but a browser that has signed in before: after its session ran out, after 登出, and after being signed out from the list.
+    const back = async () => {
+      expect((await phone.send(session)).data).toMatchObject({ signedIn: false });
+      expect((await phone.signIn(key)).status).toBe(200);
+    };
     await sessions.update({}, { idle_expires_at: new Date(Date.now() - MINUTE).toISOString() });
-    expect((await phone.send(session)).data).toMatchObject({ signedIn: false });
-    expect((await phone.signIn(key)).status).toBe(200);
+    await back();
+    await phone.send(sessionAct, { action: "logout" });
+    await back();
+    await sessions.update({}, { revoked_at: new Date().toISOString() });
+    await back();
+    // The mark opens nothing, and nobody can make one up or change one.
+    const mark = phone.jar.get("__Host-hfd-known")!;
+    for (const made of ["A".repeat(43), `${mark.slice(0, -1)}${mark.endsWith("A") ? "B" : "A"}`]) {
+      stranger.jar.set("__Host-hfd-known", made);
+      expect((await stranger.send(sessionAct, { action: "begin" })).status).toBe(429);
+    }
+    stranger.jar.set("__Host-hfd-known", mark);
+    expect((await stranger.send(access)).status).toBe(401);
   }, 30_000);
 
   it("wants the desk's own origin on every change", async () => {
@@ -300,4 +330,140 @@ export function accessContract(pg: LocalPostgres | null) {
       expect((await phone.send(enrolAct, { action: "begin", code: "x" }, { origin })).status).toBe(403);
     }
   });
+
+  // ---- What the reviews got through with (docs/security.md, 給開發者) ----
+
+  it("a change to who may sign in wants its own passkey check, for that change only, once", async () => {
+    const { phone, key, id } = await owner();
+    const { key: otherKey } = await owner("乙");
+    // Signed in a moment ago, and that is not enough.
+    for (const [action, more] of [["invite", { name: "丙" }], ["invite", { id }], ["recovery", {}], ["disable", { id: randomUUID() }], ["remove_person", { id: randomUUID() }]] as const)
+      expect(await phone.send(accessAct, { action, ...more }), action).toMatchObject({ status: 403, data: { code: "confirm_passkey", options: { userVerification: "required" } } });
+    expect(await codes.find({ kind: { in: ["invite", "recovery"] } })).toEqual([]);
+    expect((await events()).filter((e) => /^(code\.invite|code\.recovery|person|passkey\.disable)/.test(e))).toEqual([]);
+
+    // Asked for one name, used for another name, another action, a fresh check, a sign-in, by another phone, or twice.
+    const answer = async (more = { name: "丙" }) => key.get((await phone.ask("invite", more)).options);
+    expect((await phone.send(accessAct, { action: "invite", name: "丁", answer: await answer() })).status).toBe(403);
+    expect((await phone.send(accessAct, { action: "recovery", answer: await answer() })).status).toBe(403);
+    expect((await phone.send(sessionAct, { action: "finish", fresh: true, answer: await answer() })).status).toBe(401);
+    expect((await phone.send(sessionAct, { action: "finish", answer: await answer() })).status).toBe(401);
+    expect((await phone.send(accessAct, { action: "invite", name: "丙", answer: otherKey.get((await phone.ask("invite", { name: "丙" })).options) })).status).toBe(403);
+    expect((await phone.send(accessAct, { action: "invite", name: "丙", answer: key.get((await phone.ask("invite", { name: "丙" })).options, { verified: false }) })).status).toBe(403);
+    // Nor does a fresh check or a sign-in count as one.
+    const { data: fresh } = await phone.send(sessionAct, { action: "begin", fresh: true });
+    expect((await phone.send(accessAct, { action: "invite", name: "丙", answer: key.get(fresh.options) })).status).toBe(403);
+    expect(await codes.find({ kind: "invite" })).toEqual([]);
+    const good = await answer();
+    const mark = new Map(phone.jar);
+    expect((await phone.send(accessAct, { action: "invite", name: "丙", answer: good })).status).toBe(200);
+    phone.jar = mark;
+    expect((await phone.send(accessAct, { action: "invite", name: "丙", answer: good })).status).toBe(403);
+    expect(await codes.find({ kind: "invite" })).toHaveLength(1);
+  }, 60_000);
+
+  it("no code outlives the phone it was made on, however the requests interleave", async () => {
+    const { phone } = await owner();
+    for (let round = 0; round < 3; round++) {
+      const thief = await owner(`賊${round}`);
+      const [stolen] = await passkeys.find({ person_id: thief.id });
+      // Each asks first, so that what follows really overlaps.
+      const asks = await Promise.all(["recovery", "invite", "recovery", "invite"].map(async (action) => {
+        const tab = new Browser(thief.phone.address);
+        tab.jar = new Map(thief.phone.jar);
+        const more = action === "invite" ? { id: thief.id } : {};
+        const answer = thief.key.get((await tab.ask(action, more)).options);
+        return () => tab.send(accessAct, { action, ...more, answer });
+      }));
+      const off = await phone.ask("disable", { id: stolen.id });
+      const [, ...made] = await Promise.all([
+        new Promise((r) => setTimeout(r, round * 150)).then(() => phone.send(accessAct, { action: "disable", id: stolen.id, answer: phone.key!.get(off.options) })).then((res) => expect(res.status).toBe(200)),
+        ...asks.map((go) => go()),
+      ]);
+      expect(await codes.find({ made_by: stolen.id, used_at: null, revoked_at: null })).toEqual([]);
+      for (const { data } of made)
+        for (const code of [data.codes?.[0], data.code].filter((c): c is never => /^[2-9A-Z-]{24}$/.test(c ?? ""))) expect((await new Browser().enrol(new SoftPasskey(), code)).status).toBe(401);
+    }
+  }, 90_000);
+
+  it("even a code left open by hand is refused, when asking and when joining", async () => {
+    const { phone } = await owner();
+    const helper = await owner("乙");
+    const [made] = await passkeys.find({ person_id: helper.id });
+    const { code } = (await helper.phone.act("invite", { id: helper.id })).data;
+    const joining = new Browser(), key = new SoftPasskey();
+    const { data } = await joining.send(enrolAct, { action: "begin", code });
+    expect((await phone.act("disable", { id: made.id })).status).toBe(200);
+    await pg.sql("update public.admin_codes set revoked_at = null");
+    expect((await joining.send(enrolAct, { action: "finish", answer: key.create(data.options) })).status).toBe(401);
+    expect((await new Browser().send(enrolAct, { action: "begin", code })).status).toBe(401);
+    expect(await passkeys.find({ person_id: helper.id, revoked_at: null })).toEqual([]);
+  }, 30_000);
+
+  it("of several recovery sheets made at once, one works", async () => {
+    const { phone, key } = await owner();
+    const tabs = await Promise.all([1, 2, 3].map(async () => {
+      const tab = new Browser(phone.address);
+      tab.jar = new Map(phone.jar);
+      const answer = key.get((await tab.ask("recovery")).options);
+      return () => tab.send(accessAct, { action: "recovery", answer });
+    }));
+    const sheets = (await Promise.all(tabs.map((go) => go()))).map((r) => r.data.codes as unknown as string[]);
+    expect(await codes.find({ kind: "recovery", used_at: null, revoked_at: null })).toHaveLength(8);
+    const tried = await Promise.all(sheets.map(async ([code]) => (await new Browser().send(enrolAct, { action: "begin", code })).status));
+    expect(tried.sort()).toEqual([200, 401, 401]);
+  }, 30_000);
+
+  it("two changes at once cannot leave the desk with nobody", async () => {
+    // With a third phone somebody is always left, and still only the first of the two counts.
+    for (const [action, on, others] of [["disable", "phone", 0], ["remove_person", "person", 0], ["disable", "phone", 1], ["remove_person", "person", 1]] as const) {
+      await pg.sql(`truncate ${TABLES.split(", ").map((t) => `public.${t}`).join(", ")}`);
+      const both = [await owner("甲"), await owner("乙")];
+      if (others) await owner("丙");
+      const targets = await Promise.all(both.map(async (o) => (on === "person" ? o.id : (await passkeys.find({ person_id: o.id }))[0].id)));
+      const go = await Promise.all(both.map(async ({ phone, key }, i) => {
+        const id = targets[1 - i];
+        const answer = key.get((await phone.ask(action, { id })).options);
+        return () => phone.send(accessAct, { action, id, answer });
+      }));
+      const results = await Promise.all(go.map((g) => g()));
+      expect(results.filter((r) => r.status === 200), action).toHaveLength(1);
+      expect(await passkeys.find({ revoked_at: null })).toHaveLength(1 + others);
+    }
+  }, 60_000);
+
+  it("strangers' wrong codes are counted, not listed, and do not keep a refused passkey out of the log", async () => {
+    const { phone, key, id } = await owner();
+    await pg.sql("insert into public.admin_audit (event) select 'code.refused' from generate_series(1, 90)");
+    const strangers = Array.from({ length: 5 }, () => new Browser());
+    for (const s of strangers) for (let i = 0; i < 8; i++) await s.send(enrolAct, { action: "begin", code: "2222" });
+    expect((await new Browser().signIn(key, { origin: "https://evil.test" })).status).toBe(401);
+    await vi.waitFor(async () => expect((await events()).at(-1)).toBe("passkey.refused"));
+    const { data } = await phone.send(access) as unknown as { data: { refusedCodes: number; log: { event: string }[] } };
+    // 90 from before, and no more than the hour's 30.
+    expect(data.refusedCodes).toBe(120);
+    expect(data.log.map((l) => l.event).sort()).toEqual(["passkey.added_by_setup", "passkey.refused", "session.sign_in"]);
+    expect((await audit.find({ event: "passkey.refused" }))[0].person_id).toBe(id);
+  }, 60_000);
+
+  it("the owners hear in LINE about a phone turned off and a person removed", async () => {
+    const { phone } = await owner();
+    const [one, two] = [await owner("乙"), await owner("丙")];
+    vi.stubEnv("LINE_CHANNEL_ACCESS_TOKEN", "made-up");
+    vi.stubEnv("LINE_OWNER_USER_IDS", "U-made-up");
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", async (url: string | URL | Request, init?: RequestInit) => {
+      if (!String(url).startsWith("https://api.line.me/")) return pg.fetch(url, init);
+      sent.push(String(init?.body));
+      return Response.json({});
+    });
+    expect((await phone.act("disable", { id: (await passkeys.find({ person_id: one.id }))[0].id })).status).toBe(200);
+    expect((await phone.act("remove_person", { id: two.id })).status).toBe(200);
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[0]).toContain("一支手機被停用");
+    expect(sent[1]).toContain("一個人被移除");
+    // Where to look, and no name.
+    for (const text of sent) expect(text).toMatch(/http:\/\/localhost:3231\/admin\/access/);
+    expect(sent.join()).not.toMatch(/[甲乙丙]/);
+  }, 30_000);
 }

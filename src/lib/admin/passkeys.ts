@@ -12,11 +12,12 @@ import {
 } from "@simplewebauthn/server";
 import { after } from "next/server";
 import { record } from "./audit";
-import { findCode, spendCode } from "./codes";
+import { findCode } from "./codes";
 import { passkeyConfig } from "./config";
 import { noiseAllowed } from "./limits";
 import { browserName, hostCookie, iso, readCookie, sha256, type Admin } from "./sessions";
-import { challenges, codes, passkeys, people, type ChallengeRow, type PasskeyRow, type PersonRow } from "./tables";
+import { challenges, passkeys, people, type ChallengeRow, type PasskeyRow } from "./tables";
+import { databaseCall } from "@/lib/store/table";
 
 const COOKIE = "__Host-hfd-ceremony";
 const MINUTES = 5;
@@ -33,7 +34,7 @@ const handle = (personId: string) => new Uint8Array(Buffer.from(personId.replace
 
 async function keepChallenge(row: Pick<ChallengeRow, "purpose" | "challenge"> & Partial<ChallengeRow>): Promise<string> {
   const mark = randomBytes(32).toString("base64url");
-  await challenges.insert({ browser_hash: sha256("ceremony", mark), session_id: null, code_id: null, expires_at: iso(Date.now() + MINUTES * 60_000), used_at: null, ...row });
+  await challenges.insert({ browser_hash: sha256("ceremony", mark), session_id: null, code_id: null, act_hash: null, expires_at: iso(Date.now() + MINUTES * 60_000), used_at: null, ...row });
   return hostCookie(COOKIE, mark, MINUTES * 60);
 }
 
@@ -42,11 +43,11 @@ const framed = (answer: AuthenticationResponseJSON | RegistrationResponseJSON) =
   (JSON.parse(Buffer.from(answer.response.clientDataJSON, "base64url").toString()) as { crossOrigin?: unknown }).crossOrigin === true;
 
 /** One statement finds and uses up the challenge, so it cannot answer twice. */
-async function takeChallenge(request: Request, purpose: ChallengeRow["purpose"]): Promise<ChallengeRow | null> {
+async function takeChallenge(request: Request, asked: Pick<ChallengeRow, "purpose"> & Partial<ChallengeRow>): Promise<ChallengeRow | null> {
   const mark = readCookie(request, COOKIE);
   if (!mark) return null;
   const now = iso(Date.now());
-  const [row] = await challenges.update({ browser_hash: sha256("ceremony", mark), purpose, used_at: null, expires_at: { gt: now } }, { used_at: now });
+  const [row] = await challenges.update({ browser_hash: sha256("ceremony", mark), ...asked, used_at: null, expires_at: { gt: now } }, { used_at: now });
   return row ?? null;
 }
 
@@ -58,9 +59,13 @@ const decoy = (() => {
 })();
 
 // ---------------------------------------------------------------------------
-// Signing in, and the fresh check
+// Signing in, the fresh check, and the check for one change
 // ---------------------------------------------------------------------------
-export async function askForPasskey(who: Admin | null) {
+/** What a challenge is for. `act`: the one change to who may sign in that it is good for, written out in full. */
+const purposeOf = (who: Admin | null, act?: string) =>
+  who ? { purpose: act ? ("change" as const) : ("fresh" as const), session_id: who.sessionId, act_hash: act ? sha256("act", act) : null } : { purpose: "sign_in" as const };
+
+export async function askForPasskey(who: Admin | null, act?: string) {
   const { rpId } = config();
   // Signing in names no passkey, so the answer tells a stranger nothing about who has one.
   const [mine] = who ? await passkeys.find({ id: who.device.id, revoked_at: null }) : [];
@@ -68,15 +73,15 @@ export async function askForPasskey(who: Admin | null) {
     rpID: rpId, userVerification: "required", timeout: MINUTES * 60_000,
     ...(mine ? { allowCredentials: [{ id: mine.credential_id, transports: mine.transports }] } : {}),
   });
-  const cookie = await keepChallenge({ purpose: who ? "fresh" : "sign_in", challenge: options.challenge, session_id: who?.sessionId ?? null });
+  const cookie = await keepChallenge({ ...purposeOf(who, act), challenge: options.challenge });
   return { options, cookie };
 }
 
-/** The passkey that answered, or null for any reason at all. `who`: the session a fresh check must belong to. */
-export async function checkPasskey(request: Request, answer: unknown, who: Admin | null): Promise<PasskeyRow | null> {
+/** The passkey that answered, or null for any reason at all. `who` and `act`: the session and the change it was asked for. */
+export async function checkPasskey(request: Request, answer: unknown, who: Admin | null, act?: string): Promise<PasskeyRow | null> {
   const { rpId, origin } = config();
-  const asked = await takeChallenge(request, who ? "fresh" : "sign_in");
-  if (!asked || (who && asked.session_id !== who.sessionId)) return null;
+  const asked = await takeChallenge(request, purposeOf(who, act));
+  if (!asked) return null;
   const response = answer as AuthenticationResponseJSON;
   const id = typeof response?.id === "string" ? response.id : "";
   const [found] = await passkeys.find({ credential_id: id || "none", rp_id: rpId, revoked_at: null });
@@ -99,7 +104,7 @@ export async function checkPasskey(request: Request, answer: unknown, who: Admin
     // Wrong origin, domain, challenge, signature or count, or no face/finger/PIN. All the same to the caller.
   }
   // After the answer: the extra work must not show that this passkey is known.
-  if (known) after(async () => void ((await noiseAllowed()) && (await record("passkey.refused", { person: known.person_id, passkey: known.id }))));
+  if (known) after(async () => void ((await noiseAllowed("refusal")) && (await record("passkey.refused", { person: known.person_id, passkey: known.id }))));
   return null;
 }
 
@@ -111,7 +116,7 @@ export async function askToEnrol(typed: string) {
   const code = await findCode(typed);
   const [person] = await people.find({ id: code?.person_id ?? randomUUID(), removed_at: null });
   if (!code || !person) {
-    if (await noiseAllowed()) await record("code.refused");
+    if (await noiseAllowed("noise")) await record("code.refused");
     return null;
   }
   const has = await passkeys.find({ person_id: person.id, rp_id: rpId, revoked_at: null });
@@ -125,13 +130,10 @@ export async function askToEnrol(typed: string) {
   return { options, cookie, person: person.name };
 }
 
-export async function enrol(request: Request, answer: unknown): Promise<{ person: PersonRow; passkey: PasskeyRow } | null> {
+export async function enrol(request: Request, answer: unknown): Promise<{ person: string; passkey: PasskeyRow } | null> {
   const { rpId, origin } = config();
-  const asked = await takeChallenge(request, "enrol");
+  const asked = await takeChallenge(request, { purpose: "enrol" });
   if (!asked) return null;
-  const [code] = await codes.find({ id: asked.code_id!, used_at: null, revoked_at: null });
-  const [person] = code ? await people.find({ id: code.person_id, removed_at: null }) : [];
-  if (!code || !person) return null;
   let info;
   try {
     const result = await verifyRegistrationResponse({
@@ -142,15 +144,16 @@ export async function enrol(request: Request, answer: unknown): Promise<{ person
   } catch {
     return null;
   }
-  // Last of all, so a cancelled or failed try does not cost the code. Of two phones, one gets past here.
-  if (!(await spendCode(code.id))) return null;
-  const passkey: PasskeyRow = {
-    id: randomUUID(), person_id: person.id, credential_id: info.credential.id, public_key: Buffer.from(info.credential.publicKey).toString("base64url"),
-    counter: info.credential.counter, transports: TRANSPORTS.filter((t) => info.credential.transports?.includes(t)), rp_id: rpId, synced: info.credentialBackedUp,
-    name: browserName(request), added_by: code.kind, created_at: iso(Date.now()), last_used_at: null, revoked_at: null,
-  };
-  if (!(await passkeys.insert(passkey))) return null;
-  await record(`passkey.added_by_${code.kind}`, { person: person.id, passkey: code.made_by, about: passkey.id });
-  return { person, passkey };
+  // Last of all, so a cancelled or failed try does not cost the code. The database looks at the
+  // code, its person and the phone it was made on, uses it up and adds this phone, in one step.
+  const passkey = await databaseCall<PasskeyRow | null>("admin_enrol", {
+    p_code: asked.code_id,
+    p_passkey: {
+      credential_id: info.credential.id, public_key: Buffer.from(info.credential.publicKey).toString("base64url"), counter: info.credential.counter,
+      transports: TRANSPORTS.filter((t) => info.credential.transports?.includes(t)), rp_id: rpId, synced: info.credentialBackedUp, name: browserName(request),
+    },
+  });
+  if (!passkey) return null;
+  const [person] = await people.find({ id: passkey.person_id });
+  return { person: person?.name ?? "", passkey };
 }
-

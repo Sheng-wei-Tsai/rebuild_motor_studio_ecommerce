@@ -2,7 +2,7 @@
 // phone with a code. Same address and same-origin JSON as everything else, a try
 // counted for each, and one answer for every reason to say no.
 
-import { adminMode, atRightAddress } from "./config";
+import { adminMode, atDesk } from "./config";
 import { allowed } from "./limits";
 import { writeAllowed } from "@/lib/journal/admin-auth";
 import { adminJson } from "@/lib/journal/admin-http";
@@ -19,7 +19,7 @@ export const withCookies = (res: Response, ...cookies: string[]) => {
 export const refused = () => adminJson({ error: "refused" }, 401);
 
 export async function atTheDoor(request: Request, work: (body: Body, count: (kind: "ask" | "code") => Promise<Response | null>) => Promise<Response>): Promise<Response> {
-  if (adminMode() === "unavailable" || !atRightAddress(request)) return adminJson({ error: "not_configured", mode: "unavailable" }, 503);
+  if (adminMode() === "unavailable" || !atDesk(request)) return adminJson({ error: "not_configured", mode: "unavailable" }, 503);
   if (!writeAllowed(request)) return adminJson({ error: "forbidden" }, 403);
   const text = await request.text().catch(() => "");
   let body: unknown = null;

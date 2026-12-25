@@ -76,7 +76,7 @@ export function memoryTable<R extends object>(name: string, unique: Unique<R>): 
 }
 
 export class StoreError extends Error {
-  constructor(table: string, code?: string) {
+  constructor(table: string, readonly code?: string) {
     // The database's own message can repeat row contents, so it is not kept.
     super(`store unavailable: ${table}${code ? ` (${code})` : ""}`);
     this.name = "StoreError";
@@ -133,6 +133,15 @@ export function database(): SupabaseClient | null {
   if (client?.key !== `${url}|${key}`)
     client = { key: `${url}|${key}`, db: createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }) };
   return client.db;
+}
+
+/** Calls a database function, for what must be decided and changed in one step. */
+export async function databaseCall<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+  const db = database();
+  if (!db) throw new StoreError(name, "no database");
+  const { data, error } = await db.rpc(name, args).abortSignal(AbortSignal.timeout(6000));
+  if (error) throw new StoreError(name, error.code);
+  return data as T;
 }
 
 /** Picks the backend on every call, so tests and env changes take effect at once. */

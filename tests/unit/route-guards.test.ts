@@ -1,10 +1,11 @@
 // Every route file under src/app, and what stands in front of it. A new route, or a
 // new method on an old one, fails here until somebody has written down its guard.
 import { randomBytes } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetMemoryTables } from "@/lib/store/table";
+import { guardFirst, hiddenDoors, readSource } from "../fixtures/doors";
 
 type Guard =
   | "admin" // forAdmin or checkAdmin: a signed-in person's session
@@ -63,7 +64,9 @@ const files = readdirSync(app, { recursive: true, encoding: "utf8" });
 const routes = files.filter((f) => /(^|\/)route\.[cm]?[jt]sx?$/.test(f)).map((f) => f.replace(/\/route\.\w+$/, "")).sort();
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
-const ORIGIN = "https://shop.test";
+const source = readSource();
+
+const ORIGIN = "https://desk.test";
 const reads: string[] = [];
 beforeEach(() => {
   resetMemoryTables();
@@ -71,7 +74,7 @@ beforeEach(() => {
   // Everything is switched on, so a route that answers 401 does so because of its guard.
   const secret = () => randomBytes(24).toString("hex");
   const env = {
-    NODE_ENV: "production", ADMIN_RP_ID: "shop.test", ADMIN_ORIGIN: ORIGIN, SUPABASE_URL: "http://database.test", SUPABASE_SERVICE_ROLE_KEY: secret(), CRON_SECRET: secret(),
+    NODE_ENV: "production", ADMIN_RP_ID: "desk.test", ADMIN_ORIGIN: ORIGIN, NEXT_PUBLIC_SITE_URL: "https://shop.test", SUPABASE_URL: "http://database.test", SUPABASE_SERVICE_ROLE_KEY: secret(), CRON_SECRET: secret(),
     JOURNAL_SHORTCUT_TOKEN: secret(), LINE_CHANNEL_SECRET: secret(), LINE_CHANNEL_ACCESS_TOKEN: "", DEMO_PAGES_ENABLED: "true", HFD_STOCK_DB: "",
   };
   for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
@@ -89,7 +92,7 @@ type Handler = (request: Request, context: { params: Promise<Record<string, stri
 const load = async (route: string) => (await import(join(app, route, "route.ts"))) as Record<string, Handler>;
 const knock = async (route: string, method: string, headers: Record<string, string> = {}) =>
   (await load(route))[method](
-    new Request(`${ORIGIN}/${route}`, { method, headers: { host: "shop.test", ...(method === "GET" ? {} : { origin: ORIGIN, "content-type": "application/json" }), ...headers }, body: method === "GET" ? undefined : "{}" }),
+    new Request(`${ORIGIN}/${route}`, { method, headers: { host: "desk.test", ...(method === "GET" ? {} : { origin: ORIGIN, "content-type": "application/json" }), ...headers }, body: method === "GET" ? undefined : "{}" }),
     { params: Promise.resolve({ id: "x", file: "x" }) },
   );
 
@@ -99,8 +102,8 @@ describe("every route has a guard", () => {
     for (const route of routes) expect(Object.keys(await load(route)).filter((k) => METHODS.includes(k)).sort(), route).toEqual(Object.keys(GUARDS[route]).sort());
   }, 30_000);
 
-  it("and no server action is a door of its own", () => {
-    for (const file of files.filter((f) => /\.tsx?$/.test(f))) expect(readFileSync(join(app, file), "utf8"), file).not.toMatch(/^\s*["']use server["']/m);
+  it("and nothing else serves data: no second API folder, no server action, no page that reads customers", () => {
+    expect(hiddenDoors(source)).toEqual([]);
   });
 
   for (const [route, methods] of Object.entries(GUARDS))
@@ -108,7 +111,7 @@ describe("every route has a guard", () => {
       if (typeof guard === "object") continue;
       it(`${method} /${route}: ${guard}`, async () => {
         const refusal = { admin: 401, phone: 401, cron: 401, shortcut: 401, line: 401, development: 404, "shop computer": 403, "nothing here": 403 }[guard];
-        const wrong = { authorization: `Bearer ${"a".repeat(48)}`, "x-line-signature": "AAAA", cookie: `__Host-hfd-admin=${"a".repeat(43)}; hfd-admin-demo=${"a".repeat(43)}; hfd-post=${"a".repeat(43)}` };
+        const wrong = { authorization: `Bearer ${"a".repeat(48)}`, "x-line-signature": "AAAA", cookie: `__Host-hfd-admin=${"a".repeat(43)}; hfd-admin-demo=${"a".repeat(43)}; __Host-hfd-post=${"a".repeat(43)}` };
         for (const headers of [{}, wrong] as Record<string, string>[]) {
           const res = await knock(route, method, headers);
           expect(res.status).toBe(refusal);
@@ -116,7 +119,60 @@ describe("every route has a guard", () => {
         }
         // Looking up a session is all that happened.
         expect(reads.filter((r) => !/^GET \/rest\/v1\/(admin_sessions|admin_passkeys|admin_people|post_devices)$/.test(r))).toEqual([]);
-        if (guard === "admin") expect((await knock(route, method, { ...wrong, host: "branch.vercel.app" })).status).toBe(503);
+        if (guard !== "admin" && guard !== "phone") return;
+        // The public site's own host is as wrong as any other.
+        for (const host of ["shop.test", "branch.vercel.app"]) expect((await knock(route, method, { ...wrong, host })).status).toBe(503);
+        // Whatever the query and the body say, the guard is asked first.
+        expect(guardFirst(source, `src/app/${route}/route.ts`, method, guard)).toBeNull();
       });
     }
+});
+
+// The four doors the review of 25 December added to a copy, and their near relatives.
+// Each must fail the check above; before, all four passed.
+describe("a door added later is noticed", () => {
+  const leak = 'import { requireBookingStore } from "@/lib/booking/store";\n';
+  const quote = "src/app/api/admin/quote/route.ts";
+  const guard = "  const auth = await checkAdmin(request);";
+  const all = "requireBookingStore().list()";
+
+  it.each<[string, string, string, RegExp]>([
+    ["an old-style API folder", "src/pages/api/leak.ts", `${leak}export default async (_: unknown, res: { json(x: unknown): void }) => res.json(await ${all});`, /only src\/app is served/],
+    ["an API folder beside src", "pages/api/leak.ts", "export default () => null;", /only src\/app is served/],
+    ["a server action in a library file", "src/lib/leak.ts", `"use server";\n${leak}export const everyBooking = async () => ${all};`, /server action/],
+    ["a server action inside a page, on one line", "src/app/leak/page.tsx", `${leak}export default function Page() { return <form action={async () => { "use server"; await ${all}; }} />; }`, /server action/],
+    ["a page that reads every booking", "src/app/admin/customers/page.tsx", `${leak}export default async function Page() { return <pre>{JSON.stringify(await ${all})}</pre>; }`, /customers\/page\.tsx: reads the database while rendering/],
+    ["a layout that does it through a component", "src/app/admin/customers/layout.tsx", 'import { List } from "@/components/admin/CustomerList";\nexport default () => <List />;', /customers\/layout\.tsx: reads the database/],
+    ["a page that calls an API route's own function", "src/app/leak/page.tsx", 'import { GET } from "@/app/api/admin/bookings/route";\nexport default async () => <pre>{await (await GET(new Request("http://x"))).text()}</pre>;', /reads the database/],
+    ["a public page that reads drafts", "src/app/leak/page.tsx", 'import { listPublishedPosts, listDraftsForAdmin } from "@/lib/journal/store";\nexport default async () => <pre>{(await listDraftsForAdmin()).length + (await listPublishedPosts()).length}</pre>;', /reads the database/],
+    ["a page that loads a store while running", "src/app/leak/page.tsx", 'export default async () => <pre>{String(await import("@/lib/booking/store"))}</pre>;', /reads the database/],
+    ["a page with a database connection of its own", "src/app/leak/page.tsx", 'export default async () => <pre>{await (await fetch("https://x", { headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY! } })).text()}</pre>;', /reads the database/],
+  ])("%s", (_, path, text, problem) => {
+    const extra = { "src/components/admin/CustomerList.tsx": `${leak}export const List = async () => <pre>{JSON.stringify(await ${all})}</pre>;` };
+    const found = hiddenDoors({ ...source, ...extra, [path]: text });
+    expect(found.join("\n")).toMatch(problem);
+    expect(found.every((f) => f.startsWith(`${path}:`))).toBe(true);
+  });
+
+  it("a branch before the guard, however it is written", () => {
+    const at = (before: string, more = "") => guardFirst({ ...source, [quote]: leak + more + source[quote].replace(guard, `${before}\n${guard}`) }, quote, "GET", "admin");
+    expect(source[quote]).toContain(guard);
+    expect(at("")).toBeNull();
+    expect(at(`  if (new URL(request.url).searchParams.has("export")) return json(await ${all});`)).toMatch(/before the guard/);
+    expect(at('  if (request.url.endsWith("?open")) return json({});')).toMatch(/answer before the guard/);
+    expect(at(`  const rows = await ${all};`)).toMatch(/uses requireBookingStore/);
+    expect(at("  await everything();", `const everything = () => ${all};\n`)).toMatch(/uses requireBookingStore/);
+    expect(at('  await import("@/lib/booking/store");')).toMatch(/loads code/);
+  });
+
+  it("a guard that is looked at late, copied, or only looks like the real one", () => {
+    const check = (text: string) => guardFirst({ ...source, [quote]: text }, quote, "GET", "admin");
+    const real = 'import { forAdmin } from "@/lib/journal/admin-http";\n';
+    expect(check(`${real}export async function GET(request: Request) { return forAdmin(request, async () => ({})); }`)).toBeNull();
+    expect(check(source[quote].replace("if (!auth.ok)", "if (!auth.ok && !request.url)"))).toMatch(/at once/);
+    expect(check("const forAdmin = async (_: Request, work: () => unknown) => Response.json(work());\nexport async function GET(request: Request) { return forAdmin(request, () => ({})); }")).not.toBeNull();
+    expect(check(`${real}export async function GET(request: Request) { return forAdmin(new Request(request.url), async () => ({})); }`)).not.toBeNull();
+    expect(check(`${leak}${real}export async function GET(request: Request) { return forAdmin(request, async () => ({}), { log: String(await ${all}) }); }`)).toMatch(/before the guard/);
+    expect(check(`${real}export const GET = (request: Request) => forAdmin(request, async () => ({}));`)).toMatch(/plain function/);
+  });
 });

@@ -1,5 +1,6 @@
 // Rows of 008_admin_signin.sql. In demo mode (development without a database only)
-// everything stays in this process.
+// everything stays in this process. People, phones and codes are read here and changed
+// only by the database's own functions (access.ts, codes.ts, passkeys.ts).
 
 import { memoryTable, table, type Table, type Unique } from "@/lib/store/table";
 import { adminMode } from "./config";
@@ -19,7 +20,7 @@ export type CodeRow = {
   made_by: string | null; created_at: string; expires_at: string; used_at: string | null; revoked_at: string | null;
 };
 export type ChallengeRow = {
-  browser_hash: string; purpose: "sign_in" | "fresh" | "enrol"; challenge: string; session_id: string | null; code_id: string | null; expires_at: string; used_at: string | null;
+  browser_hash: string; purpose: "sign_in" | "fresh" | "change" | "enrol"; challenge: string; session_id: string | null; code_id: string | null; act_hash: string | null; expires_at: string; used_at: string | null;
 };
 export type AuditRow = { at: string; event: string; person_id: string | null; passkey_id: string | null; about: string | null };
 

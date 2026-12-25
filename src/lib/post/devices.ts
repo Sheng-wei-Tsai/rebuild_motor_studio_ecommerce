@@ -8,13 +8,18 @@
 //     its SHA-256 is stored, and any phone can be switched off on its own.
 
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
-import { table } from "@/lib/store/table";
+import { database, databaseCall, table } from "@/lib/store/table";
 
-export const DEVICE_COOKIE = "hfd-post";
+/** `__Host-`: https only and this exact host. In production that is the desk's own host, so no public page has it. */
+const cookieName = () => (process.env.NODE_ENV === "production" ? "__Host-hfd-post" : "hfd-post");
 const DEVICE_DAYS = 180;
 const LINK_MINUTES = 15;
-/** Wrong codes allowed before every open code is thrown away. 10 tries at 1 in 100,000,000. */
-const MAX_MISSES = 10;
+/**
+ * Wrong codes, from everybody together, before every open code is thrown away: at most
+ * 1 chance in 1,000,000. One address gets 8 tries in 15 minutes (lib/admin/limits.ts),
+ * so it takes 13 of them to spoil a code, and a link cannot be spoiled at all.
+ */
+export const MAX_MISSES = 100;
 const DAY = 86_400_000;
 
 export type Device = { id: string; token_hash: string; name: string; created_at: string; last_seen_at: string; expires_at: string; revoked_at: string | null };
@@ -35,19 +40,25 @@ export async function createLoginLink(): Promise<LoginLink> {
   return { token, code, minutes: LINK_MINUTES };
 }
 
+/** post_redeem (008) for development without a database. */
+async function redeemInMemory(which: { code_hash: string } | { link_hash: string }): Promise<boolean> {
+  const open = { used_at: null, expires_at: { gt: iso(Date.now()) } };
+  if ((await links.update({ ...open, ...which }, { used_at: iso(Date.now()) })).length) return true;
+  if ("code_hash" in which)
+    for (const l of await links.find({ ...open, code_hash: { not: null } }))
+      await links.update({ link_hash: l.link_hash }, { misses: l.misses + 1, ...(l.misses + 1 >= MAX_MISSES ? { code_hash: null } : {}) });
+  return false;
+}
+
 /** Uses up a link or code and returns the new phone's key, or null. */
 export async function redeemLogin(secret: string, name: string): Promise<string | null> {
   const isCode = /^\d{8}$/.test(secret);
   if (!isCode && !/^[A-Za-z0-9_-]{43}$/.test(secret)) return null;
-  const open = { used_at: null, expires_at: { gt: iso(Date.now()) } };
-  // The condition and the change are one statement, so a link can only be used once.
-  const used = await links.update(isCode ? { ...open, code_hash: hash(secret) } : { ...open, link_hash: hash(secret) }, { used_at: iso(Date.now()) });
-  if (!used.length) {
-    if (isCode)
-      for (const l of await links.find({ ...open, code_hash: { not: null } }))
-        await links.update({ link_hash: l.link_hash }, l.misses + 1 >= MAX_MISSES ? { misses: l.misses + 1, code_hash: null } : { misses: l.misses + 1 });
-    return null;
-  }
+  // One step in the database: a link or code works once, and guesses sent together are all counted.
+  const good = database()
+    ? await databaseCall<boolean>("post_redeem", { p_link: isCode ? null : hash(secret), p_code: isCode ? hash(secret) : null, p_max: MAX_MISSES })
+    : await redeemInMemory(isCode ? { code_hash: hash(secret) } : { link_hash: hash(secret) });
+  if (!good) return null;
   const key = randomBytes(32).toString("base64url");
   const at = iso(Date.now());
   await devices.insert({ id: randomUUID(), token_hash: hash(key), name: name.slice(0, 40), created_at: at, last_seen_at: at, expires_at: iso(Date.now() + DEVICE_DAYS * DAY), revoked_at: null });
@@ -57,7 +68,7 @@ export async function redeemLogin(secret: string, name: string): Promise<string 
 function cookieKey(request: Request): string | null {
   for (const part of (request.headers.get("cookie") ?? "").split(";")) {
     const [k, v] = part.trim().split("=");
-    if (k === DEVICE_COOKIE && /^[A-Za-z0-9_-]{43}$/.test(v ?? "")) return v;
+    if (k === cookieName() && /^[A-Za-z0-9_-]{43}$/.test(v ?? "")) return v;
   }
   return null;
 }
@@ -74,7 +85,7 @@ export async function readDevice(request: Request): Promise<Device | null> {
 }
 
 export function deviceCookie(key: string | null): string {
-  const attrs = [`${DEVICE_COOKIE}=${key ?? ""}`, "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${key ? DEVICE_DAYS * 86_400 : 0}`];
+  const attrs = [`${cookieName()}=${key ?? ""}`, "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${key ? DEVICE_DAYS * 86_400 : 0}`];
   if (process.env.NODE_ENV === "production") attrs.push("Secure");
   return attrs.join("; ");
 }

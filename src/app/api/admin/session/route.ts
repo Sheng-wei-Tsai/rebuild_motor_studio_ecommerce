@@ -1,8 +1,8 @@
 import { record } from "@/lib/admin/audit";
-import { adminMode, passkeyConfig } from "@/lib/admin/config";
+import { adminMode } from "@/lib/admin/config";
 import { atTheDoor, refused, withCookies } from "@/lib/admin/http";
 import { askForPasskey, checkPasskey, forgetCeremony } from "@/lib/admin/passkeys";
-import { DEMO_ID, endSession, openSession, refresh, sessionCookie, tidy } from "@/lib/admin/sessions";
+import { DEMO_ID, endSession, knownCookie, openSession, refresh, sessionCookie, tidy } from "@/lib/admin/sessions";
 import { checkAdmin } from "@/lib/journal/admin-auth";
 import { adminJson } from "@/lib/journal/admin-http";
 
@@ -10,7 +10,7 @@ import { adminJson } from "@/lib/journal/admin-http";
 export async function GET(request: Request) {
   const auth = await checkAdmin(request);
   if (auth.ok) return adminJson({ signedIn: true, mode: auth.mode, person: auth.person.name, device: auth.device.name, freshUntil: auth.freshUntil });
-  return adminJson({ signedIn: false, mode: auth.mode, error: auth.error, ...(auth.error === "wrong_address" ? { open: passkeyConfig()?.origin } : {}) });
+  return adminJson({ signedIn: false, mode: auth.mode, error: auth.error });
 }
 
 /**
@@ -43,6 +43,6 @@ export async function POST(request: Request) {
     const { key } = await openSession(request, passkey.person_id, passkey.id);
     await record("session.sign_in", { person: passkey.person_id, passkey: passkey.id });
     await tidy();
-    return withCookies(adminJson({ ok: true }), sessionCookie(key), forgetCeremony());
+    return withCookies(adminJson({ ok: true }), sessionCookie(key), knownCookie(request), forgetCeremony());
   });
 }

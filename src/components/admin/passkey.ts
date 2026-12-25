@@ -7,7 +7,7 @@ import { browserSupportsWebAuthn, startAuthentication, startRegistration, type P
 import { post } from "./api";
 
 export type Outcome = { ok: true; person?: string } | { ok: false; problem: string; already?: boolean };
-const no = (problem: string, already?: boolean): Outcome => ({ ok: false, problem, already });
+const no = (problem: string, already?: boolean): Outcome & { ok: false } => ({ ok: false, problem, already });
 
 /**
  * A browser inside another app has no passkeys. "Line/" in the user agent is what
@@ -33,19 +33,24 @@ function fromServer({ status, data }: { status: number; data: Record<string, unk
 }
 const errorName = (error: unknown) => (error instanceof Error ? `${(error as { code?: string }).code ?? ""} ${error.name}` : "");
 
+/** Face, finger or the phone's own passcode, once. */
+export async function signWithPasskey(optionsJSON: PublicKeyCredentialRequestOptionsJSON, stopped = "沒有完成，請再按一次。"): Promise<{ answer: unknown } | (Outcome & { ok: false })> {
+  try {
+    return { answer: await startAuthentication({ optionsJSON }) };
+  } catch (error) {
+    // The browser does not tell "cancelled" from "no passkey here", on purpose.
+    if (/NotAllowed|Abort/.test(errorName(error))) return no(stopped);
+    return no("這支手機現在不能用 Face ID 或指紋登入。請確認已設定螢幕鎖，再試一次。");
+  }
+}
+
 /** Signs in, or with `fresh` proves again who is holding a phone that is signed in. */
 export async function provePasskey(fresh = false): Promise<Outcome> {
   const begun = await post("/api/admin/session", { action: "begin", fresh });
   if (!begun.ok) return fromServer(begun, "登入失敗，請再試一次。");
-  let answer;
-  try {
-    answer = await startAuthentication({ optionsJSON: begun.data.options as PublicKeyCredentialRequestOptionsJSON });
-  } catch (error) {
-    // The browser does not tell "cancelled" from "no passkey here", on purpose.
-    if (/NotAllowed|Abort/.test(errorName(error))) return no(fresh ? "沒有完成，請再按一次。" : "沒有完成。請再按一次；這支手機如果還沒加入，要先用代碼加入。");
-    return no("這支手機現在不能用 Face ID 或指紋登入。請確認已設定螢幕鎖，再試一次。");
-  }
-  const done = await post("/api/admin/session", { action: "finish", fresh, answer });
+  const signed = await signWithPasskey(begun.data.options as PublicKeyCredentialRequestOptionsJSON, fresh ? "沒有完成，請再按一次。" : "沒有完成。請再按一次；這支手機如果還沒加入，要先用代碼加入。");
+  if (!("answer" in signed)) return signed;
+  const done = await post("/api/admin/session", { action: "finish", fresh, answer: signed.answer });
   return done.ok ? { ok: true } : fromServer(done, "這支手機不能登入。它可能已被停用，或還沒有加入。");
 }
 

@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { GUIDES } from "@/lib/guides";
 import { listPublishedPosts } from "@/lib/journal/store";
-import { siteUrl } from "@/lib/line/client";
+import { siteUrl } from "@/lib/site";
 import { listPublicVehicles } from "@/lib/vehicles/store";
 import { vehiclePath } from "@/lib/vehicles/types";
 
