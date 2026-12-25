@@ -152,8 +152,11 @@ describe("finding a bike and its parts", () => {
   });
 
   it("keeps the source and page of every row", () => {
+    const id = (brand: string, model: string, p: { partNo: string; item: string }) => JSON.stringify([brand, model, p.partNo, p.item]);
+    const printed = new Map<string, typeof rows>();
+    for (const r of rows) printed.set(id(r.brand, r.model, r), [...(printed.get(id(r.brand, r.model, r)) ?? []), r]);
     for (const b of bikes) for (const p of listParts(b)) {
-      const own = rows.filter((r) => r.brand === b.brand && r.model === b.model && r.partNo === p.partNo && r.item === p.item);
+      const own = printed.get(id(b.brand, b.model, p))!;
       expect([p.source, p.url]).toEqual([own[0].source, own[0].url]);
       expect(p.pages).toEqual([...new Set(own.map((r) => Number(r.url.split("#page=")[1] ?? 0)).filter(Boolean))].sort((x, y) => x - y));
     }
