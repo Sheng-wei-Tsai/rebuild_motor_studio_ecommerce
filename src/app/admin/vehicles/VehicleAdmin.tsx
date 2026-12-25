@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { SiteLink } from "@/components/SiteLink";
 import { SignIn } from "@/components/admin/SignIn";
 import { adminFetch } from "@/components/admin/api";
 import { shrink } from "@/app/post/upload";
@@ -74,7 +75,7 @@ export function VehicleAdmin({ focus }: { focus?: string }) {
       <div className="hubbar">
         <h1>二手車、新車</h1>
         <div className="pills">
-          <Link className="action" href="/used-bikes">看官網二手車 →</Link>
+          <SiteLink className="action" href="/used-bikes">看官網二手車 →</SiteLink>
           <Link href="/admin/journal">維修日誌後台</Link>
         </div>
       </div>
@@ -135,7 +136,7 @@ function Editor({ v, act, instagram, igError }: { v: Listed; act: Act; instagram
     <section className="jadmin-editor" aria-label="車輛內容">
       <div className="jadmin-head">
         <span className={`jadmin-status s-${draft ? "preview_ready" : v.status}`}>{STATUS_NAME[v.status]}</span>
-        {(v.status === "published" || v.status === "sold") && <Link href={vehiclePath(v)} target="_blank">看官網這一頁 ↗</Link>}
+        {(v.status === "published" || v.status === "sold") && <SiteLink href={vehiclePath(v)} target="_blank">看官網這一頁 ↗</SiteLink>}
         {v.igPermalink && <a href={v.igPermalink} target="_blank" rel="noopener noreferrer">IG 貼文 ↗</a>}
       </div>
       {igError && <p className="jadmin-problem">IG：{igError}</p>}

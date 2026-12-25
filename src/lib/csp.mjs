@@ -3,8 +3,8 @@
 
 const dev = process.env.NODE_ENV === "development";
 
-/** @param {string} script what `script-src` allows @param {string} style @param {string} [photos] the storage address of the shop's own photos */
-const policy = (script, style, photos = "") =>
+/** @param {string} script what `script-src` allows @param {string} style @param {string} photos where pictures may come from besides this site */
+const policy = (script, style, photos) =>
   [
     "default-src 'self'",
     // wasm: the decoder for the 3D models. eval: React's development build only.
@@ -13,8 +13,8 @@ const policy = (script, style, photos = "") =>
     `style-src ${style}`,
     // React writes style="" attributes. They cannot run anything.
     "style-src-attr 'unsafe-inline'",
-    // Google: the pictures of people who wrote a review.
-    `img-src 'self' data: blob: https://*.googleusercontent.com${photos ? ` ${photos}` : ""}`,
+    // Named hosts only: with a wildcard, the name itself can carry data out.
+    `img-src 'self' data: blob:${photos ? ` ${photos}` : ""}`,
     "font-src 'self'",
     `connect-src 'self' blob:${dev ? " ws:" : ""}`,
     "media-src 'self' blob:",
@@ -26,12 +26,15 @@ const policy = (script, style, photos = "") =>
     "frame-ancestors 'none'",
   ].join("; ");
 
+/** The pictures of people who wrote a Google review, on the public pages only. */
+export const REVIEW_PICTURES = "https://lh3.googleusercontent.com";
+
 /**
  * Public pages are built once and served from the cache, so their inline scripts
  * (Next's own page data) cannot carry a value that changes per visit.
- * @param {string} [photos]
+ * @param {string} [photos] the storage address of the shop's own photos
  */
-export const publicPolicy = (photos) => policy("'self' 'unsafe-inline'", "'self' 'unsafe-inline'", photos);
+export const publicPolicy = (photos = "") => policy("'self' 'unsafe-inline'", "'self' 'unsafe-inline'", `${REVIEW_PICTURES} ${photos}`.trim());
 
 /**
  * The owner's pages: inline scripts need this visit's nonce, script files must be
@@ -39,7 +42,7 @@ export const publicPolicy = (photos) => policy("'self' 'unsafe-inline'", "'self'
  * element that running code is tricked into making, and nothing here needs it.
  * @param {string} nonce @param {string} [photos]
  */
-export const ownerPolicy = (nonce, photos) => policy(`'self' 'nonce-${nonce}'`, dev ? "'self' 'unsafe-inline'" : `'self' 'nonce-${nonce}'`, photos);
+export const ownerPolicy = (nonce, photos = "") => policy(`'self' 'nonce-${nonce}'`, dev ? "'self' 'unsafe-inline'" : `'self' 'nonce-${nonce}'`, photos);
 
 /** @param {Record<string, string | undefined>} env */
 export const photoOrigin = (env) => URL.parse(env.SUPABASE_URL ?? env.NEXT_PUBLIC_SUPABASE_URL ?? "")?.origin ?? "";

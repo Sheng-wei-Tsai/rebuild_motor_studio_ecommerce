@@ -3,7 +3,7 @@ import { LetteredHeading } from "@/components/Lettering";
 import { taipeiDay } from "@/lib/booking";
 import { careItem } from "@/lib/care-calendar";
 import { shopInfo } from "@/lib/data";
-import { siteUrl } from "@/lib/line/client";
+import { siteUrl } from "@/lib/site";
 import { CareCalendar } from "./CareCalendar";
 import "./care.css";
 

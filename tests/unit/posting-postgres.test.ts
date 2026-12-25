@@ -9,7 +9,7 @@ import { getJob, requestInstagram } from "@/lib/instagram/queue";
 import { runImport } from "@/lib/import/run";
 import { getActiveDraftForOwner, listDraftsForAdmin, listPublishedPosts } from "@/lib/journal/store";
 import { handleLineWebhook } from "@/lib/line/webhook";
-import { createLoginLink, deviceCookie, readDevice, redeemLogin } from "@/lib/post/devices";
+import { createLoginLink, deviceCookie, MAX_MISSES, readDevice, redeemLogin } from "@/lib/post/devices";
 import { listPublicVehicles, listVehicles } from "@/lib/vehicles/store";
 import { LocalPostgres, postgresBin } from "../fixtures/postgres";
 
@@ -39,7 +39,7 @@ describe.skipIf(!bin)("006_posting_and_vehicles.sql on Postgres", () => {
   const words = (text: string) => ({ type: "message", message: { id: "t", type: "text", text } });
   const button = (action: string) => [...answers.at(-1)!.matchAll(/"data":"([^"]+)"/g)].map((m) => m[1]).find((d) => new URLSearchParams(d).get("action") === action)!;
 
-  beforeAll(() => pg.start(["002_line_and_journal.sql", "006_posting_and_vehicles.sql"]), 60_000);
+  beforeAll(() => pg.start(["002_line_and_journal.sql", "006_posting_and_vehicles.sql", "008_admin_signin.sql"]), 60_000);
   afterAll(() => pg.stop());
   beforeEach(async () => {
     await pg.sql(`truncate ${TABLES.map((t) => `public.${t}`).join(", ")} cascade`);
@@ -95,6 +95,16 @@ describe.skipIf(!bin)("006_posting_and_vehicles.sql on Postgres", () => {
     expect(keys).toHaveLength(1);
     expect(await readDevice(new Request("http://x", { headers: { cookie: deviceCookie(keys[0]).split(";")[0] } }))).toBeTruthy();
     expect(await pg.sql("select token_hash from public.post_devices")).not.toContain(keys[0]!);
+
+    // Forty guesses sent together are forty, not one or two.
+    const open = await createLoginLink();
+    const guesses = Array.from({ length: 40 }, (_, i) => String((Number(open.code) + i + 1) % 100_000_000).padStart(8, "0"));
+    expect((await Promise.all(guesses.map((g) => redeemLogin(g, "x")))).filter(Boolean)).toEqual([]);
+    expect(await pg.sql("select misses from public.post_links where used_at is null")).toBe("40");
+    await pg.sql(`update public.post_links set misses = ${MAX_MISSES - 1} where used_at is null`);
+    await redeemLogin(guesses[0], "x");
+    expect(await redeemLogin(open.code, "x")).toBeNull();
+    expect(await redeemLogin(open.token, "x")).toBeTruthy();
 
     const at = Date.now() - 3_600_000;
     const files = [31, 32, 33].map((n) => ({ key: `drive:${n}`, kind: "journal" as const, folder: { id: "f", caption: "迪爵 換機油" }, mimeType: "image/jpeg", size: 1, addedAt: at, takenAt: at + n }));

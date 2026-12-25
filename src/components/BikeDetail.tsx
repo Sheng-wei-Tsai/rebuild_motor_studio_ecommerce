@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BikeCard } from "@/components/BikeCard";
 import { BikeGallery } from "@/components/BikeGallery";
 import { newBikes, shopInfo } from "@/lib/data";
-import { siteUrl } from "@/lib/line/client";
+import { siteUrl } from "@/lib/site";
 import { ASK_SHOP, factRows, priceText, vehiclePath, type PublicVehicle } from "@/lib/vehicles/types";
 import "@/app/used-bikes/used-bikes.css";
 

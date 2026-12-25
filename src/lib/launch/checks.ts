@@ -132,7 +132,7 @@ export async function launchChecks(env: Env = process.env, transport: typeof fet
   const phones = async (): Promise<Check> => {
     const name = "後台登入 · 手機";
     const docs = "https://www.w3.org/TR/webauthn-3/";
-    if (adminMode(env) !== "passkey" || !url || !key) return row(name, "未設定", "設定 ADMIN_RP_ID 與 ADMIN_ORIGIN，套用 008，再用 npm run admin:setup 加入第一支手機。", docs);
+    if (adminMode(env) !== "passkey" || !url || !key) return row(name, "未設定", "後台要有自己的網址，不能和官網（NEXT_PUBLIC_SITE_URL）同一個。設定 ADMIN_ORIGIN 與 ADMIN_RP_ID，套用 008，重新部署，再用 npm run admin:setup 加入第一支手機。", docs);
     try {
       const res = await read(`${url}/rest/v1/admin_passkeys?select=id&revoked_at=is.null&rp_id=eq.${encodeURIComponent(env.ADMIN_RP_ID!.trim())}&limit=3`, { apikey: key, Authorization: `Bearer ${key}` });
       if (!res.ok) return row(name, "連線失敗", "讀不到登入手機名單，請先確認 008。", docs);

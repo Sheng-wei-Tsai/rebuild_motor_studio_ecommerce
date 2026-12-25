@@ -1,7 +1,7 @@
 import { services, shopInfo } from "@/lib/data";
 import { GUIDES } from "@/lib/guides";
 import { listPublishedPosts } from "@/lib/journal/store";
-import { siteUrl } from "@/lib/line/client";
+import { siteUrl } from "@/lib/site";
 import { AREAS_SERVED } from "@/lib/seo";
 
 // Rendered per request so newly published journal posts are listed at once.

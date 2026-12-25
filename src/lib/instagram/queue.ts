@@ -8,6 +8,7 @@
 //
 // The website never waits for this: an article is public before a row exists.
 
+import { deskUrl } from "@/lib/admin/config";
 import { InstagramError, type Fetch } from "@/lib/instagram/client";
 import { instagramReady, openAccount, type Account } from "@/lib/instagram/account";
 import { postContent, type PostContent, type PostKind } from "@/lib/instagram/content";
@@ -213,7 +214,7 @@ async function tellFailures(transport?: LineTransport) {
     const [mine] = await jobs.update({ id: job.id, owner_told: false }, { owner_told: true });
     if (!mine) continue;
     const page = job.kind === "journal" ? "/admin/journal?draft=" : "/admin/vehicles?id=";
-    const sent = await notifyOwners([text(`⚠️ 有一篇沒有發到 Instagram。\n原因：${job.last_error}\n官網不受影響。要再試一次，請到：\n${siteUrl()}${page}${encodeURIComponent(job.ref_id)}`)], transport);
+    const sent = await notifyOwners([text(`⚠️ 有一篇沒有發到 Instagram。\n原因：${job.last_error}\n官網不受影響。要再試一次，請到：\n${deskUrl()}${page}${encodeURIComponent(job.ref_id)}`)], transport);
     if (!sent) await jobs.update({ id: job.id }, { owner_told: false });
   }
 }

@@ -1,6 +1,6 @@
 import { careIcs, careItem, inRange } from "@/lib/care-calendar";
 import { taipeiDay } from "@/lib/booking";
-import { siteUrl } from "@/lib/line/client";
+import { siteUrl } from "@/lib/site";
 
 /** One reminder as a calendar file. It receives the item and the day, never the mileage, and keeps neither. */
 export async function GET(request: Request) {

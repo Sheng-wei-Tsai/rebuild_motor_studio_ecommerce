@@ -6,7 +6,7 @@ import { demoSignIn } from "./api";
 import { insideApp, outsideLink, provePasskey } from "./passkey";
 import "./signin.css";
 
-type State = { mode: string; signedIn?: boolean; error?: string; open?: string };
+type State = { mode: string; signedIn?: boolean; error?: string };
 
 /** The one sign-in for every owner page. It finds out by itself what is possible here. */
 export function SignIn({ onSignedIn }: { onSignedIn: () => void | Promise<void> }) {
@@ -41,13 +41,6 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void | Promise<void> 
       <div className="signin">
         <p>現在連不上後台，請稍後再試。</p>
         <button type="button" className="big" onClick={load}>再試一次</button>
-      </div>
-    );
-  if (state.error === "wrong_address" && state.open)
-    return (
-      <div className="signin">
-        <p>後台只在正式網址登入。</p>
-        <a className="big" href={`${state.open}/admin`}>打開 {new URL(state.open).host}</a>
       </div>
     );
   if (state.mode !== "demo" && state.mode !== "passkey") return <div className="signin"><p>後台還沒有啟用。</p></div>;

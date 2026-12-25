@@ -1,9 +1,10 @@
 // Booking notices for the shop's LINE. They show the slot, service and brand
 // picked from lists, never anything the customer typed (docs/service-privacy.md).
 
+import { deskUrl } from "@/lib/admin/config";
 import { bookingRef, brandName, serviceName, slotLabel, type CustomerBooking } from "@/lib/booking";
 import type { ChangeResult, OwnerAction } from "@/lib/booking/store";
-import { siteUrl, type LineMessage } from "@/lib/line/client";
+import type { LineMessage } from "@/lib/line/client";
 
 /** LINE offers only these two; the rest of the actions stay in the console. */
 export const LINE_BOOKING_ACTIONS: Record<string, OwnerAction> = {
@@ -13,7 +14,7 @@ export const LINE_BOOKING_ACTIONS: Record<string, OwnerAction> = {
 
 const describe = (b: CustomerBooking) => `${slotLabel(b.date, b.time)} · ${serviceName(b.serviceId)} · ${brandName(b.brandId)}（${bookingRef(b.id)}）`;
 
-export function buildBookingNotice(b: CustomerBooking, base = siteUrl()): LineMessage {
+export function buildBookingNotice(b: CustomerBooking, base = deskUrl()): LineMessage {
   const title = b.status === "cancelled" ? "客人取消預約" : b.rev > 1 ? "客人改期，待確認" : "新的預約需求，待確認";
   const line = (text: string, extra = {}) => ({ type: "text", text, size: "sm", wrap: true, color: "#101113", ...extra });
   const button = (label: string, action: string, style: string, color?: string) => ({
@@ -50,7 +51,7 @@ export function buildBookingNotice(b: CustomerBooking, base = siteUrl()): LineMe
 }
 
 /** Reply to the shop after a button press. */
-export function bookingActionReply({ result, booking }: ChangeResult, action: OwnerAction, base = siteUrl()): string {
+export function bookingActionReply({ result, booking }: ChangeResult, action: OwnerAction, base = deskUrl()): string {
   if (!booking || result === "not_found") return "找不到這筆預約，可能已清除。";
   if (result === "stale") return `這是舊的按鈕，客人之後改過內容，沒有變更。目前是 ${describe(booking)}。請用最新通知或後台處理。`;
   if (result === "closed") return `這筆預約目前的狀態不能這樣操作，沒有變更：${describe(booking)}。請到後台查看。`;

@@ -8,7 +8,7 @@ import { brandOf } from "@/components/journal/view";
 import { relatedGuides } from "@/lib/guides";
 import { shareImage } from "@/lib/journal/photo-jpeg";
 import { getPublishedPostBySlug, listPublishedPosts } from "@/lib/journal/store";
-import { siteUrl } from "@/lib/line/client";
+import { siteUrl } from "@/lib/site";
 import { buildLocalBusinessSchema } from "@/lib/seo";
 import "../journal.css";
 

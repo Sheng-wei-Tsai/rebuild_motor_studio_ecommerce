@@ -4,6 +4,7 @@ import { createServer, type AddressInfo } from "node:net";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { BOOKING_CONSENT_VERSION, bookingDays } from "../../src/lib/booking";
 import { newBookingToken } from "../../src/lib/booking/token";
+import { DEAD } from "./desk";
 
 const secret = () => randomBytes(32).toString("hex");
 const form = () => ({
@@ -28,7 +29,7 @@ async function phoneOnly(page: Page, request: APIRequestContext, base: string) {
 test("intake left at its default offers the phone only", async ({ page, request, baseURL }, info) => {
   await phoneOnly(page, request, baseURL!.replace(/\/$/, ""));
   await page.screenshot({ path: `test-results/prod/booking-${info.project.name}.png`, fullPage: true });
-  expect((await request.get("/api/admin/bookings")).status()).toBe(401);
+  expect((await request.get(`${DEAD}/api/admin/bookings`)).status()).toBe(401);
   expect((await request.get("/api/cron/booking-retention")).status()).toBe(404); // nothing erases by itself
   await page.goto("/booking/status");
   await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(1);
@@ -51,7 +52,7 @@ for (const [name, database] of [["no database", ""], ["an unreachable database",
         stdio: "ignore",
         env: {
           ...process.env, NODE_ENV: "production", BOOKING_ONLINE_ENABLED: "true", BOOKING_NOTICE_APPROVED: BOOKING_CONSENT_VERSION,
-          SUPABASE_URL: database, SUPABASE_SERVICE_ROLE_KEY: database && secret(), ADMIN_RP_ID: "localhost", ADMIN_ORIGIN: `http://localhost:${port}`,
+          SUPABASE_URL: database, SUPABASE_SERVICE_ROLE_KEY: database && secret(), ADMIN_RP_ID: "desk.localhost", ADMIN_ORIGIN: `http://desk.localhost:${port}`, NEXT_PUBLIC_SITE_URL: `http://localhost:${port}`,
           LINE_CHANNEL_ACCESS_TOKEN: "", LINE_OWNER_USER_IDS: "",
         },
       });

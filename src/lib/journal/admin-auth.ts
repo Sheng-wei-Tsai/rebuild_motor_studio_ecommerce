@@ -2,7 +2,7 @@
 // asks here. Modes: src/lib/admin/config.ts. Sessions: src/lib/admin/sessions.ts.
 // The threat model is in docs/security.md.
 
-import { adminMode, atRightAddress, passkeyConfig, type AdminMode } from "@/lib/admin/config";
+import { adminMode, atDesk, passkeyConfig, type AdminMode } from "@/lib/admin/config";
 import { readSession, type Admin } from "@/lib/admin/sessions";
 import { acceptsDemo } from "@/lib/demo-request";
 import { StoreError } from "@/lib/store/table";
@@ -16,7 +16,7 @@ export type AdminAuth =
 export async function checkAdmin(request: Request): Promise<AdminAuth> {
   const mode = adminMode();
   if (mode === "unavailable") return { ok: false, status: 503, mode, error: "not_configured" };
-  if (!atRightAddress(request)) return { ok: false, status: 503, mode: "unavailable", error: "wrong_address" };
+  if (!atDesk(request)) return { ok: false, status: 503, mode: "unavailable", error: "wrong_address" };
   try {
     const who = await readSession(request);
     return who ? { ok: true, ...who } : { ok: false, status: 401, mode, error: "unauthorized" };

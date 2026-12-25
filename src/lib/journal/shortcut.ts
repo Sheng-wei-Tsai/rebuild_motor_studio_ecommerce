@@ -1,6 +1,7 @@
 // POST /api/journal/shortcut-upload — iPhone Shortcuts album upload.
 // Same EXIF-strip + draft + copywriter pipeline as LINE.
 
+import { deskUrl } from "@/lib/admin/config";
 import { normalizeImageType } from "@/lib/journal/exif";
 import {
   bearerMatches,
@@ -12,7 +13,7 @@ import {
   type IncomingPhoto,
 } from "@/lib/journal/pipeline";
 import { JournalError } from "@/lib/journal/types";
-import { siteUrl, type LineTransport } from "@/lib/line/client";
+import type { LineTransport } from "@/lib/line/client";
 
 export const SHORTCUT_OWNER_REF = "shortcut:owner";
 const MAX_BODY_BYTES = 60 * 1024 * 1024;
@@ -121,7 +122,7 @@ export async function handleShortcutUpload(
         photoCount: vehicle.photos.length,
         status: vehicle.status,
         title: vehicle.name,
-        previewUrl: `${siteUrl()}/admin/vehicles?id=${vehicle.id}`,
+        previewUrl: `${deskUrl()}/admin/vehicles?id=${vehicle.id}`,
         lineNotified: await notifyOwnersOfVehicle(vehicle, deps.transport),
         rejected: [...rejected, ...unreadable],
       });
@@ -144,7 +145,7 @@ export async function handleShortcutUpload(
       photoCount: result.draft.photos.length,
       status: result.draft.status,
       title: result.draft.title,
-      previewUrl: `${siteUrl()}/admin/journal?draft=${encodeURIComponent(result.draft.id)}`,
+      previewUrl: `${deskUrl()}/admin/journal?draft=${encodeURIComponent(result.draft.id)}`,
       lineNotified,
       rejected: [...result.rejected, ...unreadable],
     });

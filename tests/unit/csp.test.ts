@@ -16,6 +16,13 @@ describe("content policy", () => {
     }
   });
 
+  it("takes pictures from named hosts only, and none from outside on the owner's pages", () => {
+    // A wildcard lets a request to <the data>.googleusercontent.com through.
+    expect(publicPolicy() + ownerPolicy("abc")).not.toContain("*");
+    expect(rule(publicPolicy(), "img-src")).toBe("'self' data: blob: https://lh3.googleusercontent.com");
+    expect(rule(ownerPolicy("abc"), "img-src")).toBe("'self' data: blob:");
+  });
+
   it("allows the shop's own photo storage and nothing else of it", () => {
     const photos = photoOrigin({ SUPABASE_URL: "https://shop.supabase.test/rest" });
     expect(rule(publicPolicy(photos), "img-src")).toContain(" https://shop.supabase.test");

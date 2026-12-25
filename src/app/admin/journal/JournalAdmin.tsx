@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { SiteLink } from "@/components/SiteLink";
 import { SignIn } from "@/components/admin/SignIn";
 import { adminFetch, signOut } from "@/components/admin/api";
 import { buildGbpPost, buildThreadsPost } from "@/lib/journal/copywriter";
@@ -120,9 +121,9 @@ export function JournalAdmin({ focus, bookingUrl }: { focus?: string; bookingUrl
       <div className="hubbar">
         <h1>維修日誌後台</h1>
         <div className="pills">
-          <Link className="action" href="/journal">
+          <SiteLink className="action" href="/journal">
             看官網日誌 →
-          </Link>
+          </SiteLink>
           <Link href="/admin/vehicles">二手車、新車、手機登入</Link>
           <button type="button" onClick={logout}>
             登出
@@ -235,9 +236,9 @@ function DraftEditor({
           {draft.batchDate}・{sourceName[draft.source]}・IG：{igName[draft.igStatus]}
         </small>
         {published && draft.slug && (
-          <Link href={`/journal/${draft.slug}`} target="_blank">
+          <SiteLink href={`/journal/${draft.slug}`} target="_blank">
             /journal/{draft.slug} ↗
-          </Link>
+          </SiteLink>
         )}
         {draft.igPermalink && <a href={draft.igPermalink} target="_blank" rel="noopener noreferrer">IG 貼文 ↗</a>}
       </div>

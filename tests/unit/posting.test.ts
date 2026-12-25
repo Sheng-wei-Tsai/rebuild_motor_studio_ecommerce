@@ -11,7 +11,7 @@ import type { AlbumFile, AlbumSource } from "@/lib/import/types";
 import { readNoteFields } from "@/lib/journal/note-fields";
 import { inOwnerOrder, preparePhoto } from "@/lib/journal/photo";
 import { getDraft, listDraftsForAdmin, resetMemoryJournalStore } from "@/lib/journal/store";
-import { createLoginLink, deviceCookie, listDevices, readDevice, redeemLogin, revokeDevice } from "@/lib/post/devices";
+import { createLoginLink, deviceCookie, listDevices, MAX_MISSES, readDevice, redeemLogin, revokeDevice } from "@/lib/post/devices";
 import { publishJournal } from "@/lib/post/publish";
 import { parseCorrection, parseVehicle, vehicleKind } from "@/lib/vehicles/parse";
 import { catalogMatch, cleanFacts, listVehicles } from "@/lib/vehicles/store";
@@ -114,10 +114,10 @@ describe("signing a phone in", () => {
     expect((await readDevice(as(two)))!.name).toBe("two");
     expect(await readDevice(new Request("http://x"))).toBeNull();
   });
-  it("ten wrong codes throw the open code away, but not the link", async () => {
+  it("too many wrong codes throw the open code away, but not the link", async () => {
     const { token, code } = await createLoginLink();
     const wrong = code === "00000000" ? "00000001" : "00000000";
-    for (let i = 0; i < 10; i++) expect(await redeemLogin(wrong, "x")).toBeNull();
+    for (let i = 0; i < MAX_MISSES; i++) expect(await redeemLogin(wrong, "x")).toBeNull();
     expect(await redeemLogin(code, "x")).toBeNull();
     expect(await redeemLogin(token, "x")).toBeTruthy();
   });
