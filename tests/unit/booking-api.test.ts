@@ -9,9 +9,9 @@ import { memoryBookingStore, resetMemoryBookings } from "@/lib/booking/store";
 import { newBookingToken } from "@/lib/booking/token";
 import { resetMemoryJournalStore } from "@/lib/journal/store";
 import { handleLineWebhook } from "@/lib/line/webhook";
+import { adminHeaders } from "../fixtures/admin";
 
 const secret = () => randomBytes(32).toString("hex");
-const ADMIN = secret();
 const CRON = secret();
 const CHANNEL = secret();
 const OWNER = `U${randomBytes(16).toString("hex")}`;
@@ -26,7 +26,7 @@ beforeEach(() => {
   resetMemoryJournalStore();
   const env = {
     SUPABASE_URL: "", SUPABASE_SERVICE_ROLE_KEY: "", BOOKING_ONLINE_ENABLED: "true", BOOKING_SLOT_CAPACITY: "1", BOOKING_RETENTION_DAYS: "30",
-    JOURNAL_ADMIN_TOKEN: ADMIN, CRON_SECRET: CRON, LINE_CHANNEL_SECRET: CHANNEL, LINE_CHANNEL_ACCESS_TOKEN: secret(),
+    CRON_SECRET: CRON, LINE_CHANNEL_SECRET: CHANNEL, LINE_CHANNEL_ACCESS_TOKEN: secret(),
     LINE_OWNER_USER_IDS: OWNER, NEXT_PUBLIC_SITE_URL: "https://haofada.test",
   };
   for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
@@ -50,8 +50,8 @@ const form = (patch: Record<string, unknown> = {}) => ({
   token: newBookingToken(), serviceId: "maintenance", brandId: "sym", model: "MODEL-MARK", note: "NOTE-MARK", name: "NAME-MARK",
   phone: "0900000000", date: dayA.isoDate, time: "10:00", consent: true, ...patch,
 });
-const admin = (body: unknown) => adminAct(request("/api/admin/bookings", body, { authorization: `Bearer ${ADMIN}` }));
-const list = async () => (await adminList(new Request("http://localhost/api/admin/bookings", { headers: { authorization: `Bearer ${ADMIN}` } }))).json();
+const admin = async (body: unknown) => adminAct(request("/api/admin/bookings", body, await adminHeaders()));
+const list = async () => (await adminList(new Request("http://localhost/api/admin/bookings", { headers: await adminHeaders() }))).json();
 const send = async (patch?: Record<string, unknown>) => {
   const body = form(patch);
   const response = await create(request("/api/booking", body));
@@ -235,7 +235,6 @@ describe("owner API", () => {
   it("is closed to visitors and cross-site writes", async () => {
     expect((await adminList(new Request("http://localhost/api/admin/bookings"))).status).toBe(401);
     expect((await adminAct(request("/api/admin/bookings", { action: "confirm" }))).status).toBe(401);
-    vi.stubEnv("JOURNAL_ADMIN_TOKEN", "");
     vi.stubEnv("NODE_ENV", "production");
     expect((await adminList(new Request("http://localhost/api/admin/bookings"))).status).toBe(503);
   });
@@ -259,7 +258,7 @@ describe("retention cron", () => {
     await send();
     [...globalThis.__hfdBookings!.values()][0].date = "2020-01-07";
     expect((await call()).status).toBe(401);
-    expect((await call(ADMIN)).status).toBe(401);
+    expect((await call(secret())).status).toBe(401);
     vi.stubEnv("BOOKING_RETENTION_DAYS", "");
     expect((await call(CRON)).status).toBe(503);
     vi.stubEnv("BOOKING_RETENTION_DAYS", "30");

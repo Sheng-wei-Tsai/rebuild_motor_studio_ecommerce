@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { SignIn } from "@/components/admin/SignIn";
+import { signOut } from "@/components/admin/api";
 import type { MarketingSummary } from "@/lib/marketing/event-store";
 import type { GoogleReviews } from "@/lib/marketing/google-reviews";
 import type { ReviewReply } from "@/lib/marketing/review-reply";
@@ -9,14 +11,14 @@ import { CHANNEL_LABELS, EVENTS, EVENT_LABELS, buildUtmUrl, type Channel } from 
 import "../journal/journal-admin.css";
 import "./marketing-admin.css";
 
-type Mode = "token" | "demo" | "unavailable";
+type Mode = "passkey" | "demo";
 type Data = {
   mode: Mode;
   config: { placeId: boolean; apiKey: boolean; reviewUrl: boolean };
   google: GoogleReviews;
   events: MarketingSummary | null;
 };
-type Load = { state: "loading" } | { state: "error" } | { state: "login"; mode: Mode } | { state: "unavailable" } | { state: "ready"; data: Data };
+type Load = { state: "loading" } | { state: "error" } | { state: "login" } | { state: "ready"; data: Data };
 
 const PAGES = [
   ["/booking", "電話預約"],
@@ -308,9 +310,8 @@ export function MarketingAdmin({ baseUrl }: { baseUrl: string }) {
   const refresh = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/marketing", { cache: "no-store" });
-      if (res.status === 503) return setLoad({ state: "unavailable" });
+      if (res.status === 503 || res.status === 401) return setLoad({ state: "login" });
       const data = await res.json();
-      if (res.status === 401) return setLoad({ state: "login", mode: data.mode });
       setLoad(res.ok ? { state: "ready", data } : { state: "error" });
     } catch {
       setLoad({ state: "error" });
@@ -323,11 +324,9 @@ export function MarketingAdmin({ baseUrl }: { baseUrl: string }) {
     void refresh();
   }, [refresh]);
 
-  // Same session as /admin/journal.
-  async function session(body: Record<string, unknown>) {
-    const res = await post("/api/admin/journal", body).catch(() => null);
-    setProblem(res?.ok ? "" : body.action === "login" ? "登入失敗，請確認權杖。" : "登出失敗，請再試一次。");
-    if (res?.ok) await refresh();
+  async function logout() {
+    setProblem((await signOut()) ? "" : "登出失敗，請再試一次。");
+    await refresh();
   }
 
   if (load.state === "ready") {
@@ -344,7 +343,7 @@ export function MarketingAdmin({ baseUrl }: { baseUrl: string }) {
             <button type="button" onClick={() => refresh()}>
               重新整理
             </button>
-            <button type="button" onClick={() => session({ action: "logout" })}>
+            <button type="button" onClick={logout}>
               登出
             </button>
           </div>
@@ -368,30 +367,7 @@ export function MarketingAdmin({ baseUrl }: { baseUrl: string }) {
           <button type="button" onClick={() => refresh()}>再試一次</button>
         </>
       ) : null}
-      {load.state === "unavailable" ? (
-        <p className="notice">正式環境尚未設定 JOURNAL_ADMIN_TOKEN，後台已停用。設定方式見 docs/line-journal-setup.md。</p>
-      ) : null}
-      {load.state === "login" ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const token = new FormData(e.currentTarget).get("token");
-            void session(load.mode === "token" ? { action: "login", token } : { action: "login", demo: true });
-          }}
-        >
-          {load.mode === "token" ? (
-            <label>
-              管理權杖（JOURNAL_ADMIN_TOKEN）
-              <input name="token" type="password" autoComplete="current-password" required />
-            </label>
-          ) : (
-            <p>本機／示範環境未設定 JOURNAL_ADMIN_TOKEN。示範登入只在非正式環境有效，資料存在伺服器記憶體。</p>
-          )}
-          <button className="primary" type="submit">
-            {load.mode === "token" ? "登入" : "示範登入"}
-          </button>
-        </form>
-      ) : null}
+      {load.state === "login" ? <SignIn onSignedIn={refresh} /> : null}
       {problem ? <p className="jadmin-problem" role="alert">{problem}</p> : null}
     </div>
   );

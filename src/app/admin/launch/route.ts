@@ -41,10 +41,10 @@ function escapeHtml(value: string) {
 }
 
 export async function GET(request: Request) {
-  const auth = checkAdmin(request);
+  const auth = await checkAdmin(request);
   if (!auth.ok) return documentResponse(auth.status === 401
-    ? '<p>請先到 <a href="/admin/journal">日誌後台登入</a>，再回來重新整理。</p>'
-    : "<p>後台尚未啟用，請店主完成登入設定。</p>", auth.status);
+    ? '<p>請先到 <a href="/admin">店主工作台登入</a>，再回來重新整理。</p>'
+    : "<p>後台尚未啟用，或這個網址不能登入。</p>", auth.status);
 
   const { checks, configured } = await launchChecks();
   const rows = checks.map(({ name, status, next, docs }) => `
