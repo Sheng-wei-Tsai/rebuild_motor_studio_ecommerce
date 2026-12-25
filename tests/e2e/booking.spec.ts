@@ -90,7 +90,7 @@ test.describe("online intake", () => {
     expect.poll(async () => (await (await request.get("/booking")).text()).includes("送出預約需求"), { timeout: 30_000 }).toBe(open);
 
   const write = (enabled: boolean) => {
-    const blank = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "LINE_CHANNEL_ACCESS_TOKEN", "LINE_CHANNEL_SECRET", "LINE_OWNER_USER_IDS", "JOURNAL_ADMIN_TOKEN"];
+    const blank = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "LINE_CHANNEL_ACCESS_TOKEN", "LINE_CHANNEL_SECRET", "LINE_OWNER_USER_IDS", "ADMIN_RP_ID", "ADMIN_ORIGIN"];
     writeFileSync(envFile, [`BOOKING_ONLINE_ENABLED=${enabled}`, `BOOKING_NOTICE_APPROVED=${BOOKING_CONSENT_VERSION}`, ...blank.map((k) => `${k}=`), ""].join("\n"));
   };
 
@@ -259,7 +259,12 @@ test.describe("online intake", () => {
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `test-results/booking-search-${testInfo.project.name}.png` });
 
-    const [download] = await Promise.all([page.waitForEvent("download"), panel.getByRole("button", { name: "下載副本給客人" }).click()]);
+    // As after five minutes: the server wants to know again who is holding the phone.
+    await page.route("**/api/admin/bookings/export", (route) => route.fulfill({ status: 403, json: { ok: false, code: "fresh_passkey", mode: "demo" } }), { times: 1 });
+    await panel.getByRole("button", { name: "下載副本給客人" }).click();
+    const dialog = page.getByRole("dialog", { name: "確認是你本人" });
+    await expect(dialog).toBeVisible();
+    const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "確認" }).click()]);
     expect(download.suggestedFilename()).toMatch(/^HFD-[0-9A-F]{6}\.txt$/);
     const copy = readFileSync(await download.path(), "utf8");
     for (const part of [name, phone, "起步會抖", "共 2 筆"]) expect(copy).toContain(part);
@@ -270,6 +275,15 @@ test.describe("online intake", () => {
     await panel.getByRole("button", { name: "確定刪除 2 筆" }).click();
     await expect(panel.getByRole("status")).toContainText("沒有符合的客人");
     await expect(page.getByRole("main")).not.toContainText(name);
+
+    // Many at once: only their number, until the shop asks for the list.
+    for (let n = 0; n < 6; n++)
+      expect((await send({ phone: `09000${testInfo.project.name.length}000${n}`, time: ["13:30", "14:30", "16:00"][n % 3], name: `多人${name}` })).status()).toBe(201);
+    await panel.getByRole("searchbox").fill(`多人${name}`);
+    await expect(panel.getByRole("status")).toContainText("有 6 位符合");
+    await expect(panel.locator(".bk-list")).toHaveCount(0);
+    await panel.getByRole("button", { name: "全部列出" }).click();
+    await expect(panel.locator(".bk-list > li")).toHaveCount(6);
     expect(urls.filter((url) => /0900|sample|%E6%B8%AC/i.test(url))).toEqual([]);
   });
 

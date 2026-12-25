@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { SignIn } from "@/components/admin/SignIn";
+import { signOut } from "@/components/admin/api";
 import { bookingRef, brandName, serviceName, slotLabel, STATUS_LABELS } from "@/lib/booking";
 import type { AdminBooking, BookingWeek, OwnerAction } from "@/lib/booking/store";
 import { CustomerSearch } from "./CustomerSearch";
 import "../journal/journal-admin.css";
 import "./bookings-admin.css";
 
-type Mode = "token" | "demo" | "unavailable";
+type Mode = "passkey" | "demo" | "unavailable";
 type Data = { mode: Mode; intakeOpen: boolean; lineReady: boolean; bookings: AdminBooking[]; week: BookingWeek };
-type Load = { state: "loading" | "error" | "storage" | "unavailable" } | { state: "login"; mode: Mode } | { state: "ready"; data: Data };
+type Load = { state: "loading" | "error" | "storage" | "login" } | { state: "ready"; data: Data };
 type Act = (b: AdminBooking, action: OwnerAction | "notify") => void;
 
 const post = (url: string, body: unknown) =>
@@ -74,8 +76,7 @@ export function BookingsAdmin() {
     try {
       const res = await fetch("/api/admin/bookings", { cache: "no-store" });
       const data = await res.json();
-      if (res.status === 503) return setLoad({ state: "unavailable" });
-      if (res.status === 401) return setLoad({ state: "login", mode: data.mode });
+      if (res.status === 503 || res.status === 401) return setLoad({ state: "login" });
       if (res.status === 502) return setLoad({ state: "storage" });
       setLoad(res.ok ? { state: "ready", data } : { state: "error" });
     } catch {
@@ -89,11 +90,9 @@ export function BookingsAdmin() {
     void refresh();
   }, [refresh]);
 
-  // Same session as /admin/journal.
-  async function session(body: Record<string, unknown>) {
-    const res = await post("/api/admin/journal", body).catch(() => null);
-    setProblem(res?.ok ? "" : body.action === "login" ? "登入失敗，請確認權杖。" : "登出失敗，請再試一次。");
-    if (res?.ok) await refresh();
+  async function logout() {
+    setProblem((await signOut()) ? "" : "登出失敗，請再試一次。");
+    await refresh();
   }
 
   const act: Act = async (b, action) => {
@@ -129,7 +128,7 @@ export function BookingsAdmin() {
           <div className="pills">
             <Link className="action" href="/admin">← 店主工作台</Link>
             <button type="button" disabled={busy} onClick={refresh}>重新整理</button>
-            <button type="button" onClick={() => session({ action: "logout" })}>登出</button>
+            <button type="button" onClick={logout}>登出</button>
           </div>
         </div>
         {intakeOpen ? null : <p className="jadmin-problem">線上收件目前關閉，前台只提供電話預約。開啟條件見 docs/service-privacy.md。</p>}
@@ -160,22 +159,10 @@ export function BookingsAdmin() {
       <h1>預約管理</h1>
       {problem ? <p className="jadmin-problem" role="alert">{problem}</p> : null}
       {load.state === "loading" ? <p>讀取中…</p> : null}
-      {load.state === "unavailable" ? <p className="jadmin-problem">後台尚未設定登入權杖，無法使用。請先設定 JOURNAL_ADMIN_TOKEN。</p> : null}
       {load.state === "storage" ? <p className="jadmin-problem">讀不到預約資料。請確認 Supabase 已恢復並套用 005 與 010 的預約資料表。</p> : null}
       {load.state === "error" ? <p className="jadmin-problem">讀取失敗。</p> : null}
       {load.state === "error" || load.state === "storage" ? <button type="button" onClick={refresh}>再試一次</button> : null}
-      {load.state === "login" && load.mode === "demo" ? (
-        <button type="button" className="primary" onClick={() => session({ action: "login", demo: true })}>以示範模式登入</button>
-      ) : null}
-      {load.state === "login" && load.mode === "token" ? (
-        <form onSubmit={(e: FormEvent<HTMLFormElement>) => {
-          e.preventDefault();
-          void session({ action: "login", token: new FormData(e.currentTarget).get("token") });
-        }}>
-          <label>店主權杖<input name="token" type="password" autoComplete="current-password" required /></label>
-          <button className="primary">登入</button>
-        </form>
-      ) : null}
+      {load.state === "login" ? <SignIn onSignedIn={refresh} /> : null}
     </div>
   );
 }

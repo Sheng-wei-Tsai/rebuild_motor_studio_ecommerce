@@ -54,12 +54,12 @@ test("no name, phone, bike, note or plate of a customer appears anywhere public"
   const state = { broken: false };
   const database = standInDatabase(state);
   await new Promise<void>((done) => database.listen(0, "127.0.0.1", done));
-  const base = `http://127.0.0.1:${await freePort()}`;
+  const base = `http://localhost:${await freePort()}`; // the desk opens on its own address only
   let log = "";
   const server: ChildProcess = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", new URL(base).port], {
     env: {
       ...process.env, NODE_ENV: "production", BOOKING_ONLINE_ENABLED: "true", BOOKING_NOTICE_APPROVED: BOOKING_CONSENT_VERSION,
-      SUPABASE_URL: `http://127.0.0.1:${(database.address() as AddressInfo).port}`, SUPABASE_SERVICE_ROLE_KEY: secret(), JOURNAL_ADMIN_TOKEN: secret(),
+      SUPABASE_URL: `http://127.0.0.1:${(database.address() as AddressInfo).port}`, SUPABASE_SERVICE_ROLE_KEY: secret(), ADMIN_RP_ID: "localhost", ADMIN_ORIGIN: base,
       LINE_CHANNEL_ACCESS_TOKEN: "", LINE_CHANNEL_SECRET: "", LINE_OWNER_USER_IDS: "", GOOGLE_PLACES_API_KEY: "", GOOGLE_PLACES_ID: "",
     },
   });

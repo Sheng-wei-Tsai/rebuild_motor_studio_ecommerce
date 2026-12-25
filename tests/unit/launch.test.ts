@@ -13,7 +13,8 @@ const env = {
   LINE_CHANNEL_SECRET: random(),
   GOOGLE_PLACES_ID: random(),
   GOOGLE_PLACES_API_KEY: random(),
-  JOURNAL_ADMIN_TOKEN: random(),
+  ADMIN_RP_ID: "shop.example",
+  ADMIN_ORIGIN: "https://shop.example",
   INSTAGRAM_PUBLISH_ENABLED: "true",
   INSTAGRAM_ACCESS_TOKEN: random(),
   CRON_SECRET: random(),
@@ -26,6 +27,7 @@ const healthy: typeof fetch = async input => {
   if (url.pathname.endsWith("/endpoint"))
     return Response.json({ active: true, endpoint: env.NEXT_PUBLIC_SITE_URL + "/api/line/webhook" });
   if (url.pathname.endsWith("/journal-photos")) return Response.json({ public: true });
+  if (url.search.includes("select=id&revoked_at")) return Response.json([{ id: "a" }, { id: "b" }]);
   return Response.json([]);
 };
 
@@ -48,15 +50,15 @@ describe("launch readiness", () => {
     observePlaces("google");
     const transport = vi.fn(healthy);
     const report = await launchChecks(env, transport);
-    expect(transport).toHaveBeenCalledTimes(21);
+    expect(transport).toHaveBeenCalledTimes(28);
     for (const [url, init] of transport.mock.calls) {
       expect(init).toMatchObject({ method: "GET", cache: "no-store", redirect: "error" });
       expect(init?.signal).toBeDefined();
       expect(["database.example", "api.line.me"]).toContain(new URL(String(url)).hostname);
-      // Rows are never read, except the day the Instagram token ends.
-      if (/rest\/v1\/\w/.test(String(url))) expect(String(url)).toMatch(/\?limit=0$|instagram_account\?select=expires_at&limit=1$/);
+      // Rows are never read, except the day the Instagram token ends and how many phones can sign in.
+      if (/rest\/v1\/\w/.test(String(url))) expect(String(url)).toMatch(/\?limit=0$|instagram_account\?select=expires_at&limit=1$|admin_passkeys\?select=id&revoked_at=is\.null&rp_id=eq\.shop\.example&limit=3$/);
     }
-    expect(report.checks.filter(c => /^00[1-6]/.test(c.name))).toHaveLength(16);
+    expect(report.checks.filter(c => /^00[1-8]/.test(c.name))).toHaveLength(22);
     expect(report.checks.filter(wired).every(c => c.status === "就緒")).toBe(true);
     for (const check of report.checks) {
       expect(check.docs).toMatch(/^https:\/\//);
@@ -64,7 +66,14 @@ describe("launch readiness", () => {
     }
     for (const [key, value] of Object.entries(env)) {
       expect(report.configured[key]).toBe(true);
-      if (value !== "true") expect(JSON.stringify(report)).not.toContain(value);
+      if (value !== "true" && !key.startsWith("ADMIN_")) expect(JSON.stringify(report)).not.toContain(value);
+    }
+  });
+
+  it("says when nobody, or only one phone, can sign in", async () => {
+    for (const [rows, words] of [[[], "npm run admin:setup"], [[{ id: "a" }], "只有一支"]] as const) {
+      const report = await launchChecks(env, async input => (String(input).includes("select=id&revoked_at") ? Response.json(rows) : healthy(input)));
+      expect(report.checks.find(c => c.name.startsWith("後台登入"))).toMatchObject({ status: "未設定", next: expect.stringContaining(words) });
     }
   });
 
@@ -84,7 +93,7 @@ describe("launch readiness", () => {
       if (url.endsWith("/endpoint")) return Response.json({ active: true, endpoint: "https://other.example" });
       return healthy(input);
     });
-    expect(report.checks.filter(c => c.status === "資料表缺少")).toHaveLength(15);
+    expect(report.checks.filter(c => c.status === "資料表缺少")).toHaveLength(21);
     expect(report.checks.find(c => c.name.includes("material_parts"))?.status).toBe("連線失敗");
     for (const c of report.checks.filter(c => /LINE|journal-photos/.test(c.name))) expect(c.status).toBe("未設定");
   });

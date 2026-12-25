@@ -1,10 +1,11 @@
 import { shopInfo } from "@/lib/data";
+import { adminMode } from "@/lib/admin/config";
 import { driveConfig } from "@/lib/import/drive";
 
 const settings = [
   "NEXT_PUBLIC_SITE_URL", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY",
   "LINE_CHANNEL_SECRET", "LINE_CHANNEL_ACCESS_TOKEN", "LINE_OFFICIAL_ACCOUNT_ID",
-  "LINE_OWNER_USER_IDS", "LINE_STAFF_GROUP_IDS", "JOURNAL_SHORTCUT_TOKEN", "JOURNAL_ADMIN_TOKEN",
+  "LINE_OWNER_USER_IDS", "LINE_STAFF_GROUP_IDS", "JOURNAL_SHORTCUT_TOKEN", "ADMIN_RP_ID", "ADMIN_ORIGIN",
   "GEMINI_API_KEY", "SHOP_SOCIAL_URLS", "GOOGLE_PLACES_ID", "GOOGLE_PLACES_API_KEY",
   "GOOGLE_REVIEW_URL", "GOOGLE_MAPS_URL", "NOTIFICATION_EMAIL_TO", "NOTIFICATION_EMAIL_FROM",
   "INSTAGRAM_PUBLISH_ENABLED", "INSTAGRAM_ACCESS_TOKEN", "GOOGLE_DRIVE_FOLDER_ID", "GOOGLE_SERVICE_ACCOUNT_EMAIL",
@@ -16,6 +17,7 @@ const tables = {
   "002": ["line_webhook_events", "line_bindings", "journal_drafts", "journal_photos"],
   "003": ["marketing_channel_events"],
   "006": ["line_sessions", "vehicles", "vehicle_photos", "instagram_posts", "instagram_account", "post_devices", "post_links", "album_items"],
+  "008": ["admin_people", "admin_passkeys", "admin_sessions", "admin_codes", "admin_challenges", "admin_audit"],
 };
 
 const supabaseDocs = "https://supabase.com/docs/guides/database/postgres/row-level-security";
@@ -126,7 +128,22 @@ export async function launchChecks(env: Env = process.env, transport: typeof fet
       return failed;
     }
   });
-  checks.push(...await Promise.all([...database, ...line]));
+  // Settings and tables can be right while nobody can sign in yet.
+  const phones = async (): Promise<Check> => {
+    const name = "後台登入 · 手機";
+    const docs = "https://www.w3.org/TR/webauthn-3/";
+    if (adminMode(env) !== "passkey" || !url || !key) return row(name, "未設定", "設定 ADMIN_RP_ID 與 ADMIN_ORIGIN，套用 008，再用 npm run admin:setup 加入第一支手機。", docs);
+    try {
+      const res = await read(`${url}/rest/v1/admin_passkeys?select=id&revoked_at=is.null&rp_id=eq.${encodeURIComponent(env.ADMIN_RP_ID!.trim())}&limit=3`, { apikey: key, Authorization: `Bearer ${key}` });
+      if (!res.ok) return row(name, "連線失敗", "讀不到登入手機名單，請先確認 008。", docs);
+      const count = ((await res.json()) as unknown[]).length;
+      return count > 1 ? row(name, "就緒", "兩支以上手機可以登入。備用代碼請印出收好。", docs)
+        : row(name, "未設定", count ? "只有一支手機能登入。請再加一支，並印出備用代碼，手機不見才進得去。" : "還沒有手機能登入。請執行 npm run admin:setup。", docs);
+    } catch {
+      return row(name, "連線失敗", "確認 Supabase 連線。", docs);
+    }
+  };
+  checks.push(...await Promise.all([...database, ...line, phones()]));
   const seen = runtime.hfdPlaces;
   const mode = seen && Date.now() - seen.at < (seen.mode === "google" ? 3600000 : 60000) ? seen.mode : null;
   if (!configured.GOOGLE_PLACES_ID || !configured.GOOGLE_PLACES_API_KEY)

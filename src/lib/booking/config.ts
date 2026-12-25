@@ -1,5 +1,5 @@
+import { adminReady } from "@/lib/admin/config";
 import { BOOKING_CONSENT_VERSION } from "@/lib/booking";
-import { adminMode } from "@/lib/journal/admin-auth";
 
 /**
  * Online requests are off unless every one of these is true:
@@ -13,5 +13,5 @@ export function bookingOpen(): boolean {
   const env = process.env;
   if (env.BOOKING_ONLINE_ENABLED?.trim() !== "true") return false;
   if (env.BOOKING_NOTICE_APPROVED?.trim() !== BOOKING_CONSENT_VERSION) return false;
-  return env.NODE_ENV !== "production" || Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && adminMode() === "token");
+  return env.NODE_ENV !== "production" || Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && adminReady());
 }
