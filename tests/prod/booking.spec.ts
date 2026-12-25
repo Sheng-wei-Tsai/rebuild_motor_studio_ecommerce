@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createServer, type AddressInfo } from "node:net";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { bookingDays } from "../../src/lib/booking";
+import { BOOKING_CONSENT_VERSION, bookingDays } from "../../src/lib/booking";
 import { newBookingToken } from "../../src/lib/booking/token";
 
 const secret = () => randomBytes(32).toString("hex");
@@ -29,7 +29,7 @@ test("intake left at its default offers the phone only", async ({ page, request,
   await phoneOnly(page, request, baseURL!.replace(/\/$/, ""));
   await page.screenshot({ path: `test-results/prod/booking-${info.project.name}.png`, fullPage: true });
   expect((await request.get("/api/admin/bookings")).status()).toBe(401);
-  expect((await request.get("/api/cron/booking-retention")).status()).not.toBe(200);
+  expect((await request.get("/api/cron/booking-retention")).status()).toBe(404); // nothing erases by itself
   await page.goto("/booking/status");
   await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(1);
   await expect(page.getByRole("status")).toContainText("這條連結無效或已過期");
@@ -50,8 +50,8 @@ for (const [name, database] of [["no database", ""], ["an unreachable database",
       server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], {
         stdio: "ignore",
         env: {
-          ...process.env, NODE_ENV: "production", BOOKING_ONLINE_ENABLED: "true", BOOKING_SLOT_CAPACITY: "1", BOOKING_RETENTION_DAYS: "30",
-          SUPABASE_URL: database, SUPABASE_SERVICE_ROLE_KEY: database && secret(), CRON_SECRET: secret(), JOURNAL_ADMIN_TOKEN: secret(),
+          ...process.env, NODE_ENV: "production", BOOKING_ONLINE_ENABLED: "true", BOOKING_NOTICE_APPROVED: BOOKING_CONSENT_VERSION,
+          SUPABASE_URL: database, SUPABASE_SERVICE_ROLE_KEY: database && secret(), JOURNAL_ADMIN_TOKEN: secret(),
           LINE_CHANNEL_ACCESS_TOKEN: "", LINE_OWNER_USER_IDS: "",
         },
       });

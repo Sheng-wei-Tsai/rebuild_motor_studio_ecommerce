@@ -1,10 +1,13 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as adminList, POST as adminAct } from "@/app/api/admin/bookings/route";
 import { POST as create } from "@/app/api/booking/route";
 import { POST as manage } from "@/app/api/booking/manage/route";
-import { GET as retention } from "@/app/api/cron/booking-retention/route";
-import { bookingDays } from "@/lib/booking";
+import { POST as adminErase } from "@/app/api/admin/bookings/erase/route";
+import { POST as adminExport } from "@/app/api/admin/bookings/export/route";
+import { POST as adminSearch } from "@/app/api/admin/bookings/search/route";
+import { BOOKING_CONSENT_VERSION, bookingDays } from "@/lib/booking";
 import { memoryBookingStore, resetMemoryBookings } from "@/lib/booking/store";
 import { newBookingToken } from "@/lib/booking/token";
 import { resetMemoryJournalStore } from "@/lib/journal/store";
@@ -12,7 +15,6 @@ import { handleLineWebhook } from "@/lib/line/webhook";
 
 const secret = () => randomBytes(32).toString("hex");
 const ADMIN = secret();
-const CRON = secret();
 const CHANNEL = secret();
 const OWNER = `U${randomBytes(16).toString("hex")}`;
 const OTHER = `U${randomBytes(16).toString("hex")}`;
@@ -25,8 +27,8 @@ beforeEach(() => {
   resetMemoryBookings();
   resetMemoryJournalStore();
   const env = {
-    SUPABASE_URL: "", SUPABASE_SERVICE_ROLE_KEY: "", BOOKING_ONLINE_ENABLED: "true", BOOKING_SLOT_CAPACITY: "1", BOOKING_RETENTION_DAYS: "30",
-    JOURNAL_ADMIN_TOKEN: ADMIN, CRON_SECRET: CRON, LINE_CHANNEL_SECRET: CHANNEL, LINE_CHANNEL_ACCESS_TOKEN: secret(),
+    SUPABASE_URL: "", SUPABASE_SERVICE_ROLE_KEY: "", BOOKING_ONLINE_ENABLED: "true", BOOKING_NOTICE_APPROVED: BOOKING_CONSENT_VERSION,
+    JOURNAL_ADMIN_TOKEN: ADMIN, LINE_CHANNEL_SECRET: CHANNEL, LINE_CHANNEL_ACCESS_TOKEN: secret(),
     LINE_OWNER_USER_IDS: OWNER, NEXT_PUBLIC_SITE_URL: "https://haofada.test",
   };
   for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
@@ -108,6 +110,7 @@ describe("POST /api/booking", () => {
 
   it("rejects full slots, bad fields, bad tokens, huge bodies and other sites", async () => {
     await send();
+    expect((await send()).response.status).toBe(201);
     expect(await send()).toMatchObject({ response: { status: 409 }, data: { error: "slot_full" } });
     expect((await send({ consent: false })).data.fieldErrors).toHaveProperty("consent");
     expect((await send({ token: "short" })).response.status).toBe(400);
@@ -211,10 +214,11 @@ describe("customer link", () => {
 
   it("offers open times and refuses closed, taken or unchanged ones", async () => {
     await send({ time: "11:00" });
+    await send({ time: "11:00" });
     const { token } = await send();
     const view = (await act(token, { action: "view" })).data;
     expect(view.canChange).toBe(true);
-    expect(view.days.find((d: { isoDate: string }) => d.isoDate === dayA.isoDate).times).not.toContain("11:00");
+    expect(view.days.find((d: { isoDate: string }) => d.isoDate === dayA.isoDate).full).toEqual(["11:00"]);
     const move = async (date: string, time: string) => act(token, { action: "reschedule", rev: 1, date, time });
     expect((await move("2020-01-07", "10:00")).status).toBe(400);
     expect((await move(dayA.isoDate, "11:00")).data.error).toBe("slot_full");
@@ -253,19 +257,56 @@ describe("owner API", () => {
   });
 });
 
-describe("retention cron", () => {
-  const call = (auth?: string) => retention(new Request("http://localhost/api/cron/booking-retention", { headers: auth ? { authorization: `Bearer ${auth}` } : {} }));
-  it("needs its secret and the owner's number of days, then reports only a count", async () => {
+describe("customer records", () => {
+  const headers = { authorization: `Bearer ${ADMIN}` };
+  const search = async (q: unknown, h: Record<string, string> = headers) => adminSearch(request("/api/admin/bookings/search", { q }, h));
+  const customer = (run: typeof adminExport, body: unknown, h: Record<string, string> = headers) => run(request("/api/admin/bookings/x", body, h));
+
+  it("answers nobody but the shop", async () => {
+    await send();
+    const [{ id }] = (await list()).bookings;
+    for (const answer of [await search("NAME", {}), await customer(adminExport, { id }, {}), await customer(adminErase, { id, visits: 1 }, {})]) {
+      expect(answer.status).toBe(401);
+      expect(await answer.text()).not.toMatch(/MARK|0900/);
+    }
+    expect((await list()).bookings).toHaveLength(1);
+  });
+
+  it("finds, copies and erases one customer, and is never cached", async () => {
+    const { token } = await send();
+    await send({ name: "OTHER", phone: "0900000009" });
+    const found = await search("name-mark 0900-000-000");
+    expect(found.headers.get("cache-control")).toBe("private, no-store");
+    const { customers } = await found.json();
+    expect(customers).toHaveLength(1);
+    const [{ id }] = customers[0];
+
+    const copy = await (await customer(adminExport, { id })).json();
+    for (const part of ["NAME-MARK", "0900000000", "MODEL-MARK", "NOTE-MARK", dayA.isoDate.slice(0, 4), BOOKING_CONSENT_VERSION]) expect(copy.text).toContain(part);
+    expect(copy.text).not.toContain("OTHER");
+    expect(copy.filename).toMatch(/^HFD-[0-9A-F]{6}\.txt$/);
+
+    expect((await customer(adminErase, { id, visits: 5 })).status).toBe(409);
+    expect((await customer(adminErase, { id })).status).toBe(404);
+    expect(await (await customer(adminErase, { id, visits: 1 })).json()).toEqual({ ok: true, erased: 1 });
+    expect((await customer(adminExport, { id })).status).toBe(404);
+    expect((await act(token, { action: "view" })).status).toBe(404);
+    expect((await (await search("name-mark")).json()).customers).toEqual([]);
+    expect((await (await search("other")).json()).customers).toHaveLength(1);
+    expect(logs.join()).not.toMatch(/MARK|0900/);
+  });
+
+  it("survives anything sent as a search or an id", async () => {
+    for (const q of [null, 5, {}, "x".repeat(5000)]) expect(await (await search(q)).json()).toEqual({ customers: [], more: false });
+    for (const id of [undefined, 5, "nope", "' or 1=1"]) expect((await customer(adminExport, { id })).status).toBe(404);
+  });
+
+  it("is not erased by the old settings or schedule", async () => {
+    for (const key of ["BOOKING_RETENTION_DAYS", "BOOKING_SLOT_CAPACITY"]) vi.stubEnv(key, "1");
+    const { crons } = JSON.parse(readFileSync("vercel.json", "utf8")) as { crons: { path: string }[] };
+    expect(crons.map((c) => c.path)).toEqual(["/api/cron/sync", "/api/cron/manual-sources"]);
     await send();
     [...globalThis.__hfdBookings!.values()][0].date = "2020-01-07";
-    expect((await call()).status).toBe(401);
-    expect((await call(ADMIN)).status).toBe(401);
-    vi.stubEnv("BOOKING_RETENTION_DAYS", "");
-    expect((await call(CRON)).status).toBe(503);
-    vi.stubEnv("BOOKING_RETENTION_DAYS", "30");
-    vi.stubEnv("BOOKING_ONLINE_ENABLED", "");
-    expect(await (await call(CRON)).json()).toEqual({ ok: true, purged: 1 });
-    vi.stubEnv("CRON_SECRET", "");
-    expect((await call("")).status).toBe(503);
+    expect((await (await search("name-mark")).json()).customers).toHaveLength(1);
   });
 });

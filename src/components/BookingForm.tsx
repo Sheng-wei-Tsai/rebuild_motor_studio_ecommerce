@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { SaveTicket } from "@/components/BookingTicket";
 import { TrackedLink } from "@/components/marketing/TrackedLink";
 import { STATUS_LABELS, slotLabel, type BookingDay, type BookingFieldErrors } from "@/lib/booking";
 import type { LinkBooking } from "@/lib/booking/http";
@@ -17,34 +18,41 @@ type Prefill = { bike: string; note: string; brandId: string };
 type Props = {
   days: BookingDay[];
   firstDate: string;
-  /** Null: the shop takes bookings by phone only. */
-  online: { retentionDays: number } | null;
+  /** False: the shop takes bookings by phone only. */
+  online: boolean;
   initial?: string;
   prefill?: Prefill;
 };
 
 const PhoneLink = () => <TrackedLink className="button button-call" event="booking_click" href={shopInfo.telHref}>致電 {shopInfo.phone}</TrackedLink>;
 
-/** Date and time selects; the times follow the chosen date. */
-export function SlotPicker({ days, firstDate }: { days: BookingDay[]; firstDate: string }) {
+/** The day, and every time on it with what is left. A full one stays on show, so nobody wonders where it went. */
+export function SlotPicker({ days, firstDate, current }: { days: BookingDay[]; firstDate: string; current?: { date: string; time: string } }) {
   const [date, setDate] = useState(firstDate);
   const [time, setTime] = useState("");
   const day = days.find((d) => d.isoDate === date) ?? days.find((d) => d.isoDate === firstDate) ?? days[0];
-  const times = day?.times ?? [];
+  const all = [...(day?.times ?? []), ...(day?.full ?? [])].sort();
   return (
-    <div className="field-pair">
+    <>
       <label className="field">希望日期
         <select name="date" required value={day?.isoDate} onChange={(e) => setDate(e.target.value)}>
-          {days.map((d) => <option key={d.isoDate} value={d.isoDate}>{d.label}</option>)}
+          {days.map((d) => <option key={d.isoDate} value={d.isoDate} disabled={d.times.length === 0}>{d.label}{d.times.length === 0 && "（已滿）"}</option>)}
         </select>
       </label>
-      <label className="field">希望時段
-        <select name="time" required value={times.includes(time) ? time : ""} onChange={(e) => setTime(e.target.value)}>
-          <option disabled value="">請選擇時段</option>
-          {times.map((t) => <option key={t}>{t}</option>)}
-        </select>
-      </label>
-    </div>
+      <fieldset className="slots">
+        <legend>希望時段</legend>
+        {all.map((t) => {
+          const own = current?.date === day.isoDate && current.time === t;
+          const off = own || !day.times.includes(t);
+          return (
+            <label key={t}>
+              <input type="radio" name="time" value={t} required disabled={off} checked={!off && time === t} onChange={() => setTime(t)} />
+              <span><strong className="figures">{t}</strong>{own ? <small>原時段</small> : off ? <small>已滿</small> : day.left?.[t] ? <small>剩 {day.left[t]} 位</small> : null}</span>
+            </label>
+          );
+        })}
+      </fieldset>
+    </>
   );
 }
 
@@ -55,23 +63,24 @@ export function readFields(fieldset: HTMLFieldSetElement | null) {
   for (const field of Array.from(fieldset.elements)) {
     if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement) {
       if (!field.reportValidity()) return null;
+      if (field instanceof HTMLInputElement && field.type === "radio" && !field.checked) continue;
       values.set(field.name, field.value.trim());
     }
   }
   return values;
 }
 
-function Notice({ days }: { days: number }) {
+function Notice() {
   return (
     <details className="booking-notice">
       <summary>個人資料蒐集告知</summary>
       <ul>
         <li>蒐集者：{shopInfo.nameCn}（{shopInfo.addressCn}）。</li>
-        <li>目的：安排與聯絡這次預約。不用於行銷。</li>
+        <li>目的：安排與聯絡這次預約，並留下您的服務紀錄，下次進廠時可以查。不用於行銷。</li>
         <li>項目：稱呼、電話、車款、服務、時段與您填的備註。請勿填寫車牌。</li>
         <li>使用方式：只有門市人員登入後台後看得到。資料存放於網站使用的雲端主機與資料庫，可能位於台灣境外。</li>
-        <li>期間：完工、取消或預約日過後 {days} 天，系統會清除稱呼、電話、車款與備註。</li>
-        <li>您可以致電 {shopInfo.phone} 要求查詢、複製、更正、停止使用或刪除。</li>
+        <li>期間：保留到您要求刪除。系統不會自動刪除。</li>
+        <li>您可以隨時致電 {shopInfo.phone} 要求查詢、閱覽、複製、補充、更正、停止使用或刪除。</li>
         <li>不提供時無法線上預約，仍可直接致電。</li>
       </ul>
     </details>
@@ -102,6 +111,7 @@ function Received({ booking, token }: { booking: LinkBooking; token: string }) {
       <div className="button-row">
         <Link className="button" href={path} prefetch={false}>查看、改期或取消</Link>
         <button className="button button-plain" type="button" onClick={copy}>複製連結</button>
+        {"ref" in booking && <SaveTicket booking={booking} />}
       </div>
       <span aria-live="polite">{copied}</span>
     </div>
@@ -178,10 +188,17 @@ export function BookingForm({ days, firstDate, online, initial, prefill }: Props
 
   if (done) return <Received {...done} />;
 
+  // Online it comes first: nobody should fill in a page for a time that is taken.
+  const when = <>
+    <h2>哪天方便</h2>
+    <SlotPicker days={days} firstDate={firstDate} />
+  </>;
+
   return (
     <fieldset ref={fields} className="booking-form pad enamel"
       aria-label={online ? "線上預約需求" : "電話預約需求"} onChange={() => { setSummary(""); setProblem(""); }}>
       {(prefill?.bike || prefill?.note) && <p className="booking-hint">已帶入前一頁的內容，請確認或修改。這裡不會自動送出。</p>}
+      {online && when}
       <h2>車子和要做的事</h2>
       <label className="field">服務項目
         <select name="service" defaultValue={selected?.id ?? ""} required onChange={(e) => setServiceId(e.target.value)}>
@@ -211,8 +228,7 @@ export function BookingForm({ days, firstDate, online, initial, prefill }: Props
         <textarea name="note" autoComplete="off" defaultValue={prefill?.note} maxLength={LIMITS.bookingNote} placeholder="例如起步會抖" />
       </label>
       <p className="booking-note">車型和備註請勿填寫車牌、電話或個資。</p>
-      <h2>哪天方便</h2>
-      <SlotPicker days={days} firstDate={firstDate} />
+      {!online && when}
       {online ? <>
         <h2>怎麼聯絡您</h2>
         <div className="field-pair">
@@ -223,7 +239,7 @@ export function BookingForm({ days, firstDate, online, initial, prefill }: Props
             <input name="phone" type="tel" autoComplete="tel" required minLength={8} maxLength={24} placeholder="門市確認時段用" />
           </label>
         </div>
-        <Notice days={online.retentionDays} />
+        <Notice />
         <label className="booking-consent">
           <input className="tick" name="consent" type="checkbox" required />
           <span>我已閱讀並同意上述個人資料蒐集告知</span>

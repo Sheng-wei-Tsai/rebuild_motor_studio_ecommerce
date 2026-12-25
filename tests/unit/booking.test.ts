@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bookingDays, buildBookingSlots, openDays, validateBookingRequest } from "@/lib/booking";
-import { bookingIntake } from "@/lib/booking/config";
+import { BOOKING_CONSENT_VERSION, bookingDays, buildBookingSlots, defaultDay, openDays, PLACES_PER_SLOT, validateBookingRequest } from "@/lib/booking";
+import { bookingOpen } from "@/lib/booking/config";
 import { hashBookingToken, isBookingToken, newBookingToken } from "@/lib/booking/token";
 
 const DAY = 86_400_000;
@@ -45,11 +45,22 @@ describe("booking days", () => {
     expect(saturday.times).not.toContain("17:00");
   });
 
-  it("removes only times that reached the owner's capacity", () => {
+  it("takes two bikes per time, and keeps a full time on show as full", () => {
+    expect(PLACES_PER_SLOT).toBe(2);
     const load = [{ date: tuesday, time: "10:00", held: 2 }, { date: tuesday, time: "11:00", held: 1 }];
-    const times = openDays(load, 2, at(tuesday, "08:00"))[0].times;
-    expect(times).not.toContain("10:00");
-    expect(times).toContain("11:00");
+    const [day] = openDays(load, at(tuesday, "08:00"));
+    expect(day.times).not.toContain("10:00");
+    expect(day.times).toContain("11:00");
+    expect(day.full).toEqual(["10:00"]);
+    expect(day.left).toEqual({ "11:00": 1 });
+  });
+
+  it("keeps a full day in the list but starts on one with room", () => {
+    const now = at(tuesday, "08:00");
+    const next = bookingDays(now)[1];
+    const days = openDays(next.times.map((time) => ({ date: next.isoDate, time, held: 2 })), now);
+    expect(days[1]).toMatchObject({ isoDate: next.isoDate, times: [], full: next.times });
+    expect(defaultDay(days, now).isoDate).toBe(days[2].isoDate);
   });
 });
 
@@ -103,22 +114,26 @@ describe("booking intake switch", () => {
   afterEach(() => vi.unstubAllEnvs());
   function env(patch: Record<string, string> = {}) {
     const values = {
-      NODE_ENV: "production", BOOKING_ONLINE_ENABLED: "true", BOOKING_SLOT_CAPACITY: "2", BOOKING_RETENTION_DAYS: "30",
-      SUPABASE_URL: "http://127.0.0.1:9", SUPABASE_SERVICE_ROLE_KEY: newBookingToken(),
-      CRON_SECRET: newBookingToken(), JOURNAL_ADMIN_TOKEN: newBookingToken(), ...patch,
+      NODE_ENV: "production", BOOKING_ONLINE_ENABLED: "true", BOOKING_NOTICE_APPROVED: BOOKING_CONSENT_VERSION,
+      SUPABASE_URL: "http://127.0.0.1:9", SUPABASE_SERVICE_ROLE_KEY: newBookingToken(), JOURNAL_ADMIN_TOKEN: newBookingToken(), ...patch,
     };
     for (const [key, value] of Object.entries(values)) vi.stubEnv(key, value);
-    return bookingIntake();
+    return bookingOpen();
   }
 
-  it("opens only when every production decision is made", () => {
-    expect(env()).toEqual({ open: true, capacity: 2, retentionDays: 30 });
-    for (const key of ["BOOKING_ONLINE_ENABLED", "BOOKING_SLOT_CAPACITY", "BOOKING_RETENTION_DAYS", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "CRON_SECRET", "JOURNAL_ADMIN_TOKEN"])
-      expect(env({ [key]: "" }), key).toEqual({ open: false });
+  it("is closed when nothing is set, in development too", () => {
+    for (const NODE_ENV of ["production", "development"]) expect(env({ NODE_ENV, BOOKING_ONLINE_ENABLED: "", BOOKING_NOTICE_APPROVED: "" })).toBe(false);
   });
 
-  it("stays closed on malformed settings", () => {
-    for (const [key, value] of [["BOOKING_ONLINE_ENABLED", "1"], ["BOOKING_SLOT_CAPACITY", "0"], ["BOOKING_SLOT_CAPACITY", "two"], ["BOOKING_SLOT_CAPACITY", "1.5"], ["BOOKING_RETENTION_DAYS", "-1"]])
-      expect(env({ [key]: value }), `${key}=${value}`).toEqual({ open: false });
+  it("opens only when every production decision is made", () => {
+    expect(env()).toBe(true);
+    for (const key of ["BOOKING_ONLINE_ENABLED", "BOOKING_NOTICE_APPROVED", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "JOURNAL_ADMIN_TOKEN"])
+      expect(env({ [key]: "" }), key).toBe(false);
+  });
+
+  it("closes again when the notice changes, until the owner approves the new one", () => {
+    expect(env({ BOOKING_NOTICE_APPROVED: "2026-12-booking-v1" })).toBe(false);
+    expect(env({ BOOKING_NOTICE_APPROVED: "true" })).toBe(false);
+    expect(env({ BOOKING_ONLINE_ENABLED: "1" })).toBe(false);
   });
 });

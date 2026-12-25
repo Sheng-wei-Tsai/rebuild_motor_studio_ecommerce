@@ -6,8 +6,17 @@ export type BookingSlot = {
   isoDate: string;
   label: string;
 };
-export type BookingDay = BookingSlot & { times: string[] };
+export type BookingDay = BookingSlot & {
+  times: string[];
+  /** Times that cannot be picked any more. They are still shown, as full. */
+  full?: string[];
+  /** Times with some places taken, and how many are left. */
+  left?: Record<string, number>;
+};
 export type SlotLoad = { date: string; time: string; held: number };
+
+/** Bikes the shop takes per time slot. Decided by the owner; this is the only place it is written. */
+export const PLACES_PER_SLOT = 2;
 
 export type BookingStatus = "pending" | "confirmed" | "reschedule_requested" | "cancelled" | "completed" | "no_show";
 
@@ -31,8 +40,8 @@ export const STATUS_LABELS: Record<BookingStatus, string> = {
   no_show: "未到店",
 };
 
-/** Changes whenever the notice in BookingForm changes in substance. */
-export const BOOKING_CONSENT_VERSION = "2026-12-booking-v1";
+/** Changes whenever the notice in BookingForm changes in substance. The owner approves each version (lib/booking/config.ts). */
+export const BOOKING_CONSENT_VERSION = "2026-12-booking-v2";
 
 export type BookingInput = {
   serviceId: string;
@@ -90,16 +99,25 @@ export function bookingDays(now = new Date(), count = 8): BookingDay[] {
     .slice(0, count);
 }
 
-/** bookingDays() without the times that are already full. */
-export function openDays(load: SlotLoad[], capacity: number, now = new Date()): BookingDay[] {
-  const full = new Set(load.filter((l) => l.held >= capacity).map((l) => `${l.date} ${l.time}`));
-  return bookingDays(now)
-    .map((day) => ({ ...day, times: day.times.filter((time) => !full.has(`${day.isoDate} ${time}`)) }))
-    .filter((day) => day.times.length > 0);
+/** bookingDays() with what is taken marked: full times move to `full`, and `left` counts down. */
+export function openDays(load: SlotLoad[], now = new Date()): BookingDay[] {
+  const held = new Map(load.map((l) => [`${l.date} ${l.time}`, l.held]));
+  return bookingDays(now).map((day) => {
+    const free = (time: string) => PLACES_PER_SLOT - (held.get(`${day.isoDate} ${time}`) ?? 0);
+    return {
+      ...day,
+      times: day.times.filter((time) => free(time) > 0),
+      full: day.times.filter((time) => free(time) <= 0),
+      left: Object.fromEntries(day.times.filter((time) => free(time) > 0 && free(time) < PLACES_PER_SLOT).map((time) => [time, free(time)])),
+    };
+  });
 }
 
-/** Prefer the first day that is not already under way, so a morning choice is always on offer. */
-export const defaultDay = (days: BookingDay[], now = new Date()) => days.find((d) => d.isoDate > taipeiDay(now)) ?? days[0];
+/** Prefer the first day with room that is not already under way, so a morning choice is always on offer. */
+export const defaultDay = (days: BookingDay[], now = new Date()) => {
+  const free = days.filter((d) => d.times.length > 0);
+  return free.find((d) => d.isoDate > taipeiDay(now)) ?? free[0] ?? days[0];
+};
 
 export function slotErrors(date: string, time: string, now = new Date()): BookingFieldErrors {
   const day = bookingDays(now).find((d) => d.isoDate === date);

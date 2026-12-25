@@ -1,24 +1,17 @@
+import { BOOKING_CONSENT_VERSION } from "@/lib/booking";
 import { adminMode } from "@/lib/journal/admin-auth";
 
-export type BookingIntake = { open: true; capacity: number; retentionDays: number } | { open: false };
-
-const positive = (value: string | undefined, max: number) => {
-  const text = value?.trim() ?? "";
-  return /^\d{1,4}$/.test(text) && Number(text) >= 1 && Number(text) <= max ? Number(text) : null;
-};
-
-export const retentionDays = () => positive(process.env.BOOKING_RETENTION_DAYS, 3650);
-
 /**
- * Online requests are accepted only when the shop has decided capacity and
- * retention, and (in production) someone can read, store and erase them.
+ * Online requests are off unless every one of these is true:
+ *   - the owner switched them on;
+ *   - the owner approved the notice customers agree to, by its exact version, so
+ *     a changed notice closes intake again until it has been read;
+ *   - in production, someone can store the requests and sign in to read them.
+ * Nothing here erases anything: records are kept until the customer asks.
  */
-export function bookingIntake(): BookingIntake {
+export function bookingOpen(): boolean {
   const env = process.env;
-  const capacity = positive(env.BOOKING_SLOT_CAPACITY, 50);
-  const days = retentionDays();
-  if (env.BOOKING_ONLINE_ENABLED?.trim() !== "true" || !capacity || !days) return { open: false };
-  if (env.NODE_ENV === "production" && !(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && env.CRON_SECRET && adminMode() === "token"))
-    return { open: false };
-  return { open: true, capacity, retentionDays: days };
+  if (env.BOOKING_ONLINE_ENABLED?.trim() !== "true") return false;
+  if (env.BOOKING_NOTICE_APPROVED?.trim() !== BOOKING_CONSENT_VERSION) return false;
+  return env.NODE_ENV !== "production" || Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && adminMode() === "token");
 }

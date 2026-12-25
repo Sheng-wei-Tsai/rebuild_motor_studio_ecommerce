@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SaveTicket } from "@/components/BookingTicket";
 import { readFields, SlotPicker } from "@/components/BookingForm";
-import { STATUS_LABELS, slotLabel, type BookingDay, type BookingStatus } from "@/lib/booking";
+import { defaultDay, STATUS_LABELS, slotLabel, type BookingDay, type BookingStatus } from "@/lib/booking";
 import type { LinkBooking } from "@/lib/booking/http";
 import { shopInfo } from "@/lib/data";
 
@@ -101,7 +102,8 @@ export function BookingStatusPanel() {
       </div>
     );
 
-  const { booking, canChange, days } = state;
+  const { booking, canChange } = state;
+  const days = state.days.some((d) => d.times.length > 0) ? state.days : [];
   return (
     <div className="booking-card pad enamel">
       <div className="booking-state" role="status">
@@ -125,7 +127,7 @@ export function BookingStatusPanel() {
 
       {canChange && "ref" in booking && mode === "move" && days.length > 0 && (
         <fieldset ref={fields} className="booking-step" aria-label="改期">
-          <SlotPicker days={days} firstDate={(days.find((d) => d.isoDate >= booking.date) ?? days[0]).isoDate} />
+          <SlotPicker days={days} current={booking} firstDate={(days.find((d) => d.isoDate >= booking.date && d.times.length > 0) ?? defaultDay(days)).isoDate} />
           <p>送出後會改成新時段並等門市重新確認，原時段不保留。</p>
           <div className="button-row">
             <button className="button" type="button" disabled={busy} onClick={() => {
@@ -145,7 +147,7 @@ export function BookingStatusPanel() {
           </div>
         </div>
       )}
-      <div className="button-row">{refresh}{phone}</div>
+      <div className="button-row">{refresh}{"ref" in booking && <SaveTicket booking={booking} />}{phone}</div>
     </div>
   );
 }

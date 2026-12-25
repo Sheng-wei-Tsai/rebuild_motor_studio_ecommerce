@@ -1,5 +1,5 @@
 import { openDays, slotErrors, slotStart, taipeiDay, type BookingDay, type CustomerBooking } from "@/lib/booking";
-import { bookingIntake } from "@/lib/booking/config";
+import { bookingOpen } from "@/lib/booking/config";
 import { createReader, fail, json, linkBooking } from "@/lib/booking/http";
 import { notifyShop } from "@/lib/booking/notify";
 import { getBookingStore, type BookingStore, type ChangeResult } from "@/lib/booking/store";
@@ -11,9 +11,8 @@ async function view(store: BookingStore, booking: CustomerBooking) {
   const canChange =
     booking.status === "reschedule_requested" ||
     ((booking.status === "pending" || booking.status === "confirmed") && slotStart(booking.date, booking.time) > Date.now());
-  const intake = bookingIntake();
   let days: BookingDay[] = [];
-  if (canChange && intake.open) days = openDays(await store.load(taipeiDay(new Date()), "9999-12-31"), intake.capacity);
+  if (canChange && bookingOpen()) days = openDays(await store.load(taipeiDay(new Date()), "9999-12-31"));
   return json({ ok: true, booking: linkBooking(booking), canChange, days });
 }
 
@@ -40,10 +39,9 @@ export async function POST(request: Request) {
     else if (body.action === "reschedule") {
       const { rev, date, time } = body;
       if (!Number.isInteger(rev) || typeof date !== "string" || typeof time !== "string") return fail("bad_request", 400);
-      const intake = bookingIntake();
-      if (!intake.open) return fail("phone_only", 503);
+      if (!bookingOpen()) return fail("phone_only", 503);
       if (Object.keys(slotErrors(date, time)).length > 0) return fail("slot_closed", 400);
-      change = await store.reschedule(tokenHash, rev as number, date, time, intake.capacity);
+      change = await store.reschedule(tokenHash, rev as number, date, time);
     } else return fail("bad_request", 400);
 
     const { result, booking } = change;

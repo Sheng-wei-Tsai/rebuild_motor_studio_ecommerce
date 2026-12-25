@@ -1,4 +1,4 @@
-import { bookingIntake } from "@/lib/booking/config";
+import { bookingOpen } from "@/lib/booking/config";
 import { fail, json } from "@/lib/booking/http";
 import { notifyShop } from "@/lib/booking/notify";
 import { getBookingStore, OWNER_ACTIONS, type OwnerAction } from "@/lib/booking/store";
@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   const store = getBookingStore();
   const settings = {
     mode: auth.mode,
-    intakeOpen: bookingIntake().open,
+    intakeOpen: bookingOpen(),
     lineReady: Boolean(process.env.LINE_CHANNEL_ACCESS_TOKEN && ownerLineUserIds().length > 0),
   };
   try {

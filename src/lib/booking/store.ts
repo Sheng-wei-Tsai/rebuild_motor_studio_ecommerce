@@ -1,11 +1,17 @@
 // Booking persistence. Every rule that must hold under concurrency lives in one
-// place per backend: 005_bookings.sql functions, or the synchronous memory
-// version below (development and tests only). tests/unit/booking-store.test.ts
-// runs the same contract against both.
+// place per backend: the functions of 005_bookings.sql and 010_booking_records.sql,
+// or the synchronous memory version below (development and tests only).
+// tests/unit/booking-store.test.ts runs the same contract against both.
+//
+// Names, phones, bikes and notes are written to and read from the database in this
+// file only, so they can be encrypted here later. Search would then need another
+// way to match (docs/service-privacy.md).
 
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { slotStart, taipeiDay, type BookingInput, type BookingStatus, type CustomerBooking, type SlotLoad } from "@/lib/booking";
+import { brands } from "@/lib/data";
+import { StoreError } from "@/lib/store/table";
+import { bookingRef, PLACES_PER_SLOT, slotStart, taipeiDay, type BookingInput, type BookingStatus, type CustomerBooking, type SlotLoad } from "@/lib/booking";
 
 export type NewBooking = BookingInput & { tokenHash: string; consentVersion: string };
 export type AdminBooking = CustomerBooking & {
@@ -15,6 +21,10 @@ export type AdminBooking = CustomerBooking & {
   name: string;
   phone: string;
   createdAt: string;
+  confirmedAt: string | null;
+  closedAt: string | null;
+  consentVersion: string;
+  consentedAt: string;
 };
 export type BookingWeek = { received: number; confirmed: number; completed: number };
 export type OwnerAction = "confirm" | "request_reschedule" | "complete" | "no_show" | "cancel" | "ack";
@@ -22,19 +32,41 @@ export type ChangeResult = {
   result: "ok" | "unchanged" | "stale" | "closed" | "same_slot" | "full" | "not_found";
   booking?: CustomerBooking | null;
 };
+export type EraseResult = { result: "ok" | "changed" | "not_found"; erased?: number };
 export type CreateResult = { result: "created" | "duplicate" | "full"; booking?: CustomerBooking | null };
 
 export interface BookingStore {
-  create(input: NewBooking, capacity: number): Promise<CreateResult>;
+  /** `places` is there for tests only. */
+  create(input: NewBooking, places?: number): Promise<CreateResult>;
   load(from: string, to: string): Promise<SlotLoad[]>;
   view(tokenHash: string): Promise<CustomerBooking | null>;
-  reschedule(tokenHash: string, rev: number, date: string, time: string, capacity: number): Promise<ChangeResult>;
+  reschedule(tokenHash: string, rev: number, date: string, time: string, places?: number): Promise<ChangeResult>;
   cancel(tokenHash: string): Promise<ChangeResult>;
   act(id: string, rev: number, action: OwnerAction): Promise<ChangeResult>;
   markNotified(id: string, rev: number): Promise<void>;
   list(): Promise<{ bookings: AdminBooking[]; week: BookingWeek }>;
-  purge(days: number): Promise<number>;
+  /** Customers with a visit that fits every word. Each is the list of all their visits, newest first. */
+  search(query: string): Promise<{ customers: AdminBooking[][]; more: boolean }>;
+  /** Every visit of the customer this booking belongs to; empty when there is none. */
+  customer(id: string): Promise<AdminBooking[]>;
+  /** Erases that customer. `visits` is how many the shop was looking at; if that changed, nothing happens. */
+  erase(id: string, visits: number): Promise<EraseResult>;
 }
+
+/** Customers shown for one search. 010_booking_records.sql returns one more. */
+const SEARCH_LIMIT = 20;
+type Word = { text: string; brands: string[] };
+
+/** A search as typed, as words the database can compare. "三陽" and "SYM" both mean the brand. */
+function searchWords(query: string): Word[] {
+  return query.normalize("NFKC").toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6).map((word) => {
+    const text = word.slice(0, 40);
+    return { text, brands: brands.filter((b) => b.nameCn === text || b.name.toLowerCase() === text).map((b) => b.id) };
+  });
+}
+
+/** One spelling per phone number. The same rule as booking_phone_key() in 010_booking_records.sql. */
+export const phoneKey = (phone: string) => phone.replace(/[^0-9]/g, "").replace(/^(00|002)?8860?(?=[0-9]{8,9}$)/, "0");
 
 /** Days after the appointment date that the customer's link keeps working. */
 const LINK_DAYS = 7;
@@ -78,15 +110,27 @@ const byToken = (tokenHash: string) => {
   const oldest = taipeiDay(new Date(Date.now() - LINK_DAYS * DAY));
   return [...rows().values()].find((r) => r.tokenHash === tokenHash && r.date >= oldest);
 };
+const visit = (r: Row): AdminBooking => ({
+  ...pub(r), notified: r.notifiedRev === r.rev, model: r.model, note: r.note, name: r.name, phone: r.phone,
+  createdAt: r.createdAt, confirmedAt: r.confirmedAt, closedAt: r.closedAt, consentVersion: r.consentVersion, consentedAt: r.createdAt,
+});
+const visitsOf = (key: string) =>
+  [...rows().values()].filter((r) => !r.purged && phoneKey(r.phone) === key)
+    .sort((a, b) => `${b.date}${b.time}${b.createdAt}`.localeCompare(`${a.date}${a.time}${a.createdAt}`));
+const matches = (r: Row, { text, brands: named }: Word) => {
+  const digits = /^[0-9+()#-]+$/.test(text) ? phoneKey(text) : "";
+  return r.name.toLowerCase().includes(text) || r.model.toLowerCase().includes(text) || named.includes(r.brandId)
+    || `HFD-${text.replace(/^hfd-?/, "")}`.toUpperCase() === bookingRef(r.id) || (digits.length >= 3 && phoneKey(r.phone).includes(digits));
+};
 /** Ended, or its time has started (unless the shop asked for a new time). */
 const locked = (row: Row) => !isOpen(row.status) || (row.status !== "reschedule_requested" && slotStart(row.date, row.time) <= Date.now());
 
 // Each method runs to completion without awaiting, so requests cannot interleave.
 const memory: BookingStore = {
-  async create(input, capacity) {
+  async create(input, places = PLACES_PER_SLOT) {
     const same = [...rows().values()].find((r) => r.tokenHash === input.tokenHash);
     if (same) return { result: "duplicate", booking: pub(same) };
-    if (held(input.date, input.time) >= capacity) return { result: "full" };
+    if (held(input.date, input.time) >= places) return { result: "full" };
     const row: Row = {
       ...input, id: randomUUID(), rev: 1, status: "pending", notifiedRev: 0,
       createdAt: new Date().toISOString(), confirmedAt: null, closedAt: null, purged: false,
@@ -107,14 +151,14 @@ const memory: BookingStore = {
     const row = byToken(tokenHash);
     return row ? pub(row) : null;
   },
-  async reschedule(tokenHash, rev, date, time, capacity) {
+  async reschedule(tokenHash, rev, date, time, places = PLACES_PER_SLOT) {
     const row = byToken(tokenHash);
     if (!row) return { result: "not_found" };
     if (locked(row)) return { result: "closed", booking: pub(row) };
     const same = row.date === date && row.time === time;
     if (row.rev !== rev) return { result: same ? "unchanged" : "stale", booking: pub(row) };
     if (same) return { result: "same_slot", booking: pub(row) };
-    if (held(date, time) >= capacity) return { result: "full", booking: pub(row) };
+    if (held(date, time) >= places) return { result: "full", booking: pub(row) };
     Object.assign(row, { date, time, status: "pending", rev: rev + 1 });
     return { result: "ok", booking: pub(row) };
   },
@@ -148,12 +192,13 @@ const memory: BookingStore = {
   },
   async list() {
     const since = new Date(Date.now() - 7 * DAY).toISOString();
+    const recent = new Date(Date.now() - 30 * DAY).toISOString();
     const all = [...rows().values()];
     return {
       bookings: all
-        .filter((r) => !r.purged)
+        .filter((r) => !r.purged && (!r.closedAt || r.closedAt > recent || r.notifiedRev !== r.rev))
         .sort((a, b) => Number(isOpen(b.status)) - Number(isOpen(a.status)) || `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
-        .map((r) => ({ ...pub(r), notified: r.notifiedRev === r.rev, model: r.model, note: r.note, name: r.name, phone: r.phone, createdAt: r.createdAt })),
+        .map(visit),
       week: {
         received: all.filter((r) => r.createdAt >= since).length,
         confirmed: all.filter((r) => r.confirmedAt && r.confirmedAt >= since).length,
@@ -161,11 +206,27 @@ const memory: BookingStore = {
       },
     };
   },
-  async purge(days) {
-    const cutoff = Date.now() - days * DAY;
-    const due = [...rows().values()].filter((r) => !r.purged && (r.closedAt ? Date.parse(r.closedAt) : slotStart(r.date, r.time)) < cutoff);
-    for (const row of due) Object.assign(row, { purged: true, tokenHash: null, name: "", phone: "", model: "", note: "" });
-    return due.length;
+  async search(query) {
+    const words = searchWords(query);
+    const hits = [...rows().values()].filter((r) => !r.purged && words.length > 0 && words.every((w) => matches(r, w)));
+    const keys = [...new Set(hits.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((r) => phoneKey(r.phone)))];
+    return { customers: keys.slice(0, SEARCH_LIMIT).map((key) => visitsOf(key).map(visit)), more: keys.length > SEARCH_LIMIT };
+  },
+  async customer(id) {
+    const row = rows().get(id);
+    return row && !row.purged ? visitsOf(phoneKey(row.phone)).map(visit) : [];
+  },
+  async erase(id, visits) {
+    const row = rows().get(id);
+    if (!row || row.purged) return { result: "not_found" };
+    const all = visitsOf(phoneKey(row.phone));
+    if (all.length !== visits) return { result: "changed" };
+    for (const r of all)
+      Object.assign(r, {
+        purged: true, tokenHash: null, name: "", phone: "", model: "", note: "", rev: r.rev + 1,
+        closedAt: r.closedAt ?? new Date().toISOString(), status: isOpen(r.status) ? "cancelled" : r.status,
+      });
+    return { result: "ok", erased: all.length };
   },
 };
 
@@ -180,7 +241,7 @@ export function resetMemoryBookings() {
 // Supabase backend
 // ---------------------------------------------------------------------------
 
-export class BookingStoreError extends Error {
+export class BookingStoreError extends StoreError {
   name = "BookingStoreError";
 }
 
@@ -196,21 +257,34 @@ export function supabaseBookingStore(url: string, key: string, fetchImpl?: typeo
     return data as T;
   }
   return {
-    create: (b, capacity) =>
+    create: (b, places = PLACES_PER_SLOT) =>
       rpc("booking_create", {
         p_token_hash: b.tokenHash, p_date: b.date, p_time: b.time, p_service_id: b.serviceId, p_brand_id: b.brandId, p_model: b.model,
-        p_note: b.note, p_name: b.name, p_phone: b.phone, p_consent_version: b.consentVersion, p_capacity: capacity,
+        p_note: b.note, p_name: b.name, p_phone: b.phone, p_consent_version: b.consentVersion, p_capacity: places,
       }),
     load: (from, to) => rpc("booking_load", { p_from: from, p_to: to }),
     view: (tokenHash) => rpc("booking_view", { p_token_hash: tokenHash }),
-    reschedule: (tokenHash, rev, date, time, capacity) =>
-      rpc("booking_reschedule", { p_token_hash: tokenHash, p_rev: rev, p_date: date, p_time: time, p_capacity: capacity }),
+    reschedule: (tokenHash, rev, date, time, places = PLACES_PER_SLOT) =>
+      rpc("booking_reschedule", { p_token_hash: tokenHash, p_rev: rev, p_date: date, p_time: time, p_capacity: places }),
     cancel: (tokenHash) => rpc("booking_cancel", { p_token_hash: tokenHash }),
     act: (id, rev, action) => rpc("booking_owner_act", { p_id: id, p_rev: rev, p_action: action }),
     markNotified: async (id, rev) => void (await rpc("booking_mark_notified", { p_id: id, p_rev: rev })),
     list: () => rpc("booking_admin_list"),
-    purge: (days) => rpc("booking_purge", { p_days: days }),
+    async search(query) {
+      const words = searchWords(query);
+      const customers = words.length > 0 ? await rpc<AdminBooking[][]>("booking_search", { p_words: words }) : [];
+      return { customers: customers.slice(0, SEARCH_LIMIT), more: customers.length > SEARCH_LIMIT };
+    },
+    customer: (id) => rpc("booking_customer", { p_id: id }),
+    erase: (id, visits) => rpc("booking_erase", { p_id: id, p_visits: visits }),
   };
+}
+
+/** For the owner's pages, where a missing database is an error to show. */
+export function requireBookingStore(): BookingStore {
+  const store = getBookingStore();
+  if (!store) throw new StoreError("bookings");
+  return store;
 }
 
 let cached: { key: string; store: BookingStore } | null = null;
