@@ -14,6 +14,7 @@ ACTIONS = {
     "count": "ref counted reason",
     "open_wo": "wo brand model",
     "issue": "wo ref qty",
+    "sell_off": "wo ref qty reason",
     "return_part": "wo ref qty",
     "close_wo": "wo",
 }

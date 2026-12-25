@@ -19,6 +19,7 @@ def main():
         "receive": "ref model qty unit_cost supplier doc_no request_id",
         "open-wo": "wo brand model request_id", "close-wo": "wo request_id",
         "issue": "wo ref qty request_id override_reason?",
+        "sell-off": "wo ref qty reason request_id",
         "return-part": "wo ref qty request_id", "count": "ref counted reason request_id",
         "stock": "", "ledger": "wo?", "work-orders": "", "audit": "",
     }

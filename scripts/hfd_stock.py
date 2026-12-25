@@ -5,6 +5,9 @@ The real database starts empty; nothing here invents stock or cost.
 
 Rules enforced here (not only in the CLI):
 - Parts must exist in data/hfd-parts.csv and be confirmed against a catalog model.
+- That catalog holds the five Taiwan manufacturer sources only (hfd_sources.py). A part
+  number bought before that rule stays in the ledger: it can be read, audited, counted,
+  returned and sold off by the owner with a reason, but never bought, priced or restocked.
 - Owner: receive stock with supplier cost, open/close work orders, stocktake, see costs.
 - Technician: issue/return parts on open work orders, see quantities only (never cost).
 - Stock can never go negative (CHECK constraint + check before write).
@@ -14,7 +17,6 @@ Rules enforced here (not only in the CLI):
 """
 from __future__ import annotations
 
-import csv
 import hashlib
 import hmac
 import json
@@ -24,6 +26,8 @@ import sqlite3
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+
+from hfd_sources import read_parts
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "data/hfd-parts.csv"
@@ -92,11 +96,14 @@ class Catalog:
     """Read-only view of data/hfd-parts.csv (the only accepted part source)."""
 
     def __init__(self, path=CATALOG):
-        with Path(path).open(encoding="utf-8-sig") as f:
-            self.rows = list(csv.DictReader(f))
+        try:
+            self.rows = read_parts(path)
+        except ValueError as error:
+            raise StockError(f"目錄含有非原廠資料，拒絕使用：{error}") from None
         for row in self.rows:
             row["part_no"] = row["part_no"].upper()
         self.models = {(r["brand"], r["model"]) for r in self.rows}
+        self.refs = {(r["brand"], r["part_no"]) for r in self.rows}
 
     def find(self, text="", model=""):
         terms = text.upper().replace("-", "").split()
@@ -203,6 +210,8 @@ class Session:
     def _verify(self, ref, model):
         brand, part_no = parse_ref(ref)
         ev = self.s.catalog.evidence(brand, part_no, model)
+        if not ev and self._retired(brand, part_no):
+            raise StockError(f"{brand}:{part_no} 是舊料號，不在台灣原廠目錄；只能盤點與出清，不能進貨、報價或補貨")
         if not ev:
             raise StockError(f"目錄中沒有 {brand}:{part_no} 適用 {model} 的紀錄，請先用 catalog 查詢核對")
         return brand, part_no, ev
@@ -315,6 +324,15 @@ class Session:
             return {"wo": wo, "ref": f"{brand}:{part_no}", "issued": qty, "on_hand": row["on_hand"] - qty}
         return self._tx(request_id, payload, apply)
 
+    def sell_off(self, wo, ref, qty, reason, request_id):
+        """出清：owner issues an old part number, with a reason, to any open work order."""
+        self._need("owner")
+        if not self._retired(*parse_ref(ref)):
+            raise StockError("出清只用於不在原廠目錄的舊料號，這個料號請用領料")
+        if not reason.strip():
+            raise StockError("出清請填寫原因")
+        return self.issue(wo, ref, qty, request_id, reason)
+
     def return_part(self, wo, ref, qty, request_id):
         """退料 from an open work order, at the cost it was issued."""
         self._need("owner", "tech")
@@ -340,7 +358,8 @@ class Session:
         rows = self.db.execute("SELECT * FROM stock ORDER BY brand, part_no").fetchall()
         out = []
         for r in rows:
-            item = {"ref": f"{r['brand']}:{r['part_no']}", "item": r["item"], "on_hand": r["on_hand"]}
+            item = {"ref": f"{r['brand']}:{r['part_no']}", "item": r["item"], "on_hand": r["on_hand"],
+                    "retired": self._retired(r["brand"], r["part_no"])}
             if self.role == "owner":
                 item["value"] = cents(r["value_cents"])
                 item["avg_cost"] = cents(r["value_cents"] / r["on_hand"]) if r["on_hand"] else None
@@ -376,6 +395,11 @@ class Session:
         return [dict(r) for r in bad]
 
     # ---- helpers ------------------------------------------------------------------
+    def _retired(self, brand, part_no):
+        """In this ledger, but no longer in the manufacturer catalog."""
+        return (brand, part_no) not in self.s.catalog.refs and bool(self.db.execute(
+            "SELECT 1 FROM stock WHERE brand=? AND part_no=?", (brand, part_no)).fetchone())
+
     def _wo(self, wo):
         row = self.db.execute("SELECT * FROM work_orders WHERE wo=?", (wo,)).fetchone()
         if not row:

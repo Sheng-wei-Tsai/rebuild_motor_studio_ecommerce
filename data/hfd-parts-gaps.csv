@@ -1,8 +1,8 @@
 series,brand,scope,status,reason,checked
-GP,KYMCO,GP 系列,部分,依型式分列。手冊規格、供應商品號與原廠訂貨號不同，訂料前請核對年式及版本。,https://www.kymco.com.tw/public/accerssie/oil/
-迪爵,SYM,迪爵 系列,部分,依型式分列。手冊規格、供應商品號與原廠訂貨號不同，訂料前請核對年式及版本。,https://tw.sym-global.com/service ; https://exp.webike.tw/sd/t01038223
-活力,SYM,活力 系列,部分,依型式分列。手冊規格、供應商品號與原廠訂貨號不同，訂料前請核對年式及版本。,https://exp.webike.tw/en/sd/t01069517
-勁戰,YAMAHA,五期勁戰等未公開 PDF 代碼的年式,部分,NXC125 與 GQR125 官方目錄已建檔；五期 B8S 等代碼官方 PDF 回傳 404，不以舊代料號套用,https://www.yamaha-motor.com.tw/OfficalPartsWeb/PDF/DL81.pdf ; https://www.yamaha-motor.com.tw/motor/motor_CYGNUS_X
-Jog,YAMAHA,JOG 125 LSA125,部分,官方零件目錄 BCB1/BCB2/BCB3 已建檔；其他年式與供應商品號仍待核對。,https://www.yamaha-motor.com.tw/OfficalPartsWeb/PDF/BCB1.pdf ; https://www.yamaha-motor.com.tw/motor/motor_JOG
-Many,KYMCO,Many 系列,部分,依型式分列。手冊規格、供應商品號與原廠訂貨號不同，訂料前請核對年式及版本。,https://www.kymco.com.tw/manuals ; https://www.kymco.com.tw/public/accerssie/oil/
-雷霆,KYMCO,雷霆 系列,部分,依型式分列。手冊規格、供應商品號與原廠訂貨號不同，訂料前請核對年式及版本。,https://www.kymco.com.tw/manuals ; https://exp.webike.tw/sd/t00959654
+GP,KYMCO,GP 系列,部分,本目錄只收到光陽官網的油品與車主手冊規格，沒有完整零件目錄。V-LINK GP 125 還沒有原廠資料。訂料前請核對型式與車身號碼。,https://www.kymco.com.tw/public/accerssie/oil/
+迪爵,SYM,迪爵 系列,部分,本目錄只收到三陽官網車主手冊的火星塞與電瓶等規格，沒有皮帶、來令片等料號。訂料前請核對型式與車身號碼。,https://tw.sym-global.com/service
+活力,SYM,活力 系列,部分,只有活力 125 車主手冊的規格。活力 150 還沒有原廠資料。訂料前請核對型式與車身號碼。,https://tw.sym-global.com/service
+勁戰,YAMAHA,五期與六期勁戰等未公開 PDF 代碼的年式,部分,NXC125 與 GQR125 官方目錄已建檔；五期 B8S 等代碼官方 PDF 回傳 404。山葉目錄不標示第幾代，不以舊代料號套用。,https://www.yamaha-motor.com.tw/OfficalPartsWeb/PDF/DL81.pdf ; https://www.yamaha-motor.com.tw/motor/motor_CYGNUS_X
+Jog,YAMAHA,JOG 125 LSA125,部分,官方零件目錄 BCB1/BCB2/BCB3 已建檔；其他年式仍待核對。,https://www.yamaha-motor.com.tw/OfficalPartsWeb/PDF/BCB1.pdf ; https://www.yamaha-motor.com.tw/motor/motor_JOG
+Many,KYMCO,Many 系列,部分,本目錄只收到光陽官網的油品與車主手冊規格，沒有完整零件目錄。同名車有多個型式，訂料前請核對型式與車身號碼。,https://www.kymco.com.tw/manuals ; https://www.kymco.com.tw/public/accerssie/oil/
+雷霆,KYMCO,雷霆 系列,部分,本目錄只收到光陽官網的油品與車主手冊規格，沒有完整零件目錄。訂料前請核對型式與車身號碼。,https://www.kymco.com.tw/manuals ; https://www.kymco.com.tw/public/accerssie/oil/

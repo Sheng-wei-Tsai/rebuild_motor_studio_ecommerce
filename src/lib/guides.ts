@@ -3,8 +3,8 @@
 // Rules:
 //  * Part numbers are never typed into this file. They are read from
 //    data/hfd-parts.csv at request time, restricted to the manufacturers'
-//    own Taiwan sites (dealer/Webike rows are for internal use only, see
-//    docs/parts-database-plan.md).
+//    own Taiwan sites (the only sources the file may hold, see
+//    docs/hfd-stock.md).
 //  * No prices, no invented intervals: the owner's manual always wins.
 
 import { readFile } from "node:fs/promises";

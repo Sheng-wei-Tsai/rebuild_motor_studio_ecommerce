@@ -26,8 +26,8 @@ test("local inventory refuses unknown sessions, foreign origins and technicians"
     action: "receive",
     token,
     fields: {
-      ref: "SYM:818*19.7*28-f91",
-      model: "FIDDLE 125",
+      ref: "SYM:gtx7a-bs",
+      model: "JET SL FKB12T2",
       qty: 2,
       unit_cost: "199.50",
       supplier: "驗收樣本",
@@ -39,7 +39,7 @@ test("local inventory refuses unknown sessions, foreign origins and technicians"
   const again = await (await call(payload)).json();
   expect(again.duplicate).toBe(true);
   expect(
-    again.stock.find((s: { ref: string }) => s.ref === "SYM:818*19.7*28-F91")
+    again.stock.find((s: { ref: string }) => s.ref === "SYM:GTX7A-BS")
       .on_hand,
   ).toBe(2);
   await call({ action: "logout", token });
@@ -63,7 +63,7 @@ test("owner can find a model, receive, count, issue, return and verify persisten
   const q = page.getByLabel("搜尋材料");
   for (const [brand, term] of [
     ["光陽", "GP 火星塞"],
-    ["台鈴", "SUI 來令片"],
+    ["台鈴", "SUI 火星塞"],
     ["三陽", "活力 FX12T5 火星塞"],
   ]) {
     await click(brand);
@@ -154,7 +154,7 @@ test("owner compares offers and replenishes to target", async ({
   await page.getByLabel("PIN", { exact: true }).fill("881122");
   await click("登入帳本");
   await expect(page.getByText("登出 owner")).toBeVisible();
-  await q.fill(mobile ? "KYMCO 08401-08-2" : "SUZUKI 13781-31K00-000");
+  await q.fill(mobile ? "KYMCO 08401-08-2" : "SUZUKI CPR7EA-9");
   const part = page.locator("button.partLine").first();
   const dialog = page.getByRole("dialog");
   async function choose(label: string) {
@@ -205,6 +205,59 @@ test("owner compares offers and replenishes to target", async ({
   await part.click();
   await expect(dialog.locator(".offers strong").first()).toContainText("$155");
 });
+test("an old part number can be counted and sold off, never bought", async ({
+  page,
+}, info) => {
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const old = page.locator("button.partLine", { hasText: "OLD-TEST-01" });
+  await page.goto("/admin/stock");
+  await expect(page.locator(".metrics")).toContainText("1,378");
+  await page.getByLabel("搜尋材料").fill("OLD-TEST-01");
+  await expect(old).toHaveCount(0); // the public catalog does not know it
+  await click("店主登入");
+  await page.getByLabel("PIN", { exact: true }).fill("881122");
+  await click("登入帳本");
+  await page.getByLabel("搜尋材料").fill("OLD-TEST-01");
+  await expect(old).toContainText("舊料號，只盤點與出清");
+  const have = Number((await old.innerText()).match(/(\d+) 件/)![1]);
+
+  await old.click();
+  await expect(dialog).toContainText("不在台灣原廠目錄");
+  await expect(dialog.getByLabel("庫存操作").locator("option")).toHaveText([
+    "盤點",
+    "出清",
+    "退料",
+    "結案",
+  ]);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    scale: "css",
+    style: "nextjs-portal{display:none}",
+    path: "test-results/stock-old-" + info.project.name + ".png",
+  });
+  await dialog.getByLabel("庫存操作").selectOption({ label: "出清" });
+  await dialog.getByLabel("未結工單號").selectOption("OLD-" + info.project.name);
+  await dialog.getByLabel("數量", { exact: true }).fill("1");
+  await dialog.getByLabel("出清原因").fill("舊品出清");
+  await click("確認出清");
+  await expect(dialog).toBeHidden();
+  await expect(old).toContainText(`${have - 1} 件`);
+
+  // Its work order was opened for a model the catalog no longer has: it can still be closed.
+  await page
+    .getByRole("combobox", { name: "未結工單", exact: true })
+    .selectOption("OLD-" + info.project.name);
+  await expect(old).toBeVisible();
+  await click("結案 OLD-" + info.project.name);
+  await expect(page.getByRole("status")).toContainText("結案完成");
+});
+
 test("stock desk stays Taiwan-only", async ({ page, request }) => {
   await page.goto("/admin/stock");
   await expect(page.getByRole("button", { name: "海外參考" })).toHaveCount(0);
