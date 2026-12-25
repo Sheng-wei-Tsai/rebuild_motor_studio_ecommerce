@@ -21,6 +21,8 @@ type Load = { state: "loading" } | { state: "error" } | { state: "login"; mode: 
 const PAGES = [
   ["/booking", "電話預約"],
   ["/check", "車況快篩"],
+  ["/care?item=maintenance", "行事曆：下次保養"],
+  ["/care?item=emission-test", "行事曆：排氣定檢"],
   ["/guide", "保養指南"],
   ["/journal", "維修日誌"],
 ] as const;
@@ -50,6 +52,35 @@ function CopyButton({ value, label }: { value: string; label: string }) {
       </span>
       {shown && !shown.ok ? <small>無法自動複製，請手動選取文字。</small> : null}
     </>
+  );
+}
+
+/** A QR of the chosen link, to print on the handover slip. Made in this browser. */
+function QrButton({ value }: { value: string }) {
+  const [made, setMade] = useState<{ value: string; image: string } | null>(null);
+  const [failed, setFailed] = useState(false);
+  async function make() {
+    try {
+      const { default: QRCode } = await import("qrcode");
+      setMade({ value, image: await QRCode.toDataURL(value, { width: 720, margin: 3, errorCorrectionLevel: "M" }) });
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  }
+  return (
+    <div>
+      <button type="button" onClick={make}>產生 QR 碼</button>
+      {failed ? <p className="jadmin-problem" role="alert">產生失敗，請再試一次。</p> : null}
+      {made?.value === value ? (
+        <p>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a data URL made on this page */}
+          <img src={made.image} alt="這個連結的 QR 碼" width={180} height={180} />
+          <br />
+          <a href={made.image} download="haofada-qr.png">下載圖片，印在交車單上</a>
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -225,6 +256,7 @@ function Channels({ baseUrl, events }: { baseUrl: string; events: MarketingSumma
           <input readOnly value={url} onFocus={(e) => e.target.select()} />
         </label>
         <CopyButton value={url} label="複製連結" />
+        <QrButton value={url} />
       </div>
       {events ? (
         <>

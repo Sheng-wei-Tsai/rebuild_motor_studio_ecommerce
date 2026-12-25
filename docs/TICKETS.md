@@ -127,8 +127,8 @@
 | `#P8-1` | 上線止血與體檢頁 | `ready-for-agent` | 否 | H3 才能登入正式後台 | 無 |
 | `#P8-2` | 公開站只留真的 | `blocked-by #P8-1` | 否 | H2、H6 補真資料，缺少時安全降級 | `#P8-1` |
 | `#P8-3` | 真實預約閉環 | `blocked-by #P8-1` | 否 | H1、H2、H3、H6、H7 | `#P8-1` |
-| `#P8-4` | 免個資保養行事曆 | `blocked-by #P8-2` | 否 | 無 | `#P8-2` |
-| `#P8-5` | 純原廠目錄與現場估價單 | `blocked-by #P8-2` | 否 | H3 | `#P8-2` |
+| `#P8-4` | 免個資保養行事曆 | `code-complete` | 否 | 無 | `#P8-2` |
+| `#P8-5` | 純原廠目錄與現場估價單 | `ready-for-agent` | 否 | H3 | `#P8-2` |
 
 H1–H7 為店主待辦，定義在 `PLAN.md` 8.2。
 
@@ -251,7 +251,7 @@ H1–H7 為店主待辦，定義在 `PLAN.md` 8.2。
 ---
 
 ### Ticket #P8-4 — 天母保養行事曆 `/care`：免個資的回訪飛輪
-- **Phase**: `Phase 8` · **Status**: `blocked-by #P8-2` · **外部憑證**: 不需要
+- **Phase**: `Phase 8` · **Status**: `code-complete`，只差實機確認 · **外部憑證**: 不需要
 - **Owner**: `agent:claude` · **Branch**: `orca/p8-care-calendar`
 - **Why**: 沒有名單也能帶回訪。車主把提醒存進自己的手機行事曆，時間到了由手機提醒，點連結就回到預約。門市不必保管任何資料，也沒有推播費用。
 - **做什麼**:
@@ -262,14 +262,15 @@ H1–H7 為店主待辦，定義在 `PLAN.md` 8.2。
   - `src/lib/care-calendar.ts`、`src/app/care/*`、`src/app/api/care/calendar/route.ts`（全部新增）
   - `src/app/guide/page.tsx`（入口）
   - `tests/unit/care-calendar.test.ts`、`tests/e2e/care-calendar.spec.ts`
+- **現況**: 里程只在瀏覽器裡計算，由車主自己填下次保養里程，網站不給週期數字。QR 在 `/admin/marketing` 的連結工具產生。
 - **Guardrails**:
   - 不存里程、日期或車款，不寫入資料庫。行事曆檔不含車牌與個資。
   - 保養週期須附台灣原廠手冊來源。沒有來源就請車主照手冊自填，不預設數字。里程推算標示為估算。
   - 排氣定檢規則以環境部現行公告為準並附連結，開發時重新查證。
   - 不說「不保養會壞」這類恐嚇文案。LINE 主動推播不在此範圍。
 - **Done when**:
-  - [ ] Vitest：`.ics` 符合 RFC 5545（換行、跳脫、長行折行、`Asia/Taipei`、穩定 UID），跨年與閏日正確，極端里程被拒
-  - [ ] Playwright 桌機與手機：下載內容正確，連結帶入正確服務，全程沒有送出里程
+  - [x] Vitest：`.ics` 符合 RFC 5545（換行、跳脫、長行折行、`Asia/Taipei`、穩定 UID），跨年與閏日正確，極端里程被拒
+  - [x] Playwright 桌機與手機：下載內容正確，連結帶入正確服務，全程沒有送出里程
   - [ ] 實機確認 iPhone、Android 與 LINE 內建瀏覽器可加入行事曆，不支援時顯示手動步驟
 
 ---
