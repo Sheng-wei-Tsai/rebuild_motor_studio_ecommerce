@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { createServer, type AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
-import { DESK, member } from "./desk";
+import { DESK, member, SITE } from "./desk";
 
 declare global {
   interface Window { refused: string[]; ran?: boolean; next?: { router: { push(to: string): void } } }
@@ -69,23 +69,20 @@ test("a script put into a page by somebody else does not run", async ({ browser,
   expect(a).not.toBe(b);
 });
 
-test("the owner's pages bring their own policy after a visit that began elsewhere, once", async ({ page }) => {
-  let documents = 0;
-  page.on("response", (r) => { if (r.request().resourceType() === "document") documents++; });
-  await page.goto(`${DESK}/about`);
+test("the owner's pages bring their own host and policy after a visit that began on the public site", async ({ page }) => {
+  await page.goto(`${SITE}/about`);
   await page.waitForFunction(() => Boolean(window.next?.router));
   await page.evaluate(() => window.next!.router.push("/admin"));
   await expect(page.getByRole("button", { name: "刷臉或按指紋登入" })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => Boolean(document.querySelector("script[nonce]")))).toBe(true);
-  await page.waitForTimeout(500);
-  expect(documents).toBe(2);
+  await expect(page).toHaveURL(`${DESK}/admin`);
+  expect(await page.evaluate(() => Boolean(document.querySelector("script[nonce]")))).toBe(true);
 });
 
 test("workers from this site run, and the camera and passkeys stay allowed for it", async ({ page, context }) => {
   await context.route("**/test-worker.js", (route) => route.fulfill({ contentType: "text/javascript", body: "postMessage('here')" }));
   await watch(page);
-  for (const path of ["/", "/admin/quote"]) {
-    await page.goto(`${DESK}${path}`);
+  for (const path of [`${SITE}/`, `${DESK}/admin/quote`]) {
+    await page.goto(path);
     const heard = await page.evaluate(async () => {
       const hear = (url: string) => new Promise((done) => { const w = new Worker(url); w.onmessage = (e) => done(e.data); w.onerror = () => done("refused"); });
       return [await hear("/test-worker.js"), await hear(URL.createObjectURL(new Blob(["postMessage('here')"], { type: "text/javascript" })))];

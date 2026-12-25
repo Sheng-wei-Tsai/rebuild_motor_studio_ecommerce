@@ -54,12 +54,13 @@ test("no name, phone, bike, note or plate of a customer appears anywhere public"
   const state = { broken: false };
   const database = standInDatabase(state);
   await new Promise<void>((done) => database.listen(0, "127.0.0.1", done));
-  const base = `http://localhost:${await freePort()}`; // the desk opens on its own address only
+  const base = `http://localhost:${await freePort()}`;
+  const desk = base.replace("localhost", "desk.localhost"); // the desk opens on its own host only
   let log = "";
   const server: ChildProcess = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", new URL(base).port], {
     env: {
       ...process.env, NODE_ENV: "production", BOOKING_ONLINE_ENABLED: "true", BOOKING_NOTICE_APPROVED: BOOKING_CONSENT_VERSION,
-      SUPABASE_URL: `http://127.0.0.1:${(database.address() as AddressInfo).port}`, SUPABASE_SERVICE_ROLE_KEY: secret(), ADMIN_RP_ID: "localhost", ADMIN_ORIGIN: base,
+      SUPABASE_URL: `http://127.0.0.1:${(database.address() as AddressInfo).port}`, SUPABASE_SERVICE_ROLE_KEY: secret(), ADMIN_RP_ID: "desk.localhost", ADMIN_ORIGIN: desk, NEXT_PUBLIC_SITE_URL: base,
       LINE_CHANNEL_ACCESS_TOKEN: "", LINE_CHANNEL_SECRET: "", LINE_OWNER_USER_IDS: "", GOOGLE_PLACES_API_KEY: "", GOOGLE_PLACES_ID: "",
     },
   });
@@ -125,7 +126,7 @@ test("no name, phone, bike, note or plate of a customer appears anywhere public"
       const next = [...queue].filter((path) => !seen.has(path)).slice(0, 6);
       await Promise.all(next.map(async (path) => {
         seen.add(path);
-        const answer = await request.get(path);
+        const answer = await request.get(/^\/(api\/)?(admin|post)/.test(path) ? desk + path : path);
         const body = await clean(path, answer);
         if (/html|xml/.test(answer.headers()["content-type"] ?? ""))
           for (const [, href] of body.matchAll(/(?:href="|<loc>(?:https?:\/\/[^/<]+)?)(\/?[^"<#?]*)/g))
@@ -135,7 +136,7 @@ test("no name, phone, bike, note or plate of a customer appears anywhere public"
     expect(seen.size).toBeGreaterThan(45);
     for (const path of ["/", "/booking", "/booking/status"]) await clean(`${path} (navigation data)`, await request.get(path, { headers: { rsc: "1" } }));
     for (const path of ["/api/admin/bookings", "/api/admin/bookings/search", "/api/admin/bookings/export", "/api/admin/bookings/erase"]) {
-      const answer = await request.post(path, { data: { q: MARK.name.slice(0, 2), id: stored[0].id, visits: 2 } });
+      const answer = await request.post(desk + path, { headers: { origin: desk }, data: { q: MARK.name.slice(0, 2), id: stored[0].id, visits: 2 } });
       expect(answer.status(), path).toBe(401);
       await clean(path, answer);
     }
