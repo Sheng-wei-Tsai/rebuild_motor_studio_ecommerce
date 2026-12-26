@@ -21,7 +21,7 @@ describe("Tianmu workshop", () => {
     expect(actor.root.position.x).toBeCloseTo(-1.34);
     expect(actor.root.position.z).toBeCloseTo(-1.23);
     expect(pose(17)).not.toEqual(pose(17.4));
-    expect(actor.root.position.x).toBeCloseTo(-0.46);
+    expect(actor.root.position.x).toBeCloseTo(-1.1);
     expect(pose(30)).toEqual(start);
     for (let i = 0; i < 300; i++)
       expect(pose(i / 10).every(Number.isFinite)).toBe(true);

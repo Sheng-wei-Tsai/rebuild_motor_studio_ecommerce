@@ -47,7 +47,7 @@ it("plants at least one supporting shoe throughout the walk and turns", () => {
 
 // Independent shop dimensions, including the inclined entrance plate.
 function clearance(p: Vector3) {
-  if (Math.abs(p.x + 0.34) > 0.95 || p.z < 2.667 || p.z > 3.635) return p.y;
+  if (Math.abs(p.x + 0.98) > 0.95 || p.z < 2.667 || p.z > 3.635) return p.y;
   return (p.y - 0.005) * Math.cos(0.045) + (p.z - 3.15) * Math.sin(0.045) - 0.03;
 }
 
@@ -104,7 +104,7 @@ it("moves the lid and rails only under the hand, and returns the same spanner to
     else maxError = Math.max(maxError, grip.distanceTo(drawer.localToWorld(point.set(-2.47, 0.819, 1.24))));
     if (t >= 17 && t <= 20.2) {
       const socket = wrench.localToWorld(point.set(0, 0.17, -0.053));
-      maxError = Math.max(maxError, socket.distanceTo(new Vector3(-0.468, 0.503, 2.267)));
+      maxError = Math.max(maxError, socket.distanceTo(new Vector3(-1.108, 0.503, 2.267)));
     }
   }
   expect(maxOpen).toBeGreaterThan(1.4);
@@ -127,7 +127,7 @@ it("keeps body and tool clear of the scooter surface and lift through the cycle"
   // A 1 cm grid of actual scooter vertices catches contact on the curved bodywork
   // without treating the gaps around the wheels and exhaust as solid boxes.
   const bike = makeScooter(0xfdb339);
-  bike.position.set(0.16, 0.3, 2.05);
+  bike.position.set(-0.48, 0.3, 2.05);
   bike.updateMatrixWorld();
   const surface = new Set<number>();
   const p = new Vector3();
@@ -147,7 +147,7 @@ it("keeps body and tool clear of the scooter surface and lift through the cycle"
       const positions = o.geometry.attributes.position;
       for (let i = 0; i < positions.count; i += 9) {
         p.fromBufferAttribute(positions, i).applyMatrix4(o.matrixWorld);
-        if (p.x < -1 || p.z < 1.63 || p.z > 2.47) continue;
+        if (p.x < -1.64 || p.z < 1.63 || p.z > 2.47) continue;
         if (p.y < 0.3 || surface.has(cell())) throw new Error(o.parent?.name + " at frame " + frame);
       }
     });

@@ -1,7 +1,5 @@
-// The right edge of the service lift follows the black glass partition.
-export const doorLineX = 1.32;
-const width = 2.32;
-export const serviceLift = { x: doorLineX - width / 2, y: 0.3, z: 2.05, width } as const;
+// The full deck and its loading ramp stay on the street-side rubber mat.
+export const serviceLift = { x: -0.48, y: 0.3, z: 2.05, width: 2.32 } as const;
 
 // The mechanic steps onto this inclined plate to reach the exhaust.
 export const footplate = {

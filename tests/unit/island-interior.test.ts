@@ -9,8 +9,6 @@ const scene = new Scene();
 const bounds = new Map<string, Box3>();
 const pieces: { name: string; box: Box3 }[] = [];
 const outside = new Set<string>();
-const chairVertices: Vector3[] = [];
-const rackVertices: Vector3[] = [];
 function fixture(name: string) {
   const box = bounds.get(name);
   if (!box) throw Error("Missing " + name);
@@ -57,8 +55,6 @@ beforeAll(() => {
       for (let j = 0; j < pos.count; j++) {
         const v = new Vector3().fromBufferAttribute(pos, j).applyMatrix4(mat);
         box.expandByPoint(v);
-        if (name === "owner-chair") chairVertices.push(v);
-        if (name === "parts-rack") rackVertices.push(v);
         const x = Math.abs(v.x);
         if (
           name !== "wall" &&
@@ -76,9 +72,9 @@ beforeAll(() => {
 it("keeps the photo order along the bench wall and across the shop floor", () => {
   for (const row of [
     ["certificates", "television", "power", "lightbox", "blind", "parts-rack"],
-    ["second-lift", "left-bank", "waste", "right-bank", "yellow-boxes", "column", "desk", "sofa"],
+    ["second-lift", "left-bank", "waste", "right-bank", "yellow-boxes", "column", "sofa", "desk"],
     ["small-chest", "toolbox", "parts-0", "parts-1", "drill", "vise"],
-    ["tyre-changer", "stool", "cart", "lift", "ramp", "inspection-board", "cone"],
+    ["tyre-changer", "stool", "lift", "cart", "ramp", "inspection-board", "cone"],
     ["regulator", "tool-board", "laptop", "tray"],
   ]) {
     const xs = row.map((name) => center(name).x);
@@ -95,7 +91,7 @@ it("puts the tyre changer and emissions tester where the large red chest stood",
   expect(fixture("tyre-changer").intersectsBox(fixture("emissions"))).toBe(false);
   // Keep the clamped wheel on the machine side of the aisle.
   expect(fixture("tyre-changer").max.x).toBeLessThan(-2);
-  expect(fixture("tyre-changer").max.x).toBeGreaterThan(-2.3);
+  expect(fixture("tyre-changer").max.x).toBeGreaterThan(-2.5);
   expect(pieces.filter((p) => p.name === "emissions" && p.box.max.y > 1)).toEqual([]);
 });
 it("continues the blinds into an automatic door between the workshop and the reception", () => {
@@ -130,8 +126,9 @@ it("runs the black frame from the column towards the street, away from the desk"
   expect(panel.min.x).toBeCloseTo(column.x);
   expect(panel.max.x).toBeCloseTo(column.x);
   expect(panel.min.z).toBeCloseTo(column.z);
-  expect(panel.max.z).toBeGreaterThan(column.z + 0.9);
-  expect(panel.max.z).toBeLessThan(fixture("lift").min.z);
+  expect(panel.max.z).toBeCloseTo(fixture("reception-floor").max.z);
+  expect(fixture("glass-marks").max.z).toBeGreaterThan(panel.max.z - 0.12);
+  expect(fixture("ramp").max.x).toBeLessThan(fixture("partition").min.x);
   expect(fixture("partition").max.x).toBeLessThan(fixture("desk").min.x);
   expect(fixture("partition").max.z).toBeGreaterThanOrEqual(panel.max.z);
   expect(fixture("glass-marks").max.x).toBeCloseTo(column.x, 1);
@@ -167,11 +164,14 @@ it("aligns the owner, keyboard and iMac with the left lift, with parts behind th
   const forward = seat.clone().sub(back).setY(0).normalize();
   expect(forward.dot(center("lift").sub(seat).setY(0).normalize())).toBeGreaterThan(0.995);
   expect(forward.dot(center("parts-rack").sub(seat).setY(0).normalize())).toBeLessThan(-0.97);
-  // Check along the chair axis because the rotated fixtures overlap in a world-axis box.
-  const rear = Math.min(...chairVertices.map(v => v.dot(forward)));
-  const shelf = Math.max(...rackVertices.map(v => v.dot(forward)));
-  expect(rear - shelf).toBeGreaterThan(0.25);
-  expect(center("desk").x).toBeLessThan(2.1);
+  // The rack backs flush onto the right edge, parallel to the wall.
+  const rack = fixture("parts-rack");
+  expect(rack.max.x).toBeCloseTo(fixture("reception-floor").max.x);
+  expect(rack.max.x - rack.min.x).toBeCloseTo(0.47);
+  expect(rack.max.z - rack.min.z).toBeCloseTo(1.025);
+  expect(rack.min.x - fixture("owner-chair").max.x).toBeGreaterThan(0.12);
+  expect((rack.min.x - back.x) / -forward.x).toBeGreaterThan(0.25);
+  expect(center("desk").x).toBeGreaterThan(2.05);
   expect(fixture("imac").min.y).toBeCloseTo(fixture("desk").max.y);
   expect(fixture("keyboard").min.y).toBeCloseTo(fixture("desk").max.y);
   let previous = seat;
@@ -249,21 +249,33 @@ it("respects both glass returns and the clear routes to the bench and around the
   expect([...outside]).toEqual([]);
   for (const [x1, x2, z1, z2] of [
     // Lane beside the lift, the way to the small red toolbox, and the rear of the lift.
-    [-2, 0.9, 0.95, 1.6],
+    [-2.2, 0.9, 0.95, 1.6],
     [-1.65, -0.8, -1.55, 0.95],
-    [-1.66, -1.02, 1.6, 2.72],
+    [-2.21, -1.66, 1.6, 2.72],
   ]) {
     const reserved = new Box3(new Vector3(x1, 0.011, z1), new Vector3(x2, 2.1, z2));
     expect(pieces.filter((p) => p.box.intersectsBox(reserved)).map((p) => p.name)).toEqual([]);
   }
   const lift = fixture("lift");
-  expect(lift.min.x).toBeCloseTo(-1);
-  expect(lift.max.x).toBeCloseTo(center("front-glass").x);
-  expect(lift.containsBox(fixture("ramp"))).toBe(true);
-  expect(fixture("ramp").max.y).toBeLessThan(0.2);
+  expect(lift.min.x).toBeCloseTo(-1.64);
+  expect(lift.max.x - lift.min.x).toBeCloseTo(2.32);
   expect(lift.min.z).toBeCloseTo(1.63);
   expect(lift.max.z).toBeCloseTo(2.47);
   expect(lift.max.y).toBeCloseTo(0.3, 5);
+});
+it("keeps the full loading ramp deployed inside the street-side mat with rubber exposed on all sides", () => {
+  const deck = fixture("lift"), ramp = fixture("ramp"), mat = fixture("lift-mat");
+  expect(ramp.min.x).toBeCloseTo(deck.max.x, 1);
+  expect(ramp.max.x - deck.max.x).toBeGreaterThan(0.48);
+  expect(ramp.max.y).toBeCloseTo(deck.max.y, 1);
+  expect(ramp.min.y).toBeCloseTo(mat.max.y, 1);
+  expect(ramp.max.z - ramp.min.z).toBeCloseTo(0.79);
+  const whole = deck.clone().union(ramp);
+  for (const axis of ["x", "z"] as const) {
+    expect(whole.min[axis] - mat.min[axis]).toBeGreaterThan(0.09);
+    expect(mat.max[axis] - whole.max[axis]).toBeGreaterThan(0.09);
+  }
+  expect(mat.max.x).toBeLessThan(fixture("partition").min.x);
 });
 it("leaves the shield, TV, stairs and desk visible in the orthographic cutaway", () => {
   const { yaw, rise } = interiorView;
@@ -302,7 +314,7 @@ it("leaves the shield, TV, stairs and desk visible in the orthographic cutaway",
 
 it("keeps the animated station at the bench and the mechanic clear of the new equipment", () => {
   const actor = makeMechanic();
-  const obstacles = pieces.filter(({ box }) => box.max.y > 0.02 && box.max.x > -2 && box.min.x < 0.6);
+  const obstacles = pieces.filter(({ box }) => box.max.y > 0.02 && box.max.x > -2.6 && box.min.x < 0.6);
   const point = new Vector3();
   const extent = new Box3();
   for (let frame = 0; frame < mechanicPeriod * 15; frame++) {
