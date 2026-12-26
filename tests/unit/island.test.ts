@@ -138,7 +138,7 @@ it("rounds both roof shoulders and raises the Mini wings above the bonnet", () =
   }
 });
 
-it("keeps each English close-up isolated from the rest of the street", () => {
+it("isolates the workshop cutaway and Mini from the street", () => {
   withWorkshop((scene) => {
     const { street, mechanic, mini } = workshopLayers;
     const car = scene.getObjectByName("austin-mini")!;
@@ -150,6 +150,19 @@ it("keeps each English close-up isolated from the rest of the street", () => {
         expect(part.layers.isEnabled(hidden)).toBe(false);
       });
     }
+    const room = scene.getObjectByName("workshop-interior")!;
+    room.traverse((part) => {
+      expect(part.layers.isEnabled(street)).toBe(true);
+      expect(part.layers.isEnabled(mechanic)).toBe(true);
+      expect(part.layers.isEnabled(mini)).toBe(false);
+    });
+    scene.traverse((part) => {
+      if (!(part instanceof Mesh)) return;
+      if (part.material.type === "MeshPhongMaterial" || part.name === "entry-tread")
+        expect(part.layers.mask).toBe(1 << street);
+      if (part.layers.isEnabled(mini) && !part.material.transparent)
+        expect(car.getObjectById(part.id)).toBe(part);
+    });
     const bikes = scene.children.filter((part) => part.name === "scooter");
     expect(bikes.filter((bike) => bike.layers.isEnabled(mechanic))).toHaveLength(1);
     expect(bikes.some((bike) => bike.layers.isEnabled(mini))).toBe(false);
