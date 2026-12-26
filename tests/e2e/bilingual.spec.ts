@@ -135,8 +135,10 @@ test("the English workshop keeps navigation and directions usable without WebGL"
 test("the English hero fills the first screen and leaves shopping links below it", async ({ page, isMobile }) => {
   const sizes = isMobile
     ? [[390, 844], [320, 568], [844, 390]]
-    : [[779, 939], [1440, 900], [1024, 768], [1366, 600], [2560, 1300]];
+    : [[779, 939], [1366, 720], [1440, 900], [1024, 768], [1366, 600], [2560, 1300]];
   await page.goto("/en");
+  // Resize the mounted canvas, including a portrait-to-landscape change.
+  await expect(page.locator(".mini-embed canvas")).toBeVisible();
   const hero = page.locator(".en-welcome");
   const paths = page.locator(".en-paths");
   for (const [width, height] of sizes) {
@@ -153,8 +155,13 @@ test("the English hero fills the first screen and leaves shopping links below it
           canvas: rect(".mini-embed :is(canvas, .mini-poster)").height / innerHeight,
         };
       });
-    await expect.poll(async () => (await layout()).below, { message: `${width}x${height}` }).toBeGreaterThanOrEqual(0);
+    // The masthead's ResizeObserver may run after the viewport change.
+    await expect.poll(async () => {
+      const { below } = await layout();
+      return below >= 0 && (height < 700 || below < 2);
+    }, { message: `${width}x${height}` }).toBe(true);
     const now = await layout();
+    expect(now.below).toBeGreaterThanOrEqual(0);
     expect(now.gap).toBe(0);
     expect(now.sideways).toBe(0);
     expect(now.clear).toBe(true);

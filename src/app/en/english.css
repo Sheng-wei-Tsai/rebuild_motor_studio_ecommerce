@@ -54,7 +54,11 @@
 }
 /* The canvas takes whatever height the headline leaves. Its own pixel size must not feed back into the row. */
 .mini-embed {position:relative;display:grid;grid-template-rows:minmax(300px,1fr) 44px}
+.mini-embed :is(.mini-controls,.mini-status) {grid-row:2}
 .mini-embed :is(canvas,.mini-poster) {
+  position:absolute;
+  grid-area:1/1/2/2;
+  inset:0;
   width:100%;
   height:100%;
   contain:size;
