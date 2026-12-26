@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { clockText, conditions, type Observation } from "./weather";
+import { buildingCenter, extension } from "./Footprint";
 import { interiorView } from "./Interior";
 import { embeddedFrame, miniBay, streetCenterZ, workshop, workshopLayers } from "./Workshop";
 
@@ -185,10 +186,10 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
         const span =
           Math.max(
             embedded ? embeddedFrame.height : 17.9,
-            (embedded ? embeddedFrame.width : 15.4) / ratio,
+            (embedded ? embeddedFrame.width : 15.4 + extension) / ratio,
           ) *
             (1 - zoom - mini) +
-          Math.max(embedded ? 5.3 : 6.03, 8.65 / ratio) *
+          Math.max(embedded ? 6.18 : 6.45, (8.65 + extension) / ratio) *
             zoom +
           Math.max(3.08, 3.98 / ratio) * (mini - nose) +
           Math.max(embedded ? 2.2 : 2.12, 2.04 / ratio) * nose;
@@ -203,6 +204,7 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
             miniBay.z * mini +
             1.19 * Math.cos(carYaw) * nose,
           x =
+            buildingCenter * (1 - mini) +
             miniBay.x * mini +
             1.19 * Math.sin(carYaw) * nose +
             0.18 * zoom;

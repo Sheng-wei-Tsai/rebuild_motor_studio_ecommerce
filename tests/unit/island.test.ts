@@ -39,8 +39,8 @@ it("keeps the Mini on the ground and inside its marked bay", () => {
   car.position.set(miniBay.x, 0, miniBay.z);
   const bounds = new Box3().setFromObject(car, true);
   expect(bounds.min.y).toBeCloseTo(0, 1);
-  expect(bounds.min.x).toBeGreaterThan(3.64);
-  expect(bounds.max.x).toBeLessThan(5.49);
+  expect(bounds.min.x).toBeGreaterThan(6.02);
+  expect(bounds.max.x).toBeLessThan(7.87);
   expect(bounds.min.z).toBeGreaterThan(-1.6);
   expect(bounds.max.z).toBeLessThan(2.04);
 });
@@ -66,6 +66,38 @@ function withWorkshop(check: (scene: Scene) => void) {
     vi.unstubAllGlobals();
   }
 }
+it("parks two complete scooters within the black collection mat, visible through the cutaway", () => {
+  withWorkshop((scene) => {
+    const ready = scene.getObjectByName("collection-bikes")!;
+    const bounds = [new Box3(), new Box3()];
+    const parts = makeScooter(0xffffff).children;
+    expect(ready.children.map(part => part.name)).toEqual(parts.map(part => part.name));
+    for (const part of ready.children) {
+      if (!(part instanceof InstancedMesh)) throw Error("Expected a shared pair of " + part.name);
+      expect(part.count).toBe(2);
+      expect(part.layers.isEnabled(workshopLayers.mechanic)).toBe(true);
+      for (const [i, box] of bounds.entries()) {
+        const matrix = new Matrix4();
+        part.getMatrixAt(i, matrix);
+        matrix.premultiply(part.matrixWorld);
+        expect(matrix.determinant()).toBeCloseTo(1);
+        const pos = part.geometry.attributes.position;
+        const point = new Vector3();
+        for (let j = 0; j < pos.count; j++)
+          box.expandByPoint(point.fromBufferAttribute(pos, j).applyMatrix4(matrix));
+      }
+    }
+    for (const box of bounds) {
+      expect(box.min.x).toBeGreaterThan(1.51);
+      expect(box.max.x).toBeLessThan(3.45);
+      expect(box.min.z).toBeGreaterThan(-0.74);
+      expect(box.max.z).toBeLessThan(1.46);
+      expect(box.min.y).toBeCloseTo(0.018, 2);
+    }
+    expect(bounds[1].min.x - bounds[0].max.x).toBeGreaterThan(0.1);
+  });
+});
+
 it("keeps the parked scooters clear of the Mini grille and both headlights", () => {
   withWorkshop((scene) => {
     const scooters = scene.children.filter(
@@ -111,8 +143,8 @@ it("supports the parked Mini and the mechanic with paving at ground level", () =
       (o) => o instanceof InstancedMesh && o.geometry.type === "BoxGeometry",
     );
     for (const [x, z] of [
-      [4.05, 1.32],
-      [5.12, -0.84],
+      [6.43, 1.32],
+      [7.5, -0.84],
       [0.35, 1.3],
       [-1.7, 1.3],
     ]) {
@@ -214,7 +246,7 @@ it("keeps the whole street inside the larger English frame through a full turn",
       }
     });
     const { width, height, lift } = embeddedFrame;
-    const target = new Vector3(0, 4.72, streetCenterZ);
+    const target = new Vector3(1.19, 4.72, streetCenterZ);
     for (let degrees = 0; degrees < 360; degrees += 10) {
       const turn = (degrees * Math.PI) / 180;
       const eye = new Vector3(Math.sin(turn) * 22, 7.46, Math.cos(turn) * 22).add(target);
@@ -232,5 +264,19 @@ it("keeps the whole street inside the larger English frame through a full turn",
       expect(top).toBeLessThan(height / 2 + lift);
       expect(bottom).toBeGreaterThan(lift - height / 2);
     }
+  });
+});
+
+it("extends the green storey and roof over the added floor without filling the terrace", () => {
+  withWorkshop((scene) => {
+    const boxes = scene.children.filter(o => o instanceof InstancedMesh && o.geometry.type === "BoxGeometry");
+    const fromSide = (y: number) => new Raycaster(
+      new Vector3(7, y, 0), new Vector3(-1, 0, 0)
+    ).intersectObjects(boxes).map(hit => hit.point.x);
+    expect(fromSide(9).some(x => Math.abs(x - 3.945) < 0.001)).toBe(true);
+    expect(fromSide(10.7)[0]).toBeCloseTo(4.17);
+    const down = new Raycaster(new Vector3(5, 12, 0), new Vector3(0, -1, 0));
+    expect(down.intersectObject(scene.getObjectByName("upper")!)[0].point.y).toBeCloseTo(7.31);
+    expect(down.intersectObjects(boxes).some(hit => hit.point.y > 7.31)).toBe(false);
   });
 });
