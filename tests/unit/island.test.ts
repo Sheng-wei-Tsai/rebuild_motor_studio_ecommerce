@@ -99,3 +99,19 @@ it("supports the parked Mini and the mechanic with paving at ground level", () =
     }
   });
 });
+
+it("sets each round lens into the front wing, close to the bumper line", () => {
+  const car = makeMini();
+  car.updateMatrixWorld();
+  const bumper = new Box3().setFromObject(car, true).max.z;
+  const depthAt = (x: number) => new Raycaster(
+    new Vector3(x, 0.663, 2), new Vector3(0, 0, -1)
+  ).intersectObject(car)[0].point.z;
+  for (const side of [-1, 1]) {
+    const lens = depthAt(side * 0.519);
+    const wing = depthAt(side * 0.647);
+    expect(lens - wing).toBeGreaterThan(0);
+    expect(lens - wing).toBeLessThan(0.095);
+    expect(bumper - lens).toBeLessThan(0.04);
+  }
+});
