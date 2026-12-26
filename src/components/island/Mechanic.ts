@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { ball, Kit, rbox, skin, tube, type Station, type Vec } from "./Scooter";
+import { ball, Kit, loft, sample, rbox, skin, tube, type Station, type Vec } from "./Scooter";
 import { makeHead, mechanicSkin } from "./MechanicHead";
 import { makeToolChest } from "./ToolChest";
 
@@ -140,8 +140,8 @@ function solveLimb(
 const palette = {
   skin: mechanicSkin,
   shirt: 0x16274c,
-  seam: 0x263859,
-  stitching: 0x666e7a,
+  seam: 0x213250,
+  stitching: 0x465674,
   nail: 0xd19a79,
   trim: 0xebe1c7,
   red: 0xcf1b2e,
@@ -240,59 +240,77 @@ function sculptChest(): Kit<Cloth> {
     [0.453, 0, -0.008, 0.138, 0.078, 2.2],
     [0.478, 0, -0.008, 0.068, 0.064, 2],
   ];
-  const kit = new Kit<Cloth>()
-    .add("shirt", skin("y", torso, 30))
-    .add(
-      "shirt",
-      skin(
-        "y",
-        [
-          [0.441, 0, -0.006, 0.088, 0.081, 2.2],
-          [0.469, 0, -0.008, 0.077, 0.071, 2.2],
-          [0.484, 0, -0.008, 0.068, 0.061, 2.2],
-        ],
-        24,
-      ),
-    )
-    .add("seam", rbox(0.031, 0.103, 0.01, 0.003), [0, 0.388, 0.108], [-0.405, 0, 0]);
-  for (const y of [0.353, 0.388, 0.423])
-    kit.add(
-      "patch",
-      new THREE.CylinderGeometry(0.006, 0.006, 0.005, 10),
-      [0, y, 0.117 - (y - 0.39) * 0.43],
-      [HALF_PI - 0.4, 0, 0],
+  const fabric = skin("y", torso, 40, 54);
+  const pos = fabric.attributes.position;
+  // Shallow diagonal tension folds where the apron gathers the knit.
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i);
+    const weight = Math.exp(-(((y - 0.095) / 0.095) ** 2)) * Math.min(1, Math.abs(x) * 10);
+    pos.setZ(i, z + weight * z * 0.035 * Math.sin(92 * y + 29 * x + 2 * Math.sin(14 * x)));
+  }
+  fabric.computeVertexNormals();
+  const kit = new Kit<Cloth>().add("shirt", fabric);
+  // Follow the same stations as the shirt so the short button stand bends
+  // with the chest. The folded collar overlaps its top corners.
+  const stand: Station[] = [];
+  for (let i = 0; i <= 16; i++) {
+    const [y, , z, , radius] = sample(torso, (5 + (4 * i) / 16) / 9);
+    stand.push([y, 0, z + radius, 0.014, 0.003, 5]);
+    if (i === 2 || i === 5 || i === 9)
+      kit.add(
+        "patch",
+        new THREE.CylinderGeometry(0.005, 0.005, 0.004, 12),
+        [0, y, z + radius + 0.004],
+        [HALF_PI - (i === 2 ? 0.22 : 0.5), 0, 0],
+      );
+  }
+  kit.add("seam", skin("y", stand, 12, 24));
+
+  // From the point at centre front around the shoulder to mid-back.
+  // Each station pairs the roll at the neck with the free edge (mm).
+  const collar = [
+    [10, 465, 66, 49, 415, 100],
+    [31, 478, 52, 67, 431, 90],
+    [53, 489, 34, 89, 447, 76],
+    [62, 494, 9, 103, 461, 40],
+    [62, 496, -17, 104, 462, -18],
+    [51, 498, -44, 86, 459, -64],
+    [31, 499, -61, 53, 456, -85],
+    [0, 499, -69, 0, 453, -91],
+  ];
+  const folds: THREE.Vector3[][] = [],
+    hem: Vec[] = [];
+  for (let i = -28; i <= 28; i++) {
+    const side = i < 0 ? -1 : 1;
+    const [x, y, z, X, Y, Z] = sample(collar, 1 - Math.abs(i) / 28);
+    const start = new THREE.Vector3(side * x, y, z);
+    const end = new THREE.Vector3(side * X, Y, Z);
+    const normal = new THREE.Vector3(side * x, 30, z + 7).normalize();
+    const point = (u: number, h: number) =>
+      start
+        .clone()
+        .lerp(end, u)
+        .addScaledVector(normal, h + 4 * Math.sin(Math.PI * u))
+        .multiplyScalar(0.001);
+    folds.push(
+      [
+        [0, -2],
+        [0, 1],
+        [0.12, 2],
+        [0.5, 2],
+        [1, 1],
+        [1, -1],
+        [0.5, -2],
+        [0.12, -2],
+      ].map(([u, h]) => point(u, h)),
     );
-  // Pulled seams at the shoulders, and diagonal folds above the apron tie.
+    hem.push(point(0.93, 1.4).toArray());
+  }
+  kit.add("seam", loft(folds));
+  kit.add("stitching", tube(hem, 0.00085, 60, false, 5));
   for (const side of [-1, 1]) {
-    // Fold the polo collar down onto the chest and run piping along its edge.
-    kit.add(
-      "seam",
-      skin(
-        "y",
-        [
-          [0.493, side * 0.044, 0.038, 0.024, 0.007, 2.2],
-          [0.477, side * 0.051, 0.056, 0.04, 0.009, 2.3],
-          [0.454, side * 0.061, 0.072, 0.042, 0.009, 2.3],
-          [0.425, side * 0.074, 0.094, 0.026, 0.008, 2.5],
-          [0.397, side * 0.085, 0.106, 0.002, 0.003, 2],
-        ],
-        12,
-        12,
-      ),
-    );
-    kit.add(
-      "stitching",
-      tube(
-        [
-          [side * 0.018, 0.472, 0.065],
-          [side * 0.026, 0.452, 0.078],
-          [side * 0.055, 0.421, 0.101],
-          [side * 0.084, 0.399, 0.108],
-        ],
-        0.0016,
-        12,
-      ),
-    );
     kit.add(
       "seam",
       tube(
@@ -330,7 +348,7 @@ function sculptChest(): Kit<Cloth> {
       ),
     );
   }
-  kit.add("seam", new THREE.TorusGeometry(0.067, 0.003, 6, 28), [0, 0.481, -0.007], [HALF_PI, 0, 0]);
+
   pinShield(kit, [0.092, 0.268, 0.114], [0, 0.27, 0], 0.044);
 
   return kit;
@@ -355,7 +373,20 @@ function sculptUpperArm(side: number): Kit<Cloth> {
         22,
       ),
     )
-    .add("red", new THREE.TorusGeometry(0.0615, 0.0045, 8, 28), [0, -0.163, 0], [HALF_PI, 0, 0], [1, 1.08, 1])
+    .add(
+      "seam",
+      skin(
+        "y",
+        [
+          [-0.148, 0, 0, 0.062, 0.067, 2.1],
+          [-0.151, 0, 0, 0.064, 0.069, 2.1],
+          [-0.171, 0, 0, 0.061, 0.066, 2.1],
+          [-0.175, 0, 0, 0.056, 0.061, 2.1],
+        ],
+        22,
+        8,
+      ),
+    )
     .add(
       "skin",
       skin(
