@@ -4,6 +4,7 @@ import type { Conditions } from "./weather";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { makeMechanic } from "./Mechanic";
+import { makeUpperFloor } from "./UpperFloor";
 import { makeScooter } from "./Scooter";
 
 export const miniBay = { x: 4.56, z: 0.22, yaw: -0.105 } as const;
@@ -433,82 +434,18 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
     sign.geometry.dispose();
     scene.add(face);
   }
-  // Cobalt tiled corner, projected white window frames.
-  const blue = 0x2f6baf;
-  box(blue, 0, 5.55, -0.03, 6.72, 3.08, 5.22);
-  for (let j = 0; j <= 9; j++) {
-    box(0x275c99, 0, 4.19 + j * 0.31, 2.589, 6.74, 0.012, 0.018);
-    box(0x275c99, 3.37, 4.19 + j * 0.31, -0.03, 0.016, 0.012, 5.22);
-  }
-  for (let i = -10; i <= 10; i++)
-    box(0x275c99, i * 0.31, 5.58, 2.588, 0.013, 2.94, 0.017);
-  for (const x of [-3.27, -0.54, 2.3, 3.27])
-    box(blue, x, 5.56, 2.68, 0.16, 3, 0.25);
-  for (const x of [-1.91, 0.89]) {
-    box(iron, x, 5.69, 2.64, 1.78, 2.31, 0.12);
-    for (const s of [-1, 1]) {
-      box(ivory, x + s * 0.79, 5.69, 2.75, 0.075, 2.18, 0.13);
-      box(ivory, x, 5.69 + s * 1.06, 2.75, 1.65, 0.076, 0.13);
-      panel(
-        x + s * 0.39,
-        5.49,
-        2.72,
-        0.73,
-        1.59,
-        s === 1 ? "#ffbd79" : "#f68c44",
-        " ",
-      );
-      for (let k = 0; k < 5; k++)
-        box(teal, x + s * 0.39, 6.4 + k * 0.075, 2.76, 0.73, 0.035, 0.06);
-    }
-    box(ivory, x, 5.69, 2.76, 0.064, 2.13, 0.14);
-    box(ivory, x, 6.33, 2.76, 1.6, 0.062, 0.14);
-    box(steel, x, 4.55, 2.79, 1.85, 0.095, 0.39);
-    glow(x, 5.53, 3.03, 3.4, 0.53);
-  }
-  function ac(x: number, y: number, z: number) {
-    soft(0xdcd6c8, x, y, z, 0.52, 0.82, 1.25);
-    rod(iron, x + 0.29, y, z + 0.16, 0.7, 0.06, 0.7, Math.PI / 2);
-    for (let i = -4; i <= 4; i++)
-      box(steel, x + 0.33, y + i * 0.072, z + 0.16, 0.035, 0.024, 0.71);
-    for (let i = -1; i <= 1; i++)
-      box(steel, x + 0.34, y, z + 0.16 + i * 0.2, 0.033, 0.65, 0.017);
-    for (const s of [-1, 1])
-      box(iron, x, y - 0.46, z + s * 0.44, 0.68, 0.084, 0.07);
-  }
-  ac(3.65, 5.71, -1.62);
-  ac(3.65, 4.61, -1.62);
-  rod(steel, 3.51, 5.03, -0.75, 0.103, 3.91, 0.103);
+  scene.add(makeUpperFloor());
   panel(3.66, 3.7, -0.84, 3.12, 0.54, "#211f28", "MOTOR STUDIO", true);
   panel(-3.66, 3.7, -0.84, 3.12, 0.54, "#211f28", "HAOFADA").rotation.y =
     -Math.PI / 2;
-  // Rear service door, ventilation and balcony facing the alley.
-  for (const x of [-2, 0, 2]) {
-    box(iron, x, 5.52, -2.71, 1.63, 2.28, 0.16);
-    for (const k of [-1, 1]) {
-      panel(x + k * 0.355, 5.5, -2.81, 0.65, 1.93, "#ec9958", " ").rotation.y =
-        Math.PI;
-    }
-    box(steel, x, 4.43, -2.92, 1.84, 0.12, 0.66);
-    for (let j = -3; j <= 3; j++)
-      box(teal, x + j * 0.28, 4.84, -3.19, 0.045, 0.79, 0.04);
-    box(iron, x, 5.24, -3.19, 1.8, 0.07, 0.07);
-  }
   box(teal, -1.66, 1.36, -2.75, 1.52, 2.72, 0.16);
   for (let i = 0; i < 12; i++)
     box(iron, -1.66, 1.44 + i * 0.085, -2.86, 1.35, 0.045, 0.08);
   panel(1.39, 1.73, -2.73, 1.98, 1.66, "", "").rotation.y = Math.PI;
-  for (const x of [-3.05, 3.05]) rod(steel, x, 3.48, -2.85, 0.136, 6.96, 0.136);
   for (let i = -12; i <= 12; i++)
     box(teal, -0.64 + i * 0.175, 8.92, -2.55, 0.084, 3.25, 0.19);
   for (let i = -9; i <= 9; i++)
     box(teal, -2.94, 8.92, -0.42 + i * 0.2, 0.16, 3.24, 0.078);
-  for (const z of [-1.36, 0.88]) {
-    box(iron, -3.39, 5.62, z, 0.11, 2.21, 1.76);
-    panel(-3.46, 5.62, z, 1.59, 2.05, "#ffbc76", " ").rotation.y = -Math.PI / 2;
-    for (let i = -2; i <= 2; i++)
-      box(teal, -3.49, 5.62, z + i * 0.35, 0.11, 2.09, 0.054);
-  }
   panel(-0.64, 11.58, -1.6, 3.58, 1.1, "#bb2231", "HAOFADA").rotation.y =
     Math.PI;
   panel(-2.49, 11.58, -0.28, 2.47, 1.1, "#bb2231", "好發達").rotation.y =
@@ -534,14 +471,6 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
   shadow(0.52, 0.013, 2.13, 3.6, 1.66);
   shadow(2.33, 7.32, 0.68, 3.65, 5.46);
   // Upper gallery, service balcony and rooftop marquee
-  box(iron, 0, 7.06, 0, 6.94, 0.13, 5.52);
-  soft(ivory, 0, 7.2, 0, 7.08, 0.22, 5.66);
-  for (const x of [-3.42, 3.42]) box(steel, x, 7.71, 0, 0.045, 0.05, 5.51);
-  for (const z of [-2.71, 2.71]) {
-    box(iron, 0, 7.74, z, 6.88, 0.048, 0.05);
-    for (let i = -4; i <= 4; i++)
-      box(iron, i * 0.85, 7.51, z, 0.044, 0.46, 0.044);
-  }
   box(glass, -0.64, 8.96, -0.41, 4.41, 3.29, 4.08);
   rod(iron, -0.64, 8.97, 1.67, 2.26, 0.21, 2.26, 0, Math.PI / 2);
   for (let i = -8; i <= 8; i++)
@@ -583,16 +512,6 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
   panel(1.205, 11.58, -0.28, 2.47, 1.1, "#bb2231", "好發達", true);
   shadow(-0.62, 10.82, -0.4, 5.2, 4.2);
   glow(-0.55, 11.6, 1.18, 3, 0.22);
-  for (const x of [-2.91, 2.86]) {
-    for (let i = 0; i < 8; i++)
-      box(steel, x, 4.47 + i * 0.308, 2.685, 0.042, 0.304, 0.04);
-  }
-  for (const z of [-1.34, 0.67]) {
-    box(steel, 3.43, 6.58, z, 0.15, 0.75, 1.72);
-    box(glass, 3.52, 6.58, z, 0.1, 0.66, 1.6);
-    for (let i = -2; i <= 2; i++)
-      box(teal, 3.6, 6.58, z + i * 0.36, 0.05, 0.66, 0.048);
-  }
   // Clusters of small facets with warm tips and shaded undersides
   function cherry(x: number, y: number, z: number, s: number) {
     const bark = 0x573540;
