@@ -5,10 +5,11 @@ import { clockText, conditions, type Observation } from "./weather";
 import { miniBay, workshop } from "./Workshop";
 
 const views = ["全景", "正面", "看店長", "Mini"];
+const englishViews = ["360°", "Front", "Mechanic", "Mini"];
 // Along +Z with a slight yaw into the lane, matching the parked car.
 const carYaw = miniBay.yaw;
 const angles = [0.58, 0, -0.145, carYaw + 0.94];
-export default function Island() {
+export default function Island({ embedded = false }: { embedded?: boolean }) {
   const [status, report] = useState("");
   const ref = useRef<HTMLCanvasElement>(null);
   const [front, setFront] = useState(false);
@@ -91,6 +92,11 @@ export default function Island() {
     let renderer: T.WebGLRenderer | undefined,
       frame = 0,
       disposed = false;
+    let visible = true;
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+    });
+    observer.observe(canvas);
     const lost = () => {
       cancelAnimationFrame(frame);
       clearInterval(timer);
@@ -121,7 +127,7 @@ export default function Island() {
       function loop(now: number) {
         if (!renderer || disposed) return;
         frame = requestAnimationFrame(loop);
-        if (now - previous < 31) return;
+        if (!visible || now - previous < 31) return;
         const dt = Math.min(0.1, (now - previous) / 1000);
         previous = now;
         const target = cmd.view === 2 ? 1 : 0,
@@ -196,6 +202,7 @@ export default function Island() {
     });
     return () => {
       disposed = true;
+      observer.disconnect();
       controller.abort();
       clearInterval(timer);
       clearInterval(poll);
@@ -247,12 +254,25 @@ export default function Island() {
       select(0);
     }
   }
+  const canvasLabel = embedded
+    ? state === "fallback"
+      ? "Miniature of Haofada’s Tianmu workshop"
+      : "Drag or use the left and right arrow keys to rotate the view"
+    : view === 3
+      ? "Austin Mini，可拖曳或按左右方向鍵調整角度"
+      : "好發達微縮機車行，左右拖曳或按左右方向鍵可 360° 環視";
   return (
-    <section className="miniature" data-state={state}>
-      <h1>
-        好發達車業 <small>天母東路 8 巷 99 號</small>
-      </h1>
-      {state === "ready" && (
+    <section
+      className={embedded ? "miniature mini-embed" : "miniature mini-full"}
+      data-state={state}
+      aria-label={embedded ? "Explore Haofada Motor Studio in 3D" : undefined}
+    >
+      {!embedded && (
+        <h1>
+          好發達車業 <small>天母東路 8 巷 99 號</small>
+        </h1>
+      )}
+      {!embedded && state === "ready" && (
         <a
           className="station"
           href="https://www.cwa.gov.tw/V8/C/W/OBS_Station.html?ID=C0A9C"
@@ -266,24 +286,26 @@ export default function Island() {
         <div className="mini-detail">
           <strong lang="en">Austin Mini</strong>
           <button
-            style={{ marginLeft: "auto", marginRight: 6 }}
+            className="mini-side"
             onClick={() => focusView(3, false, true)}
           >
-            正側面
+            {embedded ? "Side view" : "正側面"}
           </button>
           <button onClick={() => focusView(3, !front)}>
-            {front ? "看整車" : "車頭特寫"}
+            {embedded
+              ? front
+                ? "Full car"
+                : "Close-up"
+              : front
+                ? "看整車"
+                : "車頭特寫"}
           </button>
         </div>
       )}
       <canvas
         ref={ref}
-        aria-label={
-          view === 3
-            ? "Austin Mini，可拖曳或按左右方向鍵調整角度"
-            : "好發達微縮機車行，左右拖曳或按左右方向鍵可 360° 環視"
-        }
-        tabIndex={0}
+        aria-label={canvasLabel}
+        tabIndex={state === "ready" ? 0 : -1}
         onKeyDown={(e) => {
           if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
             e.preventDefault();
@@ -308,10 +330,12 @@ export default function Island() {
       />
       {state === "ready" ? (
         <div className="mini-controls">
-          <small className="orbit-hint">
-            {view === 3 ? "左右拖曳 · 查看細節" : "左右拖曳 · 360° 環視"}
-          </small>
-          {views.map((label, i) => (
+          {!embedded && (
+            <small className="orbit-hint">
+              {view === 3 ? "左右拖曳 · 查看細節" : "左右拖曳 · 360° 環視"}
+            </small>
+          )}
+          {(embedded ? englishViews : views).map((label, i) => (
             <button
               key={label}
               aria-pressed={view === i}
@@ -321,7 +345,15 @@ export default function Island() {
             </button>
           ))}
           <button
-            aria-label={paused ? "播放" : "暫停"}
+            aria-label={
+              embedded
+                ? paused
+                  ? "Play animation"
+                  : "Pause animation"
+                : paused
+                  ? "播放"
+                  : "暫停"
+            }
             onClick={() => {
               control.current.paused = !paused;
               pause(!paused);
@@ -339,6 +371,10 @@ export default function Island() {
               />
             </svg>
           </button>
+        </div>
+      ) : embedded ? (
+        <div className="mini-status" role="status">
+          {state === "loading" ? "Loading 3D view…" : "Workshop preview"}
         </div>
       ) : (
         <span role="status">

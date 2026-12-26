@@ -102,3 +102,25 @@ test("checklists and shop notes still work with restricted browser permissions",
   await page.getByRole("button", { name: "Copy Chinese message" }).click();
   await expect(page.locator("#shop-note")).toContainText("show this screen");
 });
+
+test("the English workshop keeps navigation and directions usable without WebGL", async ({ page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      value(this: HTMLCanvasElement, type: string, ...args: unknown[]) {
+        return type.startsWith("webgl") ? null : Reflect.apply(getContext, this, [type, ...args]);
+      },
+    });
+  });
+  await page.goto("/en");
+  const shop = page.locator(".en-workshop");
+  await expect(shop.getByRole("status")).toHaveText("Workshop preview");
+  await expect(shop.locator("canvas")).toHaveCSS("background-image", /island\.webp/);
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page.locator(".nav-book")).toBeVisible();
+  await expect(page.locator("body")).not.toHaveCSS("overflow-y", "hidden");
+  await expect(shop.getByRole("link", { name: /Tianmu East Road/ })).toBeVisible();
+  await page.getByRole("link", { name: /Explain a problem/ }).click();
+  await expect(page).toHaveURL(/\/en\/check$/);
+  await expect(page.locator(".miniature")).toHaveCount(0);
+});
