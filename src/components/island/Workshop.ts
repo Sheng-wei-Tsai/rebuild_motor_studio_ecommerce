@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { makeMechanic } from "./Mechanic";
 import { makeScooter } from "./Scooter";
 
+export const miniBay = { x: 4.56, z: 0.22, yaw: -0.105 } as const;
 const iron = 0x263040,
   teal = 0x19716e,
   ivory = 0xeddabe,
@@ -357,6 +358,7 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
   box(steel, 0.5, 0.287, 2.05, 2.23, 0.024, 0.78);
   function scooter(c: number, x: number, y: number, z: number, r: number) {
     const bike = makeScooter(c);
+    bike.name = "scooter";
     bike.rotation.y = r;
     bike.position.set(x, y, z);
     scene.add(bike);
@@ -364,15 +366,15 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
   }
   scooter(0xfdb339, 0.5, 0.3, 2.05, 0);
   scooter(0xd51c35, -2.55, 0, 2.92, 0.24);
-  scooter(0x96e7dd, 3.13, 0, 2.93, -0.27);
+  scooter(0x96e7dd, 2.34, 0, 3.22, 0.08);
   const actor = makeMechanic();
   scene.add(actor.root);
   const feet = shadow(0, 0.012, 1.3, 1.42, 0.82);
   box(steel, 0, 0.005, 3.15, 1.9, 0.06, 0.97, 0, 0.045);
   panel(1.55, 2.12, 2.91, 0.41, 0.29, "#00524e", "99");
   const mini = makeMini();
-  mini.position.set(4.56, 0, 0.22);
-  mini.rotation.y = -0.105;
+  mini.position.set(miniBay.x, 0, miniBay.z);
+  mini.rotation.y = miniBay.yaw;
   scene.add(mini);
   shadow(4.56, 0.018, 0.22, 2.46, 4.6);
   shadow(4.56, 0.021, 0.22, 1.87, 3.72);

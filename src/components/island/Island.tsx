@@ -2,18 +2,22 @@
 import { useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { clockText, conditions, type Observation } from "./weather";
-import { workshop } from "./Workshop";
+import { miniBay, workshop } from "./Workshop";
 
 const views = ["全景", "正面", "看店長", "Mini"];
-const angles = [0.58, 0, -0.145, 1.04];
+// Along +Z with a slight yaw into the lane, matching the parked car.
+const carYaw = miniBay.yaw;
+const angles = [0.58, 0, -0.145, carYaw + 0.76];
 export default function Island() {
   const [status, report] = useState("");
   const ref = useRef<HTMLCanvasElement>(null);
+  const [front, setFront] = useState(false);
   const [view, select] = useState(0),
     [paused, pause] = useState(false),
     [state, set] = useState("loading");
   const control = useRef({
     view: 0,
+    front: false,
     pointer: 0,
     angle: angles[0],
     paused: false,
@@ -107,6 +111,7 @@ export default function Island() {
       const animate = workshop(scene, logo);
       let previousWeather: typeof weather | undefined;
       let mini = 0,
+        nose = 0,
         angle = angles[0],
         zoom = 0,
         t = 4,
@@ -120,7 +125,8 @@ export default function Island() {
         const dt = Math.min(0.1, (now - previous) / 1000);
         previous = now;
         const target = cmd.view === 2 ? 1 : 0,
-          car = cmd.view === 3 ? 1 : 0;
+          car = cmd.view === 3 ? 1 : 0,
+          detail = cmd.front ? 1 : 0;
         const resize = w !== canvas.clientWidth || h !== canvas.clientHeight;
         if (resize) {
           w = canvas.clientWidth;
@@ -130,7 +136,8 @@ export default function Island() {
         }
         if (!w || !h) return;
         const still =
-          Math.abs(car - mini) +
+          Math.abs(detail - nose) +
+            Math.abs(car - mini) +
             Math.abs(target - zoom) +
             Math.abs(cmd.angle - angle) <
           0.0002;
@@ -146,22 +153,28 @@ export default function Island() {
         zoom += (target - zoom) * blend;
         if (!cmd.paused) t += dt;
         mini += (car - mini) * blend;
+        nose += (detail - nose) * blend;
         animate(t, weather);
         const ratio = w / h;
         const span =
           Math.max(17.9, 15.4 / ratio) * (1 - zoom - mini) +
           Math.max(4.18, 5.32 / ratio) * zoom +
-          Math.max(4.18, 4.25 / ratio) * mini;
-        const y = 4.72 - 3.42 * zoom - 3.66 * mini,
-          z = 0.5 + 1.53 * zoom - 0.28 * mini,
-          x = 4.56 * mini;
+          Math.max(3.08, 3.98 / ratio) * (mini - nose) +
+          Math.max(2.12, 2.04 / ratio) * nose;
+        const y = 4.72 - 3.42 * zoom - 3.9 * mini - 0.16 * nose,
+          z =
+            0.5 +
+            1.53 * zoom -
+            (0.5 - miniBay.z) * mini +
+            1.19 * Math.cos(carYaw) * nose,
+          x = miniBay.x * mini + 1.19 * Math.sin(carYaw) * nose;
         camera.left = (-span * ratio) / 2;
         camera.right = -camera.left;
         camera.top = span / 2;
         camera.bottom = -camera.top;
         camera.position.set(
           x + Math.sin(angle) * 22,
-          y + 7.46 - 1.24 * zoom,
+          y + 7.46 - 1.24 * zoom - 3.95 * mini - 1.84 * nose,
           z + Math.cos(angle) * 22,
         );
         camera.lookAt(x, y, z);
@@ -202,8 +215,26 @@ export default function Island() {
       renderer?.dispose();
     };
   }, []);
+  function focusView(index: number, close = false) {
+    const c = control.current;
+    select(index);
+    setFront(close);
+    c.view = index;
+    c.front = close;
+    const delta = (close ? carYaw : angles[index]) - c.angle;
+    c.angle += Math.atan2(Math.sin(delta), Math.cos(delta));
+  }
   function rotate(delta: number) {
     const c = control.current;
+    if (c.view === 3) {
+      // Stay on the street side so the garage never occludes the close-up.
+      const local = c.angle - carYaw;
+      const yaw = Math.atan2(Math.sin(local), Math.cos(local));
+      c.angle +=
+        T.MathUtils.clamp(yaw + delta * 0.48, -0.09, c.front ? 0.38 : 1.7) -
+        yaw;
+      return;
+    }
     c.angle += delta;
     if (c.view !== 0) {
       c.view = 0;
@@ -225,9 +256,21 @@ export default function Island() {
           氣象署 · 天母 ↗<small>{status}</small>
         </a>
       )}
+      {view === 3 && state === "ready" && (
+        <div className="mini-detail">
+          <strong lang="en">Austin Mini</strong>
+          <button onClick={() => focusView(3, !front)}>
+            {front ? "看整車" : "車頭特寫"}
+          </button>
+        </div>
+      )}
       <canvas
         ref={ref}
-        aria-label="好發達微縮機車行，左右拖曳或按左右方向鍵可 360° 環視"
+        aria-label={
+          view === 3
+            ? "Austin Mini，可拖曳或按左右方向鍵調整角度"
+            : "好發達微縮機車行，左右拖曳或按左右方向鍵可 360° 環視"
+        }
         tabIndex={0}
         onKeyDown={(e) => {
           if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -253,20 +296,14 @@ export default function Island() {
       />
       {state === "ready" ? (
         <div className="mini-controls">
-          <small className="orbit-hint">左右拖曳 · 360° 環視</small>
+          <small className="orbit-hint">
+            {view === 3 ? "左右拖曳 · 查看細節" : "左右拖曳 · 360° 環視"}
+          </small>
           {views.map((label, i) => (
             <button
               key={label}
               aria-pressed={view === i}
-              onClick={() => {
-                select(i);
-                control.current.view = i;
-                const delta = angles[i] - control.current.angle;
-                control.current.angle += Math.atan2(
-                  Math.sin(delta),
-                  Math.cos(delta),
-                );
-              }}
+              onClick={() => focusView(i)}
             >
               {label}
             </button>
