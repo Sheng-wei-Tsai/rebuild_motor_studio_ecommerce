@@ -7,7 +7,7 @@ import { miniBay, workshop } from "./Workshop";
 const views = ["全景", "正面", "看店長", "Mini"];
 // Along +Z with a slight yaw into the lane, matching the parked car.
 const carYaw = miniBay.yaw;
-const angles = [0.58, 0, -0.145, carYaw + 0.76];
+const angles = [0.58, 0, -0.145, carYaw + 0.94];
 export default function Island() {
   const [status, report] = useState("");
   const ref = useRef<HTMLCanvasElement>(null);
@@ -156,12 +156,17 @@ export default function Island() {
         nose += (detail - nose) * blend;
         animate(t, weather);
         const ratio = w / h;
+        // At broadside, look level across the wheel centres to avoid foreshortening.
+        const profile =
+          (mini - nose) *
+          T.MathUtils.smoothstep(Math.sin(angle - carYaw), 0.82, 1);
         const span =
           Math.max(17.9, 15.4 / ratio) * (1 - zoom - mini) +
           Math.max(4.18, 5.32 / ratio) * zoom +
           Math.max(3.08, 3.98 / ratio) * (mini - nose) +
           Math.max(2.12, 2.04 / ratio) * nose;
-        const y = 4.72 - 3.42 * zoom - 3.9 * mini - 0.16 * nose,
+        const y =
+            4.72 - 3.42 * zoom - 3.9 * mini - 0.16 * nose - 0.13 * profile,
           z =
             0.5 +
             1.53 * zoom -
@@ -174,7 +179,7 @@ export default function Island() {
         camera.bottom = -camera.top;
         camera.position.set(
           x + Math.sin(angle) * 22,
-          y + 7.46 - 1.24 * zoom - 3.95 * mini - 1.84 * nose,
+          y + 7.46 - 1.24 * zoom - 3.95 * mini - 1.84 * nose - 3.51 * profile,
           z + Math.cos(angle) * 22,
         );
         camera.lookAt(x, y, z);
@@ -215,13 +220,14 @@ export default function Island() {
       renderer?.dispose();
     };
   }, []);
-  function focusView(index: number, close = false) {
+  function focusView(index: number, close = false, side = false) {
     const c = control.current;
     select(index);
     setFront(close);
     c.view = index;
     c.front = close;
-    const delta = (close ? carYaw : angles[index]) - c.angle;
+    const delta =
+      (close ? carYaw : side ? carYaw + Math.PI / 2 : angles[index]) - c.angle;
     c.angle += Math.atan2(Math.sin(delta), Math.cos(delta));
   }
   function rotate(delta: number) {
@@ -259,6 +265,12 @@ export default function Island() {
       {view === 3 && state === "ready" && (
         <div className="mini-detail">
           <strong lang="en">Austin Mini</strong>
+          <button
+            style={{ marginLeft: "auto", marginRight: 6 }}
+            onClick={() => focusView(3, false, true)}
+          >
+            正側面
+          </button>
           <button onClick={() => focusView(3, !front)}>
             {front ? "看整車" : "車頭特寫"}
           </button>

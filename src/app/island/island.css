@@ -178,3 +178,14 @@ body:has(.miniature) {
 .mini-detail button:hover {
   background: #27242a;
 }
+@media (max-width: 420px) {
+  .mini-detail {
+    font-size: 16px;
+    left: 4%;
+    right: 4%;
+  }
+  .mini-detail button {
+    padding: 0 11px;
+    font-size: 13px;
+  }
+}
