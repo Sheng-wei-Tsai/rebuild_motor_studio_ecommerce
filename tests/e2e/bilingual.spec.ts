@@ -16,7 +16,14 @@ test("an applicant can switch languages both ways and call the shop", async ({ p
 
 test("a rider can use a local Chinese note and navigate in English", async ({ page }) => {
   await page.goto("/en");
-  await page.locator(".nav-book").click();
+  const visit = page.getByRole("banner").getByRole("link", { name: "Plan a visit", exact: true });
+  await expect(visit).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await page.locator(".locale-link").focus();
+  await page.keyboard.press("Tab");
+  await expect(visit).toBeFocused();
+  await expect(visit).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Enter");
+  await expect(visit).toHaveAttribute("aria-current", "page");
   await expect(page).toHaveURL(/\/en\/booking$/);
   await page.getByLabel("What do you need?").selectOption({ label: "Emission Test" });
   await page.getByLabel("Scooter model").fill("Cygnus");
