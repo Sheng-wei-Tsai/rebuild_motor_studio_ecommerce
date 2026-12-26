@@ -1,4 +1,4 @@
-import { Mesh, Vector3 } from "three";
+import { Box3, Matrix4, Mesh, Vector3 } from "three";
 import { expect, it } from "vitest";
 import { makeMechanic, mechanicPeriod } from "../../src/components/island/Mechanic";
 import { makeScooter } from "../../src/components/island/Scooter";
@@ -172,4 +172,46 @@ it("narrows the eyes while working, blinks on a glance and resets after seeking"
   expect(head.rotation.x).toBeLessThan(working);
   pose(4);
   expect(eyes.scale.y).toBe(focused);
+});
+
+it("keeps the curved bill above the open lids and clear of hands and tools throughout the cycle", () => {
+  const head = root.getObjectByName("head")!;
+  const eyes = head.getObjectByName("eyes") as Mesh;
+  const face = head.children.find((part) => part instanceof Mesh && part !== eyes) as Mesh;
+  pose(0);
+  eyes.geometry.computeBoundingBox();
+  const opening = eyes.geometry.boundingBox!;
+  expect(opening.max.y - opening.min.y).toBeGreaterThan(13);
+
+  // Isolate the projecting bill in head-local millimetres, beyond the nose.
+  const brim = new Box3();
+  const vertex = new Vector3();
+  const positions = face.geometry.attributes.position;
+  for (let i = 0; i < positions.count; i++) {
+    vertex.fromBufferAttribute(positions, i);
+    if (vertex.z > 125) brim.expandByPoint(vertex);
+  }
+  expect(brim.max.z).toBeGreaterThan(160);
+  expect(brim.min.y).toBeGreaterThan(eyes.position.y + opening.max.y + 10);
+
+  const relative = new Matrix4();
+  const inverse = new Matrix4();
+  const bounds = new Box3();
+  for (let frame = 0; frame < mechanicPeriod * 30; frame++) {
+    pose(frame / 30);
+    inverse.copy(head.matrixWorld).invert();
+    for (const part of [...arms, wrench, station]) {
+      part.traverse((mesh) => {
+        if (!(mesh instanceof Mesh)) return;
+        relative.multiplyMatrices(inverse, mesh.matrixWorld);
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        if (!bounds.copy(mesh.geometry.boundingBox).applyMatrix4(relative).intersectsBox(brim)) return;
+        const points = mesh.geometry.attributes.position;
+        for (let i = 0; i < points.count; i++) {
+          vertex.fromBufferAttribute(points, i).applyMatrix4(relative);
+          if (brim.containsPoint(vertex)) throw new Error("Bill contact at frame " + frame);
+        }
+      });
+    }
+  }
 });

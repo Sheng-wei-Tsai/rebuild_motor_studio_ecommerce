@@ -1,6 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { ball, loft, sample, skin, tube, type Vec } from "./Scooter";
+import { ball, loft, rbox, sample, skin, tube, type Vec } from "./Scooter";
 
 // Local portrait coordinates in millimetres. The neck pivot is at the shirt
 // collar. +Z is forward. All colour is painted on the mesh, no photo textures.
@@ -16,12 +16,12 @@ const hair = 0x15151a;
 const sections = [
   [18, 7, 58, 76],
   [21, 23, 36, 89],
-  [29, 36, 12, 96],
-  [39, 46, -11, 97],
-  [52, 58, -29, 97],
-  [66, 65, -45, 98],
-  [84, 71, -63, 98],
-  [104, 76, -81, 98],
+  [29, 38, 12, 94],
+  [39, 47, -11, 94],
+  [52, 59, -29, 96],
+  [66, 67, -45, 98],
+  [84, 74, -63, 98],
+  [104, 79, -81, 98],
   [119, 78, -90, 98],
   [137, 78, -96, 98],
   [153, 80, -98, 99],
@@ -51,16 +51,16 @@ function depth(row: number[], x: number) {
   const curve = Math.max(0, 1 - lateral ** n) ** (1 / n);
   const base = (back + front) / 2 + ((front - back) / 2) * curve;
   const socket = bell(u - 33, 20);
-  const bridge = bell(x, 9 + 4 * bell(y - 108, 13));
+  const bridge = bell(x, 10 + 6 * bell(y - 108, 13));
   const relief =
     socket * (3 * bell(y - 154, 11) - 4 * bell(y - 136, 12)) +
-    2.9 * bell(u - 49, 21) * bell(y - 115, 16) -
-    1.9 * bell(u - 54, 23) * bell(y - 82, 24) +
-    bridge * (12 * bell(y - 122, 28) + 13 * bell(y - 106, 11)) +
-    9 * bell(u - 14, 7.8) * bell(y - 101, 7) -
+    2.2 * bell(u - 49, 21) * bell(y - 115, 16) -
+    0.2 * bell(u - 54, 23) * bell(y - 82, 24) +
+    bridge * (10 * bell(y - 122, 30) + 11 * bell(y - 106, 12)) +
+    10 * bell(u - 15, 7.8) * bell(y - 101, 7) -
     2 * bell(x, 4) * bell(y - 88, 7) +
     3 * bell(u, 27) * bell(y - 76, 15) +
-    3 * bell(x, 18) * bell(y - 39, 10) -
+    2 * bell(x, 18) * bell(y - 39, 10) -
     1.1 * bell(u - (18 + (100 - y) * 0.35), 3) * bell(y - 86, 16);
   return base + relief * ramp(0, 0.38, curve);
 }
@@ -97,7 +97,7 @@ function paintSkin(c: T.Color, x: number, y: number, z: number) {
   );
   const moustache = bell(y - (87 - u * 0.21), 6.3) * bell(u - 12, 15) * ramp(0, 5, u);
   const chin = bell(y - 36, 14) * bell(u, 29) + 0.58 * bell(y - 50, 17) * bell(u - 47, 19);
-  c.lerp(stubble, forward * (0.85 * moustache + 0.6 * chin));
+  c.lerp(stubble, forward * (0.99 * moustache + 0.6 * chin));
 }
 const cheek = new T.Color(0xc06b52),
   stubble = new T.Color(0x51392e);
@@ -129,16 +129,116 @@ function batch(material: T.Material) {
   return { add, finish };
 }
 
-// Clipped temples, step above each ear, low nape and a swept-up front.
-// Top ridges are part of the silhouette and run from hairline to crown.
+type Add = ReturnType<typeof batch>["add"];
+
+// Crown cut high over the forehead and low at the nape. Raise the bottom
+// edge around the rear opening so the hair is visible through the arch.
+function cap(add: Add) {
+  const cloth = 0x92b6c4,
+    welt = 0x7293a2;
+  function crown(a: number, v: number): Vec {
+    const f = cos(a),
+      d = (PI - abs(a)) / 0.56;
+    const bottom = 167 + 19 * f + 41 * Math.sqrt(Math.max(0, 1 - d * d));
+    const u = (v * PI) / 2;
+    const r = cos(u) ** 0.76 * (1 + 0.014 * sin(3 * a) ** 2);
+    return [91 * r * sin(a), mix(bottom, 258, sin(u)), 109 * r * f + 3];
+  }
+  const points: number[] = [],
+    indices: number[] = [];
+  const edge: Vec[] = [];
+  for (let j = 0; j <= 72; j++) {
+    const a = PI * (j / 36 - 1);
+    edge.push(crown(a, 0));
+    for (let i = 0; i <= 12; i++) {
+      const k = points.length / 3;
+      points.push(...crown(a, i / 12));
+      if (i && j) indices.push(k - 14, k - 1, k, k - 14, k, k - 13);
+    }
+    if (j % 12 === 0 && j < 72) {
+      const seam = Array.from({ length: 13 }, (_, i) => crown(a, i / 12));
+      add(tube(seam, 1.05, 18, false, 5), welt);
+    }
+  }
+  const shell = new T.BufferGeometry();
+  shell.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+  shell.setIndex(indices);
+  shell.computeVertexNormals();
+  add(shell, cloth);
+  add(tube(edge, 2, 96, true, 6), welt);
+  // Inset sweatband closes the underside against the temples. The same
+  // arch as the crown leaves the strap opening clear.
+  add(
+    loft(
+      edge.map(([x, y, z]) => [
+        new T.Vector3(x, y, z),
+        new T.Vector3(x * 0.82, y - 1, z * 0.82),
+        new T.Vector3(x * 0.82, y + 6, z * 0.82),
+        new T.Vector3(x * 0.98, y + 6, z * 0.98),
+      ]),
+    ),
+    0x50697c,
+  );
+  add(ball(1, 12, 6).scale(8, 4, 8).translate(0, 259, 3), welt);
+  for (const s of [-1, 1]) {
+    for (const panel of [1, 3, 5]) {
+      const a = (s * panel * PI) / 6;
+      const hole = ball(1, 8, 5).scale(3.3, 3.3, 2).rotateX(-0.48).rotateY(a);
+      add(hole.translate(...crown(a, 0.36)), 0x486171);
+    }
+  }
+  add(
+    skin(
+      "x",
+      [-54, -30, 0, 30, 54].map((x) => [x, 158, -108 + 0.007 * x * x, 7.8, 3, 4]),
+      8,
+      16,
+    ),
+    cloth,
+  );
+  add(rbox(13, 18, 6, 2).rotateY(0.34).translate(32, 158, -104), 0x455561);
+
+  // Each cross section runs from the forehead to the rolled leading edge.
+  const rings: T.Vector3[][] = [],
+    stitches: Vec[] = [];
+  for (let i = -20; i <= 20; i++) {
+    const u = i / 20,
+      x = 82 * u;
+    const rear = 108 * Math.sqrt(1 - (x / 91) ** 2),
+      front = 174 - 27 * u * u - 86 * u ** 8;
+    const point = (v: number, h: number): Vec => [
+      x,
+      186 - 10 * u * u - 5 * v - 9 * u * u * v + 2 * sin(PI * v) + h,
+      mix(rear, front, v),
+    ];
+    rings.push(
+      [
+        [0, -2],
+        [0, 2],
+        [0.5, 2.6],
+        [0.98, 2.5],
+        [1, 1],
+        [1, -1],
+        [0.98, -2.5],
+        [0.5, -2.6],
+      ].map(([v, h]) => new T.Vector3(...point(v, h))),
+    );
+    stitches.push(point(1 - 5 / (front - rear), 2.5));
+  }
+  add(loft(rings), cloth, (c, x, y, z) =>
+    c.multiplyScalar(y < 186 - 10 * (x / 82) ** 2 - 5 * ramp(100, 177, z) ? 0.67 : 1),
+  );
+  add(tube(stitches, 0.8, 50, false, 5), welt);
+}
+
 function haircut(add: ReturnType<typeof batch>["add"]) {
   const rings: T.Vector3[][] = [];
   const fade = new T.Color(0x5c4840);
-  for (let i = 0; i <= 20; i++) {
-    const v = i / 20,
+  for (let i = 0; i <= 12; i++) {
+    const v = i / 12,
       ring: T.Vector3[] = [];
-    for (let j = 0; j < 112; j++) {
-      const a = (2 * PI * j) / 112,
+    for (let j = 0; j < 88; j++) {
+      const a = (2 * PI * j) / 88,
         f = cos(a),
         s = sin(a);
       const line =
@@ -151,23 +251,13 @@ function haircut(add: ReturnType<typeof batch>["add"]) {
         19 * bell(f - 0.33, 0.14) +
         1.2 * sin(a * 11) +
         0.6 * sin(a * 19);
-      const y = mix(line, 244, sin((v * PI) / 2));
+      const y = mix(Math.min(line, 177), 207, sin((v * PI) / 2));
       const row = section(y),
         w = row[1];
       const x = w * s;
       const z = f > 0 ? depth(row, x) : (row[2] + row[3]) / 2 + ((row[3] - row[2]) / 2) * f;
-      const quiff = ramp(0.25, 0.94, f) * bell(v - 0.36, 0.47);
-      const wave = 39 * a + 15 * v + 2 * sin(v * PI) + 0.93 * sin(6 * a);
-      const ridges = (1.65 * cos(wave) + 1.1 * sin(23 * a + 7 * v)) * ramp(151, 210, y) * (1 - v * v);
-      const part = bell(a - 0.61 - 0.33 * v, 0.044) * ramp(170, 208, y) * 6;
-      const pad = Math.max(2.7, 3.2 + 5 * ramp(165, 223, y) + ridges + 8 * quiff - part) * (1 - v ** 5);
-      ring.push(
-        new T.Vector3(
-          x + s * pad - 4 * v * v,
-          y + v * 18 + quiff * (20 - 19 * s) * sin(PI * v) + ridges - part,
-          z + f * pad - 4 * v * v,
-        ),
-      );
+      const pad = 3.7 + sin(47 * a + 5 * v) * 0.45;
+      ring.push(new T.Vector3(x + s * pad, y, z + f * pad));
     }
     rings.push(ring);
   }
@@ -201,6 +291,7 @@ export function makeHead(material: T.Material) {
   );
   add(skull(), mechanicSkin, paintSkin);
   haircut(add);
+  cap(add);
 
   const eyes = batch(material);
   const eyeLevel = 135;
@@ -246,10 +337,10 @@ export function makeHead(material: T.Material) {
 
     // Arched brow, broad at the nose and tapering beyond the outer canthus.
     const brow: number[][] = [
-      [13, 154, 1.4],
-      [19, 155, 3.4],
-      [34, 156, 3.7],
-      [46, 156, 2.9],
+      [12, 154, 1.8],
+      [19, 155, 3.8],
+      [34, 156, 4.1],
+      [46, 156, 3.1],
       [56, 154, 1.8],
       [62, 151, 0.35],
     ];
@@ -260,7 +351,7 @@ export function makeHead(material: T.Material) {
         8,
         12,
       ),
-      0x392924,
+      0x49322a,
     );
     const upper: Vec[] = [],
       lower: Vec[] = [],
@@ -268,25 +359,32 @@ export function makeHead(material: T.Material) {
     const whiteRows: [number, number, number, number, number, number][] = [];
     for (let j = 0; j <= 12; j++) {
       const q = j / 12,
-        x = s * (16 + 33 * q),
+        x = s * (14 + 38 * q),
         arc = Math.sin(q * PI);
       const y = eyeLevel + 1.6 * q - 0.8;
       const z = facePoint(x, y)[2];
-      upper.push([x, y + 4.1 * arc - eyeLevel, z + 1.8]);
-      lower.push([x, y - 3.3 * arc - eyeLevel, z + 1]);
-      fold.push(facePoint(x, y + 7.6 * arc + 1, 0.75));
-      whiteRows.push([x, y - eyeLevel, z + 0.7, 0.2 + 3.6 * arc, 1.7, 2]);
+      upper.push([x, y + 7.6 * arc - eyeLevel, z + 1.8]);
+      lower.push([x, y - 5.9 * arc - eyeLevel, z + 1]);
+      fold.push(facePoint(x, y + 11 * arc + 1, 0.75));
+      whiteRows.push([x, y - eyeLevel, z + 0.7, 0.2 + 6.3 * arc, 2.3, 2]);
     }
     eyes.add(skin("x", whiteRows, 8, 18), 0xe5ccb7);
     const irisZ = facePoint(s * 33, eyeLevel)[2];
     eyes.add(
       ball(1, 12, 8)
-        .scale(5.6, 4.0, 1.6)
+        .scale(7.8, 6.35, 1.85)
         .rotateY(s * 0.3)
-        .translate(s * 33, -0.45, irisZ + 2.5),
-      0x261816,
+        .translate(s * 33, 0.4, irisZ + 3),
+      0x40251b,
     );
-    eyes.add(ball(0.93, 6, 4).translate(s * 33 - 1.6, 0.81, irisZ + 4), 0xffecd2);
+    eyes.add(
+      ball(1, 10, 6)
+        .scale(4.6, 4.8, 1.4)
+        .rotateY(s * 0.3)
+        .translate(s * 33, 0.4, irisZ + 4.1),
+      0x140f10,
+    );
+    eyes.add(ball(1.32, 6, 4).translate(s * 33 - 1.6, 2.2, irisZ + 5.9), 0xffecd2);
     eyes.add(tube(upper, 1.4, 14), 0x46251e);
     eyes.add(tube(lower, 1.1, 14), 0xac6c50);
     add(tube(fold, 0.78, 14), 0xa5684b);
@@ -294,7 +392,7 @@ export function makeHead(material: T.Material) {
       ball(1, 10, 6)
         .scale(4.3, 1.6, 2)
         .rotateZ(s * 0.24)
-        .translate(...facePoint(s * 11, 99, 0.1)),
+        .translate(...facePoint(s * 13, 99, 0.1)),
       0x6b3d31,
     );
   }
@@ -302,7 +400,7 @@ export function makeHead(material: T.Material) {
   for (const side of [-1, 1]) {
     for (let i = 0; i < 20; i++) {
       const x = side * (2 + 1.13 * i),
-        y = 86 - abs(x) * 0.22 + 1.1 * cos(8 * i);
+        y = 86 - abs(x) * 0.22 + 1.35 * cos(8 * i);
       add(
         tube(
           [
@@ -315,7 +413,7 @@ export function makeHead(material: T.Material) {
           false,
           4,
         ),
-        0x775340,
+        0x624233,
       );
     }
   }
@@ -327,9 +425,9 @@ export function makeHead(material: T.Material) {
       Array.from({ length: 13 }, (_, i) => {
         const x = (i - 6) * 4.3,
           t = abs(x) / 25.8;
-        const line = 71 + 1.95 * t * t - 0.7 * bell(abs(x) - 6, 4);
+        const line = 70 + 3.1 * t * t + (0.9 * x) / 26 - 0.7 * bell(abs(x) - 6, 4);
         if (upper) mouth.push(facePoint(x, line, 2.6 * (1 - t) + 0.7));
-        const r = 0.25 + (1 - t * t) * (upper ? 2.4 + 0.85 * bell(abs(x) - 6, 4) : 3.6);
+        const r = 0.25 + (1 - t * t) * (upper ? 2.9 + 0.85 * bell(abs(x) - 6, 4) : 4.1);
         const y = line + (upper ? 1 : -1) * r * 0.84;
         return [x, y, facePoint(x, y)[2], r, 0.55 + 3 * (1 - t * t), 2];
       }),
