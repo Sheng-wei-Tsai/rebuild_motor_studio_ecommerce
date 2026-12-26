@@ -1,0 +1,7 @@
+.en-appointment {margin-block:20px;border-block:1px solid var(--line-c)}
+.en-appointment summary {cursor:pointer;padding-block:14px;color:#98132c;font-weight:700}
+.en-appointment fieldset {min-width:0;padding:0 0 18px;margin:0;border:none}
+.en-appointment textarea {padding:8px;background:#fff;min-width:0;width:100%;font:inherit;font-weight:400;border:1px solid #999891}
+.en-appointment .en-agree {display:flex;align-items:flex-start;gap:10px;margin:6px 0}
+.en-hero .job-sheet .en-agree input {width:22px;min-height:22px;flex:none;accent-color:#98132c}
+.en-appointment [role=alert] {color:#98132c;font-weight:700;padding-bottom:12px}

@@ -13,6 +13,21 @@ const form = (patch: Record<string, unknown> = {}) => {
 };
 
 test.describe("phone only (default)", () => {
+  test("English intake keeps visit preferences local when online requests are closed", async ({ page }, info) => {
+    const posts: string[] = [];
+    page.on("request", (r) => { if (r.method() === "POST" || r.url().includes("Sample125")) posts.push(r.url()); });
+    await page.goto("/en/booking?service=repair");
+    await page.getByLabel("Scooter model").fill("Sample125");
+    await page.getByLabel("Preferred time").selectOption({ label: "Afternoon" });
+    await expect(page.locator(".mechanic-note")).toContainText("下午");
+    await expect(page.getByLabel("Phone number")).toHaveCount(0);
+    await expect(page.getByText("Request a time online")).toHaveCount(0);
+    await expect(page.locator(".job-sheet a[href^='tel:']")).toHaveAttribute("href", "tel:+886228735552");
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/en-phone-${info.project.name}.png`, fullPage: true });
+    expect(posts).toEqual([]);
+  });
+
   test("service choice carries into a local-only phone booking summary", async ({ page }) => {
     await page.goto("/");
     // The service lies in its drawer on the tool chest.
@@ -115,6 +130,54 @@ test.describe("online intake", () => {
     }
   });
 
+  test("English intake requires consent, handles a full slot and recovers a lost receipt", async ({ page }, info) => {
+    const tokens: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "POST" && r.url().endsWith("/api/booking")) tokens.push(r.postDataJSON().token);
+    });
+    await page.goto("/en/booking?service=repair");
+    await page.getByLabel("Scooter model").fill("Sample125");
+    await page.getByText("Request a time online").click();
+    await page.getByLabel("Visit date").selectOption({ index: 5 });
+    await page.getByLabel("Visit time").selectOption("10:00");
+    await page.getByLabel("Scooter brand").selectOption("sym");
+    await page.getByLabel("Your name").fill("Sample Rider");
+    await page.getByLabel("Phone number").fill("0900000000");
+    const send = page.getByRole("button", { name: "Send visit request" });
+    await send.click();
+    expect(tokens).toEqual([]);
+    await page.getByText("How we use your data").click();
+    await page.getByRole("checkbox").check();
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/en-request-${info.project.name}.png`, fullPage: true });
+    await page.route("**/api/booking", (route) => route.fulfill({ status: 409, json: { error: "slot_full" } }), { times: 1 });
+    await send.click();
+    await expect(page.getByRole("alert").filter({ hasText: "no longer available" })).toBeVisible();
+    await expect(page.getByLabel("Visit time")).toBeDisabled();
+    await page.getByLabel("Visit date").selectOption({ index: 6 });
+    await page.getByLabel("Visit time").selectOption("16:00");
+    await page.route("**/api/booking", async (route) => {
+      const response = await route.fetch();
+      expect(response.status()).toBe(201);
+      await route.abort();
+    }, { times: 1 });
+    await send.click();
+    await expect(page.getByText(/couldn’t verify receipt/)).toBeVisible();
+    await send.click();
+    await expect(page.getByRole("heading", { name: /Waiting for confirmation/ })).toBeVisible();
+    expect(tokens).toHaveLength(3);
+    expect(new Set(tokens).size).toBe(1);
+    await expect(page.getByRole("link", { name: /Check, reschedule/ })).toHaveAttribute("href", /^\/booking\/status#[\w-]{43}$/);
+    await expect(page.locator("main")).not.toContainText(/Sample Rider|0900000000|Sample125/);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/en-received-${info.project.name}.png`, fullPage: true });
+    await page.getByRole("link", { name: /Check, reschedule/ }).click();
+    await expect(page.getByRole("main").getByRole("status")).toContainText("已收到，待門市確認");
+    await page.getByRole("button", { name: "取消預約" }).click();
+    await page.getByRole("button", { name: "確定取消" }).click();
+    await expect(page.getByRole("main").getByRole("status")).toHaveText("已取消");
+  });
+
   test("send, confirm, reschedule, reconfirm and cancel", async ({ page, browser, baseURL }, testInfo) => {
     test.setTimeout(90_000);
     const shot = (name: string, target = page) => target.screenshot({ path: `test-results/booking-${name}-${testInfo.project.name}.png`, fullPage: true });
@@ -212,6 +275,12 @@ test.describe("online intake", () => {
     const send = (time: string) => request.post("/api/booking", { data: form({ date: day.isoDate, time }), headers: { "x-forwarded-for": newBookingToken() } });
     for (const time of ["11:00", "11:00", "13:30"]) expect((await send(time)).status()).toBe(201);
     expect((await send("11:00")).status()).toBe(409);
+
+    await page.goto("/en/booking");
+    await page.getByText("Request a time online").click();
+    await page.getByLabel("Visit date").selectOption(day.isoDate);
+    await expect(page.getByRole("option", { name: "11:00 · Full" })).toHaveJSProperty("disabled", true);
+    await expect(page.getByRole("option", { name: "13:30 · 1 left" })).toHaveJSProperty("disabled", false);
 
     await page.goto("/booking");
     await page.waitForLoadState("networkidle");

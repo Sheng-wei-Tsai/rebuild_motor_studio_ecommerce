@@ -17,7 +17,8 @@ test("local questions, shop identity and useful actions work without JavaScript"
     expect(shop.alternateName).toContain("HAOFADA");
     await page.locator("#zhishan a").click();
     await expect(page.locator(".mechanic-note")).toContainText("驗排氣");
-    await expect(page.locator(".job-sheet select")).toBeDisabled();
+    await expect(page.getByLabel("What do you need?")).toBeDisabled();
+    await expect(page.getByLabel("Preferred time")).toBeDisabled();
     await expect(page.getByRole("button", { name: "Copy Chinese text" })).toBeDisabled();
     await expect(page.locator(".job-sheet noscript p")).toContainText("Enable JavaScript", { useInnerText: true });
     await page.goto("/contact");
