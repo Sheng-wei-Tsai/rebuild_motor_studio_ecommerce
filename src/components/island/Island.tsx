@@ -288,7 +288,7 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
   const canvasLabel = embedded
     ? state === "fallback"
       ? "Miniature of Haofada’s Tianmu workshop"
-      : "Drag or use the left and right arrow keys to rotate the view"
+      : "Drag or use the left and right arrow keys to rotate the view. Press Home to reset."
     : view === 3
       ? "Austin Mini，可拖曳或按左右方向鍵調整角度"
       : "好發達微縮機車行，左右拖曳或按左右方向鍵可 360° 環視";
@@ -338,6 +338,10 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
         aria-label={canvasLabel}
         tabIndex={state === "ready" ? 0 : -1}
         onKeyDown={(e) => {
+          if (embedded && e.key === "Home") {
+            e.preventDefault();
+            focusView(0);
+          }
           if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
             e.preventDefault();
             rotate(e.key === "ArrowLeft" ? -0.3 : 0.3);
@@ -360,7 +364,7 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
         }}
       />
       {state === "ready" ? (
-        <div className="mini-controls">
+        <div className="mini-controls" role="group" aria-label={embedded ? "Workshop views" : "車行視角"}>
           {!embedded && (
             <small className="orbit-hint">
               {view === 3 ? "左右拖曳 · 查看細節" : "左右拖曳 · 360° 環視"}
@@ -369,6 +373,7 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
           {(embedded ? englishViews : views).map((label, i) => (
             <button
               key={label}
+              title={embedded ? ["Reset view · drag to rotate", "Street entrance", "Watch the mechanic", "Explore the Austin Mini"][i] : undefined}
               aria-pressed={view === i}
               onClick={() => focusView(i)}
             >

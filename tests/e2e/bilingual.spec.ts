@@ -200,3 +200,20 @@ test("English shopping links lead to used stock, the seller checklist and new mo
   await expect(page).toHaveURL(/\/en\/trade\?intent=sell$/);
   await expect(page.locator(".rider-note")).toContainText("我想賣機車");
 });
+
+test("workshop controls reset by keyboard and maintenance opens the visit sheet", async ({ page }) => {
+  await page.goto("/en");
+  const views = page.getByRole("group", { name: "Workshop views" });
+  await views.getByRole("button", { name: "Mini", exact: true }).click();
+  await expect(page.getByText("Austin Mini", { exact: true })).toBeVisible();
+  await page.locator(".mini-embed canvas").press("Home");
+  await expect(views.getByRole("button", { name: "360°" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".mini-detail")).toHaveCount(0);
+  const play = views.getByRole("button", { name: /animation/ });
+  const before = await play.getAttribute("aria-label");
+  await play.click();
+  await expect(play).not.toHaveAttribute("aria-label", before!);
+  await page.getByRole("link", { name: "Plan a maintenance visit" }).click();
+  await expect(page).toHaveURL(/\/en\/booking\?service=maintenance$/);
+  await expect(page.locator(".mechanic-note")).toContainText("保養");
+});

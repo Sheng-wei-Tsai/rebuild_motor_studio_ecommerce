@@ -11,6 +11,7 @@ import { shopInfo } from "@/lib/data";
 import { directionsUrl } from "@/lib/hours";
 import { englishPath, englishSections, type Section } from "@/lib/languages";
 import { casePhoto, shopPhotos } from "@/lib/photos";
+import { onlineDays } from "@/lib/booking/places";
 import { Visit } from "../Visit";
 import WorkshopPreview from "../WorkshopPreview";
 import "../english.css";
@@ -254,6 +255,7 @@ export default async function EnglishPage({ params, searchParams }: Props) {
           ? shopPhotos.bench
           : shopPhotos.lift;
   const choices = await searchParams;
+  const days = name === "booking" ? await onlineDays() : null;
   const visit = name === "booking" || name === "check";
   return (
     <article lang="en" className="english">
@@ -262,7 +264,9 @@ export default async function EnglishPage({ params, searchParams }: Props) {
           <div>
             <p className="workshop-tag">HAOFADA　/　TAIPEI</p>
             <h1>{englishSections[name]}</h1>
-            <p>{intros[name]}</p>
+            <p>{days?.some((day) => day.times.length)
+              ? "Request a time below and wait for the shop to confirm. For urgent help, call us."
+              : intros[name]}</p>
             <div className="button-row">
               <a href={shopInfo.telHref} className="button button-call">
                 Call {shopInfo.phone}
@@ -280,7 +284,8 @@ export default async function EnglishPage({ params, searchParams }: Props) {
           </div>
           {visit ? (
             <Visit
-              key={name + (choices.concern === "brakes" ? "-brakes" : "")}
+              days={days}
+              key={name + (choices.service ?? "") + (choices.concern === "brakes" ? "-brakes" : "")}
               service={choices.service}
               check={name === "check"}
               brakes={choices.concern === "brakes"}
@@ -345,6 +350,7 @@ function EnglishHome() {
       <header className="en-welcome">
         <div className="container">
           <div className="en-intro">
+            <span className="en-location">Shilin · Taipei</span>
             <h1>
               Scooter repair <br />
               in Tianmu
@@ -355,9 +361,16 @@ function EnglishHome() {
                 Explain a problem →
               </Link>
               <Link className="en-find" href="/en/contact">
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+                  <circle cx="12" cy="10" r="2.5" />
+                </svg>
                 Find the shop
               </Link>
             </div>
+            <Link className="en-routine" href="/en/booking?service=maintenance">
+              Plan a maintenance visit <span aria-hidden="true">→</span>
+            </Link>
           </div>
           <figure className="en-workshop">
             <WorkshopPreview />

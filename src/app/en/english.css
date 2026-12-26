@@ -99,11 +99,21 @@
 .en-welcome {color:#15191e;display:grid;min-height:calc(100vh - var(--masthead,var(--header)));min-height:calc(100svh - var(--masthead,var(--header)))}
 .en-welcome .container {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(16px,2.4vw,40px);padding-block:clamp(8px,1.6vh,18px)}
 .en-intro {align-self:center}
+.en-location {display:flex;align-items:center;gap:12px;color:#545961;font:700 .78rem/1.5 var(--body);letter-spacing:.15em;text-transform:uppercase;margin-bottom:18px}
+.en-location::before {content:"";width:36px;height:3px;background:var(--sign)}
+.en-routine {display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:12px;font-size:1rem;font-weight:600;color:var(--sign-deep);text-decoration:none}
+.en-routine span {font-size:1.25em}
+.en-routine:is(:hover,:focus-visible) {text-decoration:underline;text-underline-offset:5px}
+.en-intro a:focus-visible,.mini-embed button:focus-visible {outline:3px solid var(--sign-deep);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+ .en-routine span {transition:transform .18s ease}
+ .en-routine:is(:hover,:focus-visible) span {transform:translateX(5px)}
+}
 .en-welcome h1 {font-size:clamp(2.5rem,min(6.6vw,15vh),6.3rem);margin:0 0 .22em}
 .en-welcome .en-intro p {margin:0;line-height:1.5;text-wrap:pretty}
 .en-welcome .button-row {align-items:center;gap:8px 24px;margin-top:clamp(14px,3vh,28px)}
 @media(max-width:900px){.en-welcome .button-row {column-gap:18px}.en-welcome .button {padding-inline:18px}}
-.en-find {display:inline-flex;align-items:center;min-height:48px;font-weight:650;text-underline-offset:5px}
+.en-find {display:inline-flex;gap:6px;align-items:center;min-height:48px;font-weight:650;text-underline-offset:5px}
 .en-find:hover {color:var(--sign-deep)}
 /* Keep the shop and its controls on the same surface as the headline. */
 .en-workshop {
@@ -155,14 +165,24 @@
   background:none;
 }
 .mini-embed :is(.mini-controls,.mini-detail) button:is(:hover,:focus-visible,[aria-pressed="true"]) {color:var(--sign-deep)}
-.mini-embed .mini-controls button[aria-pressed="true"]::after {
-  content:"";
-  position:absolute;
-  bottom:4px;
-  width:22px;
-  height:2px;
-  background:var(--sign);
+.mini-embed .mini-controls {
+  justify-self:center;
+  gap:2px;
+  padding:0 3px;
+  background:#f2f3f4;
+  border-radius:24px;
+  box-shadow:inset 0 0 0 1px #14182012;
 }
+.mini-embed .mini-controls button {height:44px;border-radius:24px}
+.mini-embed .mini-controls button:hover {background:#e5e7e9}
+.mini-embed .mini-controls button[aria-pressed="true"] {
+  background:var(--ink);
+  color:white;
+  box-shadow:inset 0 0 0 3px #f2f3f4;
+}
+.mini-embed .mini-controls button:last-child {padding:0;color:var(--sign-deep)}
+.mini-embed[data-state="ready"] canvas {cursor:grab}
+.mini-embed[data-state="ready"] canvas:active {cursor:grabbing}
 .mini-embed .mini-controls svg {width:14px;height:14px}
 .mini-embed .mini-detail {position:absolute;inset:0 0 auto;margin:0;z-index:1}
 .mini-embed .mini-detail strong {font-weight:650;color:var(--ink)}
@@ -172,7 +192,9 @@
 @media(max-aspect-ratio:11/10),(max-width:560px){
  .en-welcome .container {grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;gap:4px;padding-block:clamp(16px,2.6vh,30px) 6px}
  .en-welcome h1 {font-size:clamp(1.9rem,(100vw - 2*var(--gutter))/9.2,6.4rem)}
- .en-welcome h1 br {display:none}
+ .en-welcome h1 br,.en-location {display:none}
+ .en-routine {margin-top:0;font-size:.9375rem}
+ .en-find svg {display:none}
  .en-welcome .button-row {margin-top:14px}
  .en-workshop {margin-inline:calc(-1*var(--gutter))}
 }

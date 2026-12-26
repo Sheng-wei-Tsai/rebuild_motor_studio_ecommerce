@@ -1,5 +1,8 @@
 "use client";
 import { useState, useSyncExternalStore } from "react";
+import type { BookingDay } from "@/lib/booking";
+import { LIMITS } from "@/lib/check/options";
+import { Appointment, Receipt, type RequestReceipt } from "./Appointment";
 import { services, shopInfo } from "@/lib/data";
 
 // Server-rendered notes are readable even if scripts fail. Never offer inert editing controls.
@@ -27,10 +30,12 @@ export function Visit({
   check = false,
   service,
   brakes = false,
+  days = null,
 }: {
   check?: boolean;
   service?: string;
   brakes?: boolean;
+  days?: BookingDay[] | null;
 }) {
   const interactive = useSyncExternalStore(subscribe, inBrowser, onServer);
   const choices = check ? concerns : tasks;
@@ -46,26 +51,35 @@ export function Visit({
   );
   const [bike, setBike] = useState("");
   const [copied, setCopied] = useState("");
+  const [preference, setPreference] = useState("");
+  const [receipt, setReceipt] = useState<RequestReceipt | null>(null);
+  const [sending, setSending] = useState(false);
+  const available = days?.some((day) => day.times.length);
+  const online = interactive && !check && available && services[selected];
+  if (receipt) return <Receipt {...receipt} />;
   const note =
     "您好，" +
     (bike.trim() ? "我的車是 " + bike.trim() + "。" : "") +
     (check
       ? choices[selected][1] + (selected === 0 ? "。" : "，想請師傅看看。")
       : "我想詢問「" + choices[selected][1] + "」。") +
-    "請問什麼時候方便？請先報價再施工，謝謝！";
+    (preference ? `我希望${preference}到店，請問哪一天方便？` : "請問什麼時候方便？") +
+    "請先報價再施工，謝謝！";
   return (
     <section className="job-sheet enamel" aria-labelledby="visit-title">
-      <h2 id="visit-title">Show this to the mechanic</h2>
+      <h2 id="visit-title">{check ? "Show this to the mechanic" : "Your visit"}</h2>
+      {!check && days && !available && <p role="status">All online times are full. Call us to ask about another day.</p>}
       <noscript>
         <p>{choices[selected][0]}. This note is ready to show. Enable JavaScript to edit it or use the copy button.</p>
       </noscript>
       <label>
         {check ? "What have you noticed?" : "What do you need?"}
         <select
-          disabled={!interactive}
+          disabled={!interactive || sending}
           value={selected}
           onChange={(e) => {
             setSelected(Number(e.target.value));
+            setPreference("");
             setCopied("");
           }}
         >
@@ -77,11 +91,11 @@ export function Visit({
         </select>
       </label>
       <label>
-        Scooter model and year (optional)
+        Scooter model and year {online ? "(required for online requests)" : "(optional)"}
         <input
-          disabled={!interactive}
+          disabled={!interactive || sending}
           autoComplete="off"
-          maxLength={60}
+          maxLength={LIMITS.bike}
           placeholder="e.g. Yamaha Cygnus, 2021"
           value={bike}
           onChange={(e) => {
@@ -90,15 +104,30 @@ export function Visit({
           }}
         />
       </label>
+      {online && days ? (
+        <Appointment days={days} serviceId={online.id} model={bike} sending={sending} onSending={setSending} onReceived={setReceipt} />
+      ) : !check && (
+        <label>
+          Preferred time (optional)
+          <select disabled={!interactive} value={preference} onChange={(e) => {
+            setPreference(e.target.value);
+            setCopied("");
+          }}>
+            <option value="">Ask the shop</option>
+            <option value="上午">Morning</option>
+            <option value="下午">Afternoon</option>
+          </select>
+        </label>
+      )}
       <p lang="zh-Hant" className="mechanic-note" aria-live="polite">
         {note}
       </p>
       <p>
-        This asks about your selection, a time to visit and a quote before work begins. Nothing is sent or booked here.
+        This note asks for a time and a quote before work begins. Copying it does not send a request or book a visit.
       </p>
       <div className="button-row">
         <button
-          disabled={!interactive}
+          disabled={!interactive || sending}
           type="button"
           className="button"
           onClick={async () => {
