@@ -1,0 +1,99 @@
+body:has(.miniature) > :not(.site-main) {
+  display: none;
+}
+body:has(.miniature) {
+  overflow: hidden;
+  background: #252529;
+}
+.miniature {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 58%,
+    #58504e,
+    #383639 54%,
+    #202124
+  );
+  color: #fff3e5;
+  isolation: isolate;
+}
+.miniature h1 {
+  position: absolute;
+  top: max(22px, env(safe-area-inset-top));
+  left: 5%;
+  font: 800 20px/1.5 system-ui;
+  letter-spacing: 0.15em;
+  color: inherit;
+  margin: 0;
+  pointer-events: none;
+}
+.miniature small {
+  display: block;
+  font: 500 12px/2 system-ui;
+  letter-spacing: 0.09em;
+  opacity: 0.73;
+}
+.miniature canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.miniature canvas:active {
+  cursor: grabbing;
+}
+.miniature:not([data-state="ready"]) canvas {
+  background: url(/island.webp) center/contain no-repeat;
+}
+.mini-controls,
+.miniature > span {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid #ffffff26;
+  background: #18181cde;
+  border-radius: 32px;
+  padding: 5px;
+  white-space: nowrap;
+}
+.mini-controls button {
+  background: none;
+  color: #eee3db;
+  border: 0;
+  font: 600 14px system-ui;
+  cursor: pointer;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 15px;
+  display: grid;
+  place-items: center;
+  border-radius: 30px;
+}
+.mini-controls button:hover {
+  background: #ffffff22;
+}
+.mini-controls button[aria-pressed="true"] {
+  background: #ffefde;
+  color: #27242a;
+}
+@media (max-height: 700px) {
+  .miniature h1 {
+    font-size: 15px;
+    top: 8px;
+  }
+  .mini-controls {
+    bottom: 6px;
+  }
+}
+.miniature h1 {
+  text-shadow:
+    0 1px 5px #191518,
+    0 1px 16px #18131d;
+}
+.miniature:has(.mini-controls button:nth-child(3)[aria-pressed="true"]) h1 {
+  display: none;
+}
