@@ -364,19 +364,7 @@ function EnglishHome() {
           </figure>
         </div>
       </header>
-      <nav className="en-paths" aria-label="Scooter shopping">
-        <div className="container">
-          <Link href="/en/used-bikes">
-            <small>01 / USED</small>Check inventory →
-          </Link>
-          <Link href="/en/trade?intent=sell">
-            <small>02 / SELL</small>Before you move →
-          </Link>
-          <Link href="/en/new">
-            <small>03 / NEW</small>Compare models →
-          </Link>
-        </div>
-      </nav>
+      <ScooterShopping />
 
       <section className="enamel en-details">
         <div className="container">
@@ -393,5 +381,126 @@ function EnglishHome() {
         </div>
       </section>
     </article>
+  );
+}
+
+const shoppingPaths = [
+  {
+    art: "classic",
+    title: "Buy used",
+    copy: "View listings and call to confirm availability.",
+    action: "Check inventory",
+    href: "/en/used-bikes",
+  },
+  {
+    art: "keys",
+    title: "Sell my scooter",
+    copy: "Check what to bring and how to transfer ownership.",
+    action: "See selling steps",
+    href: "/en/trade?intent=sell",
+  },
+  {
+    art: "modern",
+    title: "Buy new",
+    copy: "Compare SYM, KYMCO and Yamaha scooters by style.",
+    action: "Browse models",
+    href: "/en/new",
+  },
+] as const;
+
+function ScooterShopping() {
+  return (
+    <nav className="en-paths" aria-label="Scooter shopping">
+      <div className="container">
+        {shoppingPaths.map(({ art, title, copy, action, href }) => (
+          <Link key={href} href={href}>
+            <ShoppingArt variant={art} />
+            <h2>{title}</h2>
+            <p>{copy}</p>
+            <span className="en-path-action">
+              {action}
+              <svg width="23" height="16" viewBox="0 0 23 16" fill="none" aria-hidden="true">
+                <path d="M0 8h21m-7-7 7 7-7 7" stroke="currentColor" strokeWidth="2" />
+              </svg>
+            </span>
+          </Link>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+function ShoppingArt({ variant }: { variant: (typeof shoppingPaths)[number]["art"] }) {
+  return (
+    <svg
+      className="en-path-art"
+      viewBox="0 0 200 124"
+      fill="var(--ink)"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="100" cy="59" r="54" fill="var(--sign)" stroke="none" />
+      <path d="M13 114h155m7 0h10" strokeWidth="1.5" />
+      {variant === "keys" ? (
+        <>
+          <g transform="rotate(-28 100 47)">
+            <path d="M98 35h22l13 15v55H85V50Z" fill="currentColor" stroke="var(--ink)" strokeWidth="6" />
+            <path d="M98 35h22l13 15v55H85V50Z" fill="currentColor" />
+            <circle cx="109" cy="46" r="5" />
+            <path d="M94 85h30m-30 6h18m-18 6h22" stroke="var(--ink)" />
+            <path d="m96 66 7 8 18-17" fill="none" stroke="var(--sign)" strokeWidth="5" />
+          </g>
+          <g transform="rotate(43 87 48)">
+            <path d="M79 60v17l4 4-4 4v6l4 4-4 4v7l8 8 7-7V60Z" fill="currentColor" />
+            <path d="M89 70v35" stroke="var(--ink)" />
+            <path d="M67 35q20-10 40 0v25l-9 9H76l-9-9Z" />
+            <rect x="76" y="37" width="22" height="7" rx="3" />
+            <path d="M76 53h22m-22 5h22m-18 5h14" strokeWidth="1.5" />
+          </g>
+          <path d="M92 42a18 18 0 1 1 20 1" fill="none" stroke="var(--ink)" strokeWidth="7" />
+          <path d="M92 42a18 18 0 1 1 20 1" fill="none" strokeWidth="3" />
+        </>
+      ) : (
+        <>
+          {[49, 152].map((cx) => (
+            <g key={cx}>
+              <circle cx={cx} cy="94" r="20" />
+              <circle cx={cx} cy="94" r="12" />
+              <circle cx={cx} cy="94" r="5" fill="currentColor" />
+            </g>
+          ))}
+          <path d="m134 53 18 41" strokeWidth="6" />
+          <path d="m134 53 18 41" stroke="var(--ink)" strokeWidth="2" />
+          <path d="M139 33 132 15h-8" fill="none" />
+          <ellipse cx="121" cy="14" rx="7" ry="4" />
+          {variant === "classic" ? (
+            <>
+              <path d="M21 85q4-28 27-31h34l-7 21q0 7 10 7h26q19-8 18-26l-2-19h11q13 38-20 53H74Z" fill="currentColor" />
+              <path d="M32 55v-8H17v4h14m-4 12h-7v9h4" />
+              <path d="M35 55q-5-9 5-11l43 2q8 0 5 9Z" />
+              <path d="M26 81q6-20 28-20 24 1 18 21H26Z" />
+              <path d="M39 71h17m-19 5h17M86 86h25" strokeWidth="1.5" />
+              <path d="M126 83q17-24 42-5l6 6Z" fill="currentColor" />
+              <path d="M122 35q1-10 23-10v14h-21Zm-9 0h15" />
+              <path d="M144 27v10" strokeWidth="5" />
+            </>
+          ) : (
+            <>
+              <path d="m14 47 65 10 8 20h23l20-32-7-15h16l18 13-29 47H71L40 67Z" fill="currentColor" />
+              <path d="m22 48 1-7 31 3 10 5h23q8 0 4 9H68Z" />
+              <path d="m25 52 58 11-15 15-28-14Zm60 29h29l23-31 10 1-22 35H85Z" />
+              <path d="m38 58 21 4" stroke="var(--sign)" strokeWidth="4" />
+              <path d="m25 93 39-9 13 10-9 6H33Z" />
+              <path d="m35 94 26-5m68-9 15-10 25 6 7 8-23-6Zm-14-49h17m5 0-3-12 15 17Z" />
+              <path d="m143 39 10 5-7 4Z" stroke="var(--ink)" />
+              <path d="M166 12q0 11 10 11-10 0-10 11 0-11-10-11 10 0 10-11Z" fill="currentColor" />
+            </>
+          )}
+        </>
+      )}
+    </svg>
   );
 }
