@@ -462,29 +462,51 @@ function partition(room: T.Group, at: Place) {
   }
 }
 
-// The owner's desk, with stock shelves behind it and the customer sofa on the same side.
+// Face the iMac and keyboard towards the former sofa position (3.04, 0.12).
 function reception(at: Place) {
   const oak = 0xb98a5c;
   at("reception-floor").box(0x9b7a5a, 2.31, 0.006, -0.62, 1.92, 0.01, 2.36);
-  const desk = at("desk", 2.2, 0, -0.74);
-  desk.box(oak, 0, 0.725, 0, 0.84, 0.05, 0.46);
-  desk.box(charcoal, 0, 0.42, 0.18, 0.78, 0.56, 0.03);
-  for (const x of [-0.39, 0.39]) desk.box(charcoal, x, 0.35, 0, 0.04, 0.7, 0.42);
-  desk.box(charcoal, 0.22, 0.47, -0.04, 0.3, 0.44, 0.4);
-  const screen = at("desk-monitor", 2.06, 0.75, -0.74, -0.5);
-  screen.box(black, 0, 0.008, 0, 0.2, 0.016, 0.14);
-  screen.box(black, 0, 0.09, 0, 0.035, 0.16, 0.03);
-  screen.box(black, 0, 0.27, 0, 0.48, 0.29, 0.026);
-  screen.box(0x9cc6e2, 0, 0.27, -0.015, 0.45, 0.26, 0.004);
-  const papers = at("desk-papers", 2.4, 0.75, -0.7, 0.15);
+  const x = 2.28, z = -0.55;
+  const yaw = Math.atan2(3.04 - x, 0.12 - z);
+  function onDesk(name: string, across: number, depth: number) {
+    return at(name, x + across * Math.cos(yaw) + depth * Math.sin(yaw), 0.75,
+      z - across * Math.sin(yaw) + depth * Math.cos(yaw), yaw);
+  }
+  const desk = at("desk", x, 0, z, yaw);
+  desk.box(oak, 0, 0.725, 0, 0.94, 0.05, 0.52);
+  desk.box(charcoal, 0, 0.42, -0.21, 0.88, 0.56, 0.03);
+  for (const edge of [-0.44, 0.44]) desk.box(charcoal, edge, 0.35, 0, 0.04, 0.7, 0.48);
+  desk.box(charcoal, 0.32, 0.47, -0.02, 0.22, 0.44, 0.4);
+  // Silver all-in-one, angled pedestal, glass display and aluminium chin.
+  const mac = onDesk("imac", -0.075, -0.095);
+  mac.box(silver, 0, 0.008, 0, 0.21, 0.016, 0.17);
+  mac.box(steel, 0, 0.118, -0.041, 0.106, 0.22, 0.018, 0.26);
+  mac.box(silver, 0, 0.277, 0, 0.555, 0.364, 0.029);
+  mac.box(black, 0, 0.307, 0.016, 0.546, 0.304, 0.006);
+  mac.ball(charcoal, 0, 0.127, 0.016, 0.027, 0.029, 0.004);
+  mac.ball(charcoal, 0.006, 0.145, 0.016, 0.011, 0.008, 0.004);
+  const display = onDesk("mac-display", -0.075, -0.095);
+  display.box(0x4a8fc5, 0, 0.307, 0.02, 0.518, 0.282, 0.003);
+  display.box(0xa1d9e7, 0, 0.441, 0.022, 0.518, 0.014, 0.002);
+  display.box(0xe4f1f3, -0.052, 0.312, 0.022, 0.285, 0.172, 0.002);
+  display.box(0xbbcfdd, -0.163, 0.312, 0.024, 0.062, 0.172, 0.002);
+  for (const [i, color] of [red, 0xeda644, green].entries())
+    display.ball(color, -0.18 + i * 0.017, 0.386, 0.026, 0.012, 0.012, 0.003);
+  for (const [i, color] of [blue, white, green, red, cream, blue, white].entries())
+    display.box(color, (i - 3) * 0.031, 0.188, 0.022, 0.024, 0.024, 0.002);
+  const keys = onDesk("keyboard", -0.075, 0.148);
+  keys.box(silver, 0, 0.007, 0, 0.32, 0.014, 0.12);
+  for (let row = -2; row <= 2; row++) keys.box(white, 0, 0.016, row * 0.022, 0.31, 0.004, 0.017);
+  keys.ball(white, 0.225, 0.014, 0, 0.058, 0.027, 0.104);
+  const papers = onDesk("desk-papers", 0.31, 0.089);
   papers.box(white, 0, 0.006, 0, 0.21, 0.012, 0.28);
   for (let i = 0; i < 4; i++) papers.box(0x939294, 0, 0.014, 0.09 - i * 0.045, 0.15, 0.002, 0.01);
-  papers.bar(red, [0.14, 0.012, -0.08], [0.16, 0.012, 0.07], 0.012);
-  const phone = at("desk-phone", 2.53, 0.75, -0.86);
+  papers.bar(red, [0.126, 0.012, -0.08], [0.14, 0.012, 0.07], 0.012);
+  const phone = onDesk("desk-phone", 0.36, -0.154);
   phone.box(black, 0, 0.022, 0, 0.13, 0.044, 0.15);
   phone.box(charcoal, -0.045, 0.055, 0, 0.035, 0.03, 0.16);
 
-  const chair = at("owner-chair", 2.12, 0, -1.09, 0.15);
+  const chair = at("owner-chair", x + 0.52 * Math.sin(yaw), 0, z + 0.52 * Math.cos(yaw), yaw + Math.PI);
   for (let i = 0; i < 5; i++) {
     const a = (i * Math.PI * 2) / 5;
     chair.bar(black, [0, 0.075, 0], [0.2 * Math.sin(a), 0.055, 0.2 * Math.cos(a)], 0.032);
@@ -495,7 +517,7 @@ function reception(at: Place) {
   chair.box(black, 0, 0.8, -0.18, 0.41, 0.56, 0.055, -0.1);
   chair.box(red, 0, 0.98, -0.166, 0.3, 0.035, 0.05, -0.1);
 
-  const sofa = at("sofa", 3.04, 0, 0.12, -half);
+  const sofa = at("sofa", 2.66, 0, 1.73, -0.72);
   for (const x of [-0.36, 0.36]) for (const z of [-0.17, 0.17]) sofa.cyl(steel, x, 0.06, z, 0.035, 0.12, 0.035);
   sofa.box(0x8d4a32, 0, 0.2, 0, 0.86, 0.16, 0.48);
   for (const x of [-0.2, 0.2]) sofa.box(0xc4764c, x, 0.345, 0.045, 0.39, 0.13, 0.39);
@@ -629,31 +651,45 @@ function oilRack(at: Place) {
     can(at, x, 1.486, z, i ? red : blue);
   }
 }
-function windowDisplay(room: T.Group, at: Place) {
-  const fire = at("extinguisher", 2.24, 0, 1.36);
+function inspectionSign(scene: T.Scene) {
+  const sign = new T.Group();
+  sign.name = "inspection-sign";
+  const { at, finish } = fixtures(sign);
+  // Hang just inside the second curved pane, tangent to the glass.
+  const angle = 3 * Math.PI / 16;
+  const x = 1.55 + 1.84 * Math.sin(angle), z = 0.91 + 1.84 * Math.cos(angle);
+  const board = at("inspection-board", x, 1.39, z, angle);
+  board.box(black, 0, 0, 0, 0.61, 0.57, 0.028);
+  for (const u of [-0.228, 0.228]) {
+    board.cyl(steel, u, 0.39, 0.031, 0.056, 0.022, 0.056, half);
+    board.bar(steel, [u, 0.39, 0.029], [u, 0.26, 0.013], 0.012);
+  }
+  const notice = decal(sign, "notice", x + 0.016 * Math.sin(angle), 1.39, z + 0.016 * Math.cos(angle), 0.59, 0.55, (c) => {
+    c.fillStyle = "#f4f5ec";
+    c.font = 'bold 76px "PingFang TC",sans-serif';
+    c.fillText("機車排氣檢驗站", 10, 214, 489);
+    c.fillText("好發達車業", 62, 335, 388);
+  });
+  notice.rotation.y = angle;
+  board.cyl(green, 0, -0.201, 0.017, 0.085, 0.006, 0.085, half);
+  finish();
+  scene.add(sign);
+}
+
+function windowDisplay(at: Place) {
+  const fire = at("extinguisher", 2.06, 0, 1.12);
   fire.cyl(red, 0, 0.286, 0, 0.211, 0.572, 0.211);
   fire.ball(red, 0, 0.568, 0, 0.21, 0.147, 0.21);
   fire.cyl(white, 0, 0.354, 0, 0.216, 0.166, 0.216);
   fire.cyl(black, 0, 0.669, 0, 0.056, 0.095, 0.056);
   fire.box(black, 0.049, 0.721, 0, 0.19, 0.032, 0.056);
   fire.bar(black, [-0.03, 0.674, 0], [-0.143, 0.297, 0], 0.026);
-  const cone = at("cone", 2.38, 0, 2.2);
-  cone.box(red, 0, 0.028, 0, 0.315, 0.056, 0.315);
+  const cone = at("cone", 2.33, 0, 2.39);
+  cone.box(red, 0, 0.028, 0, 0.284, 0.056, 0.284);
   for (let i = 0; i < 10; i++) {
     const d = 0.239 - 0.021 * i;
     cone.cyl(i === 5 || i === 6 ? white : red, 0, 0.087 + i * 0.062, 0, d, 0.062, d);
   }
-  const board = at("inspection-board", 2.62, 0, 1.76);
-  board.box(black, 0, 0.298, 0, 0.578, 0.606, 0.037, -0.24);
-  board.bar(black, [0, 0.49, -0.06], [0, 0, -0.258], 0.036);
-  const notice = decal(room, "notice", 2.62, 0.299, 1.784, 0.535, 0.53, (c) => {
-    c.fillStyle = "#f4f5ec";
-    c.font = 'bold 76px "PingFang TC",sans-serif';
-    c.fillText("機車排氣檢驗站", 10, 214, 489);
-    c.fillText("好發達車業", 62, 335, 388);
-  });
-  notice.rotation.x = -0.24;
-  board.cyl(green, 0, 0.106, 0.071, 0.085, 0.021, 0.085, half);
   const stool = at("stool", -1.6, 0, 2.3);
   stool.cyl(black, 0, 0.723, 0, 0.396, 0.072, 0.396);
   stool.ring(black, 0, 0.241, 0, 0.342, 0.342, 0.342, half);
@@ -714,9 +750,9 @@ function floor(room: T.Group, at: Place) {
     [-3.05, 0.62, 0.3],
     [-1.6, 2.3, 0.36],
     [-2.16, 2.2, 0.44],
-    [2.62, 1.76, 0.42],
-    [2.38, 2.2, 0.3],
-    [2.24, 1.36, 0.27],
+    [2.66, 1.73, 0.5],
+    [2.33, 2.39, 0.3],
+    [2.06, 1.12, 0.27],
     [corner.x, corner.z, 0.33],
     [1.39, 1.13, 0.38],
     [0.96, -1.33, 0.55],
@@ -727,8 +763,8 @@ function floor(room: T.Group, at: Place) {
     [-2.76, -1.6, 0.8],
     [-2.76, -0.6, 0.8],
     [2.3, -1.9, 1.2],
-    [2.2, -0.8, 0.8],
-    [3.04, 0.12, 0.6],
+    [2.28, -0.55, 0.8],
+    [2.67, -0.206, 0.42],
   ]) {
     const u = 256 + x * 64,
       v = 256 + z * 64;
@@ -876,6 +912,7 @@ function doorway(scene: T.Scene) {
 
 export function installInterior(scene: T.Scene, logo: HTMLImageElement, layer: number) {
   doorway(scene);
+  inspectionSign(scene);
   const room = new T.Group();
   room.name = "workshop-interior";
   const { at, finish } = fixtures(room);
@@ -888,7 +925,7 @@ export function installInterior(scene: T.Scene, logo: HTMLImageElement, layer: n
   reception(at);
   stockroom(room, at);
   serviceEquipment(at);
-  windowDisplay(room, at);
+  windowDisplay(at);
   oilRack(at);
   spareLift(at);
   lighting(at);

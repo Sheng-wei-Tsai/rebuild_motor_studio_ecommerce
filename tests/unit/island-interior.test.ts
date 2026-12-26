@@ -38,7 +38,8 @@ beforeAll(() => {
   bounds.set("toolbox", new Box3().setFromObject(base, true));
   scene.updateMatrixWorld();
   // Test transformed vertices, including the individual parts within each batch.
-  scene.getObjectByName("workshop-interior")!.traverse((mesh) => {
+  scene.traverse((mesh) => {
+    if (mesh.name === "entry-tread") return;
     if (!(mesh instanceof Mesh)) return;
     const count = mesh instanceof InstancedMesh ? mesh.count : 1;
     const pos = mesh.geometry.attributes.position;
@@ -105,23 +106,48 @@ it("continues the blinds into an automatic door between the workshop and the rec
   expect(door.max.z).toBeLessThan(front.min.z);
   for (const name of ["worktop", "oil-rack", "yellow-boxes"])
     expect(fixture(name).max.x, name).toBeLessThan(side.min.x);
-  for (const name of ["sofa", "desk", "owner-chair", "parts-rack", "ladder", "stairs", "auxiliary-bank", "fan", "barrel"]) {
+  for (const name of ["desk", "owner-chair", "parts-rack", "ladder", "stairs", "auxiliary-bank", "fan", "barrel"]) {
     expect(fixture(name).min.x, name).toBeGreaterThan(side.max.x);
     expect(fixture(name).max.z, name).toBeLessThan(front.min.z);
   }
-  // From the street inwards: desk, owner, shelves, stairs. The sofa shares the desk's side.
+  // Shelving and stairs remain behind the rotated workstation.
   expect(fixture("owner-chair").min.z).toBeGreaterThan(fixture("parts-rack").max.z);
-  expect(center("desk").z).toBeGreaterThan(center("owner-chair").z);
+  expect(fixture("desk").min.z).toBeGreaterThan(fixture("parts-rack").max.z);
   expect(fixture("parts-rack").min.z).toBeGreaterThan(fixture("stairs").max.z);
-  expect(fixture("sofa").min.x).toBeGreaterThan(fixture("desk").max.x);
+
   // The doorway, the way past the desk, and the way to the foot of the stairs.
   for (const [x1, x2, z1, z2] of [
     [1.1, 1.75, -0.8, -0.3],
-    [1.5, 2.75, -0.42, 0.5],
-    [2.92, 3.25, -1.8, -0.36],
+    [1.5, 2.35, 0.01, 0.5],
+    [2.35, 3.23, 0.17, 0.51],
+    [3.06, 3.39, -1.8, 0.5],
   ]) {
     const way = new Box3(new Vector3(x1, 0.02, z1), new Vector3(x2, 2, z2));
     expect(pieces.filter((p) => p.box.intersectsBox(way)).map((p) => p.name)).toEqual([]);
+  }
+});
+it("hangs the inspection sign on the front glazing above the sofa in the former sign spot", () => {
+  const sofa = fixture("sofa");
+  expect(sofa.containsPoint(new Vector3(2.62, 0.3, 1.76))).toBe(true);
+  expect(sofa.min.z).toBeGreaterThan(fixture("front-glass").max.z);
+  for (const name of ["extinguisher", "cone", "ramp"]) {
+    expect(sofa.intersectsBox(fixture(name)), name).toBe(false);
+  }
+  expect(fixture("cone").intersectsBox(fixture("ramp"))).toBe(false);
+  expect(fixture("inspection-board").min.y).toBeGreaterThan(sofa.max.y);
+  expect(scene.getObjectByName("notice")!.layers.isEnabled(workshopLayers.mechanic)).toBe(false);
+  const label = center("notice");
+  expect(label.z).toBeGreaterThan(sofa.max.z);
+  expect(Math.hypot(label.x - 1.55, label.z - 0.91)).toBeGreaterThan(1.84);
+  expect(label.z).toBeGreaterThan(center("inspection-board").z);
+});
+it("aims the iMac screen, keyboard and chair towards the old sofa corner", () => {
+  const screen = center("mac-display");
+  const direction = new Vector3(3.04, 0, 0.12).sub(screen).setY(0).normalize();
+  expect(fixture("imac").min.y).toBeCloseTo(fixture("desk").max.y);
+  expect(fixture("keyboard").min.y).toBeCloseTo(fixture("desk").max.y);
+  for (const [from, to] of [["imac", "mac-display"], ["mac-display", "keyboard"], ["keyboard", "owner-chair"]]) {
+    expect(center(to).sub(center(from)).setY(0).normalize().dot(direction), to).toBeGreaterThan(0.96);
   }
 });
 it("keeps the engine oil in the workshop and gives the freed left wall a second lift", () => {
@@ -159,7 +185,6 @@ it("grounds fixtures, seats tools on the worktop and mounts the wall displays", 
     "stool",
     "extinguisher",
     "cone",
-    "inspection-board",
     "spare",
     "yellow-boxes",
     "ramp",

@@ -12,11 +12,16 @@ export const miniBay = { x: 4.56, z: 0.22, yaw: -0.105 } as const;
 // Layer zero contains the full street. Detail layers share the same models
 // and lights so the embedded camera can show them without a wall behind them.
 export const workshopLayers = { street: 0, mechanic: 1, mini: 2 } as const;
+// Keep the orbit centred on the deeper asphalt apron, including the rear edge.
+export const streetCenterZ = 0.97;
+const roadY = -0.065;
+const parking = { x: 2.54, z: 4.64, width: 1.08, depth: 2.08 };
 // Smallest embedded frame that holds the whole model through a full turn.
 // The sign reaches higher than the pavement drops, hence the lift.
 export const embeddedFrame = { width: 15, height: 15.8, lift: 0.57 } as const;
 const iron = 0x263040,
   teal = 0x19716e,
+  whitePaint = 0xf7f5ed,
   ivory = 0xeddabe,
   steel = 0x89919b,
   red = 0xbb182c,
@@ -165,8 +170,8 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
     scene.add(l);
   }
   // The lane, paving joints, storm grates and red curb.
-  soft(0x232433, 0, -0.25, 0.55, 11.4, 0.3, 8.8);
-  box(0x4b4952, 0, -0.095, 0.55, 11.34, 0.06, 8.74);
+  soft(0x232433, 0, -0.25, streetCenterZ, 11.4, 0.3, 9.64);
+  box(0x4b4952, 0, roadY - 0.03, streetCenterZ, 11.34, 0.06, 9.58);
   for (let i = 0; i < 19; i++)
     for (let j = 0; j < 12; j++)
       box(
@@ -180,14 +185,17 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
       );
   for (let i = -9; i <= 9; i++)
     box(0xb62c39, i * 0.595, -0.025, 3.47, 0.588, 0.06, 0.14);
-  for (const x of [-3.85, -1.7, 1.7, 3.85]) {
-    box(ivory, x, -0.06, 4.18, 0.055, 0.01, 1.23);
-    box(ivory, x, -0.06, 4.76, 0.36, 0.01, 0.05);
-  }
-  for (const x of [-2.9, 2.9]) {
-    box(iron, x, -0.058, 3.75, 0.68, 0.02, 0.28);
+  // Keep the doorway and the storm grates clear of both marked bays.
+  for (const side of [-1, 1]) {
+    const { x, z, width, depth } = parking;
+    for (const edge of [-1, 1]) {
+      box(whitePaint, side * x + edge * width / 2, roadY + 0.003, z, 0.055, 0.006, depth);
+      box(whitePaint, side * x, roadY + 0.003, z + edge * depth / 2, width + 0.055, 0.006, 0.055);
+    }
+    const drain = side * 3.69;
+    box(iron, drain, -0.058, 3.75, 0.68, 0.02, 0.28);
     for (let i = -5; i <= 5; i++)
-      box(steel, x + i * 0.055, -0.042, 3.75, 0.018, 0.01, 0.25);
+      box(steel, drain + i * 0.055, -0.042, 3.75, 0.018, 0.01, 0.25);
   }
   shadow(0.4, -0.41, 0.3, 17, 14);
   shadow(0, -0.412, 0.55, 14, 13);
@@ -343,8 +351,9 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
     return { bike, shade };
   }
   const service = scooter(0xfdb339, 0.5, 0.3, 2.05, 0);
-  scooter(0xd51c35, -2.55, 0, 2.92, 0.24);
-  scooter(0x96e7dd, 2.34, 0, 3.22, 0.08);
+  // The scooter's local nose is +X. Both headlights face the street (+Z).
+  scooter(0xd51c35, -parking.x, roadY, parking.z, -Math.PI / 2);
+  scooter(0x96e7dd, parking.x, roadY, parking.z, -Math.PI / 2);
   const actor = makeMechanic();
   scene.add(actor.root, actor.station);
   const plate = footplate;

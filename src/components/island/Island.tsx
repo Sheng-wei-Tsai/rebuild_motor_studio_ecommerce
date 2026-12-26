@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { clockText, conditions, type Observation } from "./weather";
 import { interiorView } from "./Interior";
-import { embeddedFrame, miniBay, workshop, workshopLayers } from "./Workshop";
+import { embeddedFrame, miniBay, streetCenterZ, workshop, workshopLayers } from "./Workshop";
 
 const views = ["全景", "正面", "看店長", "Mini"];
 const englishViews = ["360°", "Front", "Mechanic", "Mini"];
@@ -199,9 +199,8 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
             0.16 * nose -
             0.13 * profile,
           z =
-            0.5 -
-            0.5 * zoom -
-            (0.5 - miniBay.z) * mini +
+            streetCenterZ * (1 - zoom - mini) +
+            miniBay.z * mini +
             1.19 * Math.cos(carYaw) * nose,
           x =
             miniBay.x * mini +
