@@ -8,6 +8,15 @@ const HALF_PI = Math.PI / 2;
 const THIGH = 0.41;
 const SHIN = 0.39;
 const ANKLE = 0.07;
+// The existing steel entry plate is shared by the street and cutaway.
+export const footplate = { x: 0, y: 0.005, z: 3.15, width: 1.9, height: 0.06, depth: 0.97, pitch: 0.045 };
+function plateHeight(z: number) {
+  return (
+    footplate.y +
+    (0.5 * footplate.height) / Math.cos(footplate.pitch) -
+    (z - footplate.z) * Math.tan(footplate.pitch)
+  );
+}
 const UPPER_ARM = 0.3;
 const FOREARM = 0.32;
 const WRENCH_REACH = 0.17;
@@ -22,7 +31,7 @@ const wrap = (t: number) => THREE.MathUtils.euclideanModulo(t, mechanicPeriod);
 
 // Alternating footprints, specified by stance centre and facing in quarter turns.
 // The exhaust is on +Z. Round the rear of the lift through the gap to the red bike.
-type Step = [time: number, foot: number, x: number, z: number, turns: number];
+type Step = [time: number, foot: number, x: number, z: number, turns: number, torsoTurns?: number];
 const steps: Step[] = [
   [10, LEFT, -1.74, 1.16, 0.35],
   [10.4, RIGHT, -1.76, 1.47, 0.7],
@@ -30,16 +39,16 @@ const steps: Step[] = [
   [11.2, RIGHT, -1.22, 1.54, 0.3],
   [11.6, LEFT, -1.12, 1.96, 0],
   [12, RIGHT, -1.12, 2.4, 0.05],
-  [12.4, LEFT, -1.01, 2.67, 0.5],
-  [12.8, RIGHT, -0.68, 2.87, 0.95],
-  [13.2, LEFT, -0.31, 2.84, 1.1],
-  [13.6, RIGHT, -0.12, 2.8, 1.7],
-  [14, LEFT, -0.12, 2.8, 2],
-  [14.4, RIGHT, -0.12, 2.8, 2],
-  [22.6, RIGHT, -0.035, 2.85, 2.57],
-  [23, LEFT, -0.38, 2.82, 3],
-  [23.4, RIGHT, -0.77, 2.74, 2.85],
-  [23.8, LEFT, -1.08, 2.71, 2.25],
+  [12.4, LEFT, -0.82, 2.87, 0.89],
+  [12.8, RIGHT, -0.68, 3.01, 0.95],
+  [13.2, LEFT, -0.31, 2.91, 1.1],
+  [13.6, RIGHT, -0.12, 2.91, 1.7],
+  [14, LEFT, -0.14, 2.94, 2.22, 2],
+  [14.4, RIGHT, -0.1, 2.86, 1.78, 2],
+  [22.6, RIGHT, -0.035, 2.98, 2.57],
+  [23, LEFT, -0.38, 2.9, 3],
+  [23.4, RIGHT, -0.64, 2.87, 3],
+  [23.8, LEFT, -1.08, 2.89, 2.37],
   [24.2, RIGHT, -1.12, 2.19, 2],
   [24.6, LEFT, -1.12, 1.75, 2],
   [25, RIGHT, -1.18, 1.4, 2.5],
@@ -67,9 +76,9 @@ function footprint(side: number, t: number, out: THREE.Vector3) {
 
 function bodyYaw(t: number) {
   let yaw = -HALF_PI;
-  for (const [time, , , , q] of steps) {
+  for (const [time, , , , q, torso = q] of steps) {
     if (t < time - 0.23) break;
-    yaw = lerp(yaw, q * HALF_PI, ease(time - 0.23, time + 0.48, t));
+    yaw = lerp(yaw, torso * HALF_PI, ease(time - 0.23, time + 0.48, t));
   }
   return yaw;
 }
@@ -128,17 +137,20 @@ function solveLimb(
 // ---------------------------------------------------------------------------
 
 const palette = {
-  skin: 0xd9a27c,
+  skin: 0xc98e66,
   lip: 0xa8624f,
   hair: 0x111116,
   eye: 0x120d0b,
-  shirt: 0x122750,
+  shirt: 0x16274c,
+  seam: 0x25385d,
+  trim: 0xebe1c7,
+  fade: 0x292329,
   red: 0xcf1b2e,
   white: 0xf4f1ea,
   pants: 0x222938,
   patch: 0x2b3037,
   leather: 0x131c2a,
-  boot: 0x999fa9,
+  boot: 0x757982,
   sole: 0xe7e6df,
   steel: 0xd5dbe2,
 };
@@ -206,11 +218,12 @@ function sculptPelvis(): Kit<Cloth> {
       [-.06,0,0,.168,.129,2.6], [.082,0,0,.163,.127,2.6],
       [.107,0,0,.152,.119,2.5]
     ],24))
-    .add("white",skin("y",[[.066,0,0,.165,.13,2.6],[.086,0,0,.165,.13,2.6]],24))
-    .add("white",ball(.018),[0,.075,-.137]);
+    .add("trim",skin("y",[[.066,0,0,.165,.13,2.6],[.086,0,0,.165,.13,2.6]],24))
+    .add("trim",ball(.018),[0,.075,-.137]);
   for (const s of [-1,1]) {
-    kit.add("white",tube([[0,.075,-.14],[s*.063,.095,-.15],[s*.081,.035,-.155],
-      [s*.037,.034,-.156],[0,.075,-.14],[s*.026,-.06,-.158],[s*.04,-.24+s*.036,-.16]],.007));
+    kit.add("trim",tube([[0,.075,-.14],[s*.063,.095,-.15],[s*.081,.035,-.155],
+      [s*.037,.034,-.156],[0,.075,-.14],[s*.026,-.06,-.158],[s*.04,-.21+s*.036,-.16]],.008));
+    kit.add("steel",new THREE.TorusGeometry(.018,.004,5,12),[s*.152,.078,-.059],[0,-s*1.22,0]);
   }
   return kit;
 }
@@ -222,7 +235,7 @@ function sculptChest(): Kit<Cloth> {
     [0.01, 0, 0.002, 0.153, 0.113, 2.4],
     [0.13, 0, 0.004, 0.17, 0.122, 2.4],
     [0.26, 0, 0.005, 0.19, 0.128, 2.4],
-    [0.345, 0, 0.002, 0.196, 0.12, 2.4],
+    [0.345, 0, 0.002, 0.203, 0.124, 2.4],
     [0.41, 0, -0.004, 0.168, 0.1, 2.3],
     [0.45, 0, -0.008, 0.108, 0.078, 2.2],
     [0.478, 0, -0.008, 0.068, 0.064, 2],
@@ -230,6 +243,13 @@ function sculptChest(): Kit<Cloth> {
   const kit = new Kit<Cloth>()
     .add("shirt", skin("y", torso, 30))
     .add("shirt",new THREE.TorusGeometry(.062,.009,8,30),[0,.474,-.006],[HALF_PI+.12,0,0]);
+  // Pulled seams at the shoulders, and diagonal folds above the apron tie.
+  for (const side of [-1,1]) {
+    kit.add("seam",tube([[side*.062,.466,-.035],[side*.132,.427,-.04],[side*.187,.375,-.038]],.003,8));
+    kit.add("shirt",tube([[side*.146,.052,-.057],[side*.108,.107,-.104],[side*.071,.162,-.11]],.009,10));
+    kit.add("shirt",tube([[side*.13,.024,-.074],[side*.1,.051,-.094],[side*.063,.082,-.112]],.007,9));
+  }
+  kit.add("seam",new THREE.TorusGeometry(.064,.006,6,24),[0,.469,-.006],[HALF_PI+.12,0,0]);
   pinShield(kit, [0.092, 0.268, 0.114], [0, 0.27, 0], 0.044);
 
   return kit;
@@ -260,8 +280,8 @@ function sculptHead(): Kit<Cloth> {
     .add("lip", tube([[-0.022, 0.0785, 0.095], [-0.01, 0.0745, 0.1005], [0, 0.0735, 0.102], [0.01, 0.0745, 0.1005], [0.022, 0.0785, 0.095]], 0.003, 16))
     // Black crop: a soft cap with layered tufts swept to one side.
     .add("hair", skin("y", [
-      [0.062, 0, -0.058, 0.038, 0.022, 2],
-      [0.085, 0, -0.05, 0.074, 0.05, 2.1],
+      [0.073, 0, -0.059, 0.04, 0.021, 2],
+      [0.095, 0, -0.046, 0.074, 0.046, 2.1],
       [0.125, 0, -0.038, 0.09, 0.07, 2.2],
       [0.165, 0, -0.026, 0.0955, 0.084, 2.2],
       [0.2, 0, -0.013, 0.096, 0.097, 2.2],
@@ -281,12 +301,17 @@ function sculptHead(): Kit<Cloth> {
       .add("hair", rbox(0.012, 0.046, 0.024, 0.005, 2), [s * 0.0835, 0.146, 0.026], [0, 0, s * 0.03]);
   }
 
+  // Taper the clipped nape into the swept crown.
+  kit.add("fade", skin("y", [
+    [.056,0,-.054,.035,.016,2], [.075,0,-.044,.06,.035,2],
+    [.11,0,-.036,.082,.061,2], [.15,0,-.029,.09,.071,2]
+  ],18));
   const tuft = ball(1, 9, 7);
   const rows: readonly (readonly [number, number, number, number, number, number])[] = [
     // z, height, tufts, spacing, lean, length
-    [0.081, 0.222, 7, 0.0225, 0.75, 0.034],
-    [0.05, 0.25, 6, 0.025, 0.25, 0.04],
-    [0.012, 0.264, 6, 0.025, 0, 0.042],
+    [0.079, 0.238, 7, 0.0225, 0.75, 0.034],
+    [0.05, 0.264, 6, 0.025, 0.25, 0.04],
+    [0.012, 0.272, 6, 0.025, 0, 0.042],
     [-0.03, 0.259, 6, 0.026, -0.35, 0.042],
     [-0.066, 0.234, 6, 0.026, -0.8, 0.04],
   ];
@@ -300,7 +325,7 @@ function sculptHead(): Kit<Cloth> {
         tuft,
         [x, y - fall * 0.034 + vary * 0.003, z - fall * Math.sign(z) * 0.02],
         [lean + vary * 0.14, 0.42 + vary * 0.2, -x * 7],
-        [0.0145, 0.0125 + vary * 0.002, length],
+        [0.016, 0.017 + vary * 0.004, length],
       );
     }
   });
@@ -320,7 +345,7 @@ function sculptUpperArm(side: number): Kit<Cloth> {
     .add("red", new THREE.TorusGeometry(0.0605, 0.0068, 8, 28), [0, -0.163, 0], [HALF_PI, 0, 0], [1, 1.08, 1])
     .add("skin", skin("y", [
       [-0.13, 0, 0, 0.04, 0.043, 2],
-      [-0.2, 0, 0, 0.042, 0.046, 2],
+      [-0.2, 0, 0, 0.048, 0.052, 2],
       [-0.27, 0, 0, 0.0385, 0.041, 2],
       [-0.298, 0, 0, 0.022, 0.024, 2],
     ], 18));
@@ -332,7 +357,7 @@ function sculptForearm(side: number): Kit<Cloth> {
     .add("skin", skin("y", [
       [0.034, 0, 0, 0.02, 0.022, 2],
       [0.018, 0, 0, 0.037, 0.039, 2],
-      [-0.06, 0, 0.002, 0.042, 0.045, 2.1],
+      [-0.06, 0, 0.002, 0.046, 0.049, 2.1],
       [-0.15, 0, 0.002, 0.034, 0.038, 2.1],
       [-0.222, 0, 0, 0.0245, 0.03, 2.1],
       [-0.255, 0, 0, 0.025, 0.033, 2.1],
@@ -374,7 +399,10 @@ function sculptThigh(side: number): Kit<Cloth> {
       [-.14,-side*.006,.087,.096,.032,3],
       [-.32,-side*.006,.076,.096,.023,3]
     ],16))
-    .add("patch", rbox(.18,.008,.006,.002), [0,-.3,.099]);
+    .add("patch", rbox(.18,.008,.006,.002), [0,-.3,.099])
+    .add("patch",tube([[side*.083,.013,.127],[side*.085,-.14,.113],[side*.087,-.304,.093]],.003,10))
+    .add("leather",rbox(.12,.138,.013,.006),[side*.009,-.11,.121])
+    .add("patch",rbox(.123,.009,.016,.003),[side*.009,-.048,.124]);
 }
 
 function sculptShin(): Kit<Cloth> {
@@ -384,31 +412,31 @@ function sculptShin(): Kit<Cloth> {
       [0.02, 0, 0.002, 0.061, 0.066, 2.1],
       [-0.08, 0, -0.006, 0.062, 0.07, 2.2],
       [-0.2, 0, -0.004, 0.057, 0.063, 2.2],
-      [-0.3, 0, 0, 0.058, 0.064, 2.2],
-      [-0.336, 0, 0.002, 0.062, 0.069, 2.2],
-      [-0.35, 0, 0.002, 0.054, 0.06, 2.1],
+      [-0.253, 0, 0, 0.053, 0.056, 2.2],
+      [-0.287, 0, 0.002, 0.056, 0.059, 2.2],
+      [-0.296, 0, 0.002, 0.05, 0.052, 2.1],
     ], 22))
-    .add("patch", rbox(0.088, 0.125, 0.03, 0.014, 2), [0, -0.03, 0.053], [0.05, 0, 0])
+    // Socks follow the lower leg as the ankle flexes.
+    .add("white",skin("y",[
+      [-.258,0,0,.045,.046,2],[-.35,0,0,.043,.044,2],
+      [-.383,0,0,.039,.04,2],[-.41,0,0,.03,.032,2]
+    ],18))
+    .add("pants",new THREE.TorusGeometry(.053,.006,6,18),[0,-.247,0],[HALF_PI+.12,0,.2])
     // Turn-up at the hem.
-    .add("patch", new THREE.TorusGeometry(0.0595, 0.0075, 8, 26), [0, -0.327, 0.002], [HALF_PI, 0, 0], [1, 1.1, 1.3]);
+    .add("patch", new THREE.TorusGeometry(0.053, 0.006, 8, 26), [0, -0.28, 0.002], [HALF_PI, 0, 0], [1, 1.1, 1.3]);
 }
 
 function sculptBoot(): Kit<Cloth> {
   const kit = new Kit<Cloth>()
-    .add("white", skin("y", [
-      [0.115, 0, -0.002, 0.04, 0.045, 2],
-      [0.1, 0, -0.002, 0.049, 0.055, 2.1],
-      [0.03, 0, 0, 0.046, 0.054, 2.1],
-      [-0.03, 0, 0.004, 0.044, 0.06, 2.1],
-    ], 20))
+    .add("patch",new THREE.TorusGeometry(.041,.008,6,20),[0,.022,-.014],[HALF_PI+.1,0,0],[1,1.22,1])
     .add("boot", skin("z", [
       [-0.088, 0, -0.022, 0.024, 0.018, 2],
       [-0.077, 0, -0.016, 0.042, 0.038, 2.3],
       [-0.02, 0, -0.008, 0.047, 0.046, 2.4],
       [0.05, 0, -0.016, 0.049, 0.04, 2.4],
-      [0.12, 0, -0.026, 0.054, 0.032, 2.4],
-      [0.165, 0, -0.031, 0.046, 0.026, 2.3],
-      [0.186, 0, -0.036, 0.022, 0.014, 2],
+      [0.12, 0, -0.027, 0.052, 0.03, 2.4],
+      [0.165, 0, -0.032, 0.042, 0.024, 2.3],
+      [0.186, 0, -0.037, 0.02, 0.014, 2],
     ], 22))
     .add("sole", skin("z", [
       [-0.095, 0, -0.058, 0.03, 0.008, 3],
@@ -419,10 +447,25 @@ function sculptBoot(): Kit<Cloth> {
       [0.194, 0, -0.057, 0.024, 0.008, 3],
     ], 24))
     .add("patch", rbox(.06,.038,.014,.006),[0,-.017,-.079]);
-  for (const side of [-1,1]) for(const z of [.01,.034,.058])
-    kit.add("white",rbox(.007,.044,.012,.002),[.048*side,-.016,z],[.48,0,0]);
-  for (let i = 0; i < 4; i++) {
-    kit.add("white", rbox(0.046, 0.0065, 0.009, 0.003), [0, 0.066 - i * 0.021, 0.0535 + i * i * 0.0036], [-0.25 - i * 0.17, 0, 0]);
+  kit.add("boot",rbox(.059,.014,.096,.006),[0,.011,.078],[.32,0,0]);
+  // Layered rubber tread, suede toe, padded heel and crossed laces.
+  kit.add("patch",skin("z",[
+    [-.091,0,-.063,.031,.006,4],[-.077,0,-.066,.046,.004,5],
+    [.04,0,-.066,.049,.004,5],[.115,0,-.066,.058,.004,5],
+    [.166,0,-.066,.048,.004,5],[.19,0,-.06,.028,.005,4]
+  ],16));
+  kit.add("patch",skin("z",[
+    [.122,0,-.026,.054,.031,2],[.144,0,-.029,.053,.031,2],
+    [.173,0,-.033,.043,.025,2],[.19,0,-.037,.022,.014,2]
+  ],16));
+  for (const side of [-1,1]) {
+    for(const z of [.007,.029,.051])
+      kit.add("white",rbox(.008,.046,.012,.002),[.047*side,-.016,z],[.48,0,0]);
+    kit.add("patch",tube([[side*.044,.012,-.034],[side*.05,-.023,-.028],[side*.046,-.04,.016]],.007,8));
+    for(let i=0;i<4;i++) {
+      const z=.055+i*.016, y=.026-i*.005;
+      kit.add("white",tube([[side*.026,y-.009,z],[0,y+.003,z+.007],[-side*.026,y-.014,z+.015]],.0028,6));
+    }
   }
   return kit;
 }
@@ -510,6 +553,11 @@ export function makeMechanic() {
   const thighs = sides.map((s) => bone("thigh", sculptThigh(s)));
   const shins = sides.map(() => bone("shin", sculptShin()));
   const boots = sides.map(() => bone("boot", sculptBoot()));
+  const contacts = boots.map((boot) => {
+    const contact = new THREE.Group();
+    boot.add(contact);
+    return contact;
+  });
 
   const station = makeToolChest();
   // The heat shield on the service scooter ends at z=2.259.
@@ -576,26 +624,28 @@ export function makeMechanic() {
     local(bolt, fastener.position);
     fastener.rotation.y = -yaw;
 
-    // Lead the raised foot with the weight transfer. In the squat both heels
-    // rise around fixed points under the forefeet.
+    // Each foot steps onto the entry plate separately. Blend only in mid-air.
+    const onPlate = [during(12.4, 12.71, 23.83, 24.18), during(12.8, 13.11, 24.23, 24.58)];
+    const ground = (plateHeight(root.position.z) * (onPlate[LEFT] + onPlate[RIGHT])) / 2;
     let shift = 0;
     for (const [time, foot] of steps) {
       shift += (foot === LEFT ? -1 : 1) * during(time - 0.16, time + 0.09, time + 0.24, time + 0.46);
     }
     const prep = during(14.7, 15.04, 15.04, 15.48) + during(20, 20.38, 20.38, 20.86);
-    const hipZ = -0.12 * squat - 0.04 * drawer + 0.012 * prep;
+    const hipZ = -0.125 * squat - 0.04 * drawer + 0.012 * prep;
     const sway = 0.042 * shift + 0.006 * brace * Math.sin(c * 4);
-    let hipY = 0.85 - 0.46 * squat - 0.075 * drawer - 0.026 * prep + 0.003 * breath;
+    let hipY = ground + 0.85 - 0.515 * squat - 0.075 * drawer - 0.026 * prep + 0.003 * breath;
     for (let i = 0; i < 2; i++) {
-      const turn = (i === LEFT ? leftYaw : rightYaw) - yaw;
-      const pitch = 0.43 * squat;
-      const roll = 0.184 * (1 - Math.cos(pitch)) + ANKLE * Math.sin(pitch);
+      const facing = i === LEFT ? leftYaw : rightYaw;
+      const incline = footplate.pitch * onPlate[i];
       const ankle = local(feet[i], ankles[i]);
-      ankle.x += roll * Math.sin(turn);
-      ankle.z += roll * Math.cos(turn);
-      ankle.y += ANKLE * Math.cos(pitch) + 0.184 * Math.sin(pitch);
+      ankle.y += ANKLE / Math.cos(incline) + onPlate[i] * plateHeight(feet[i].z);
       boots[i].position.copy(ankle);
-      boots[i].rotation.set(pitch, turn, 0, "YXZ");
+      // Undo body yaw, align the entire outsole to the plate, then turn on it.
+      boots[i].rotation.set(incline, -yaw, 0, "YXZ");
+      boots[i].rotateY(facing);
+      contacts[i].position.set(0, -ANKLE + 0.002 - feet[i].y, 0.045);
+      contacts[i].scale.setScalar(1 - (0.6 * feet[i].y) / 0.076);
       const span = 0.792 ** 2 - (ankle.x - sway - sides[i] * 0.09) ** 2 - (ankle.z - hipZ) ** 2;
       hipY = Math.min(hipY, ankle.y + Math.sqrt(Math.max(0, span)));
     }
@@ -613,8 +663,8 @@ export function makeMechanic() {
       0.19 * lid +
       0.45 * drawer +
       0.28 * open * (1 - lid) * (1 - drawer) +
-      0.46 * inspect +
-      (0.63 + 0.025 * pull) * squat +
+      0.59 * inspect +
+      (0.79 + 0.025 * pull) * squat +
       0.045 * prep +
       0.008 * breath;
     chest.rotation.set(lean, -0.1 * stride - 0.13 * inspect, -0.02 * shift, "YXZ");
@@ -622,14 +672,14 @@ export function makeMechanic() {
     const glance = bodyYaw(Math.min(c + 0.23, 29.99)) - yaw;
     const lookDown = during(0.55, 1.39, 9.39, 9.85) + during(26.2, 26.9, 29.56, 30);
     head.rotation.set(
-      0.08 + 0.64 * lookDown + 0.71 * during(14.28, 15.3, 20.64, 21.45) + 0.32 * inspect,
+      0.08 + 0.64 * lookDown + 0.82 * during(14.28, 15.3, 20.64, 21.45) + 0.32 * inspect,
       glance - 0.24 * search + 0.13 * search * Math.sin(c * 6) + 0.91 * during(21.54, 22, 22.18, 22.69),
       0,
       "YXZ",
     );
 
     for (let i = 0; i < 2; i++) {
-      const turn = boots[i].rotation.y * 0.5 + sides[i] * (0.08 + 0.43 * squat);
+      const turn = ((i === LEFT ? leftYaw : rightYaw) - yaw) * 0.5 + sides[i] * (0.08 + 0.32 * squat);
       joint
         .set(sides[i] * 0.09, -0.01, 0)
         .applyQuaternion(pelvis.quaternion)
@@ -701,5 +751,5 @@ export function makeMechanic() {
   };
 
   update(0);
-  return { root, station: station.root, update };
+  return { root, station: station.root, contacts, update };
 }
