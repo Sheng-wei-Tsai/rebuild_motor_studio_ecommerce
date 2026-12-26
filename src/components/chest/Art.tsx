@@ -1,48 +1,35 @@
 import type { StaticImageData } from "next/image";
 import type { CSSProperties } from "react";
-import signAvif from "../../../public/neon/sign.avif";
 import signWebp from "../../../public/neon/sign.webp";
-import haloAvif from "../../../public/neon/halo.avif";
 import haloWebp from "../../../public/neon/halo.webp";
-import litFrameAvif from "../../../public/neon/lit-frame.avif";
 import litFrameWebp from "../../../public/neon/lit-frame.webp";
-import litNameAvif from "../../../public/neon/lit-name.avif";
 import litNameWebp from "../../../public/neon/lit-name.webp";
-import litRoadAvif from "../../../public/neon/lit-road.avif";
 import litRoadWebp from "../../../public/neon/lit-road.webp";
-import litDaAvif from "../../../public/neon/lit-da.avif";
 import litDaWebp from "../../../public/neon/lit-da.webp";
-import pullAvif from "../../../public/neon/pull.avif";
 import pullWebp from "../../../public/neon/pull.webp";
-import calendarAvif from "../../../public/neon/calendar.avif";
 import calendarWebp from "../../../public/neon/calendar.webp";
-import phoneBodyAvif from "../../../public/neon/phone-body.avif";
 import phoneBodyWebp from "../../../public/neon/phone-body.webp";
-import phoneHandsetAvif from "../../../public/neon/phone-handset.avif";
 import phoneHandsetWebp from "../../../public/neon/phone-handset.webp";
-import phoneLeadAvif from "../../../public/neon/phone-lead.avif";
 import phoneLeadWebp from "../../../public/neon/phone-lead.webp";
-import glowWideAvif from "../../../public/neon/glow-wide.avif";
 import glowWideWebp from "../../../public/neon/glow-wide.webp";
-import glowTallAvif from "../../../public/neon/glow-tall.avif";
 import glowTallWebp from "../../../public/neon/glow-tall.webp";
 
-/** Pictures with soft transparency: AVIF is a quarter of the size of WebP here, and already as small as they are shown. Imported, so that a new picture gets a new address. */
+/** Pictures with soft transparency: AVIF is a quarter of the size of WebP here, and already as small as they are shown. Use URL assets for pre-encoded AVIF so only WebP needs image metadata. */
 const art = {
-  "sign": [signAvif, signWebp],
-  "halo": [haloAvif, haloWebp],
-  "lit-frame": [litFrameAvif, litFrameWebp],
-  "lit-name": [litNameAvif, litNameWebp],
-  "lit-road": [litRoadAvif, litRoadWebp],
-  "lit-da": [litDaAvif, litDaWebp],
-  "pull": [pullAvif, pullWebp],
-  "calendar": [calendarAvif, calendarWebp],
-  "phone-body": [phoneBodyAvif, phoneBodyWebp],
-  "phone-handset": [phoneHandsetAvif, phoneHandsetWebp],
-  "phone-lead": [phoneLeadAvif, phoneLeadWebp],
-  "glow-wide": [glowWideAvif, glowWideWebp],
-  "glow-tall": [glowTallAvif, glowTallWebp],
-} satisfies Record<string, [StaticImageData, StaticImageData]>;
+  "sign": [new URL("../../../public/neon/sign.avif", import.meta.url).pathname, signWebp],
+  "halo": [new URL("../../../public/neon/halo.avif", import.meta.url).pathname, haloWebp],
+  "lit-frame": [new URL("../../../public/neon/lit-frame.avif", import.meta.url).pathname, litFrameWebp],
+  "lit-name": [new URL("../../../public/neon/lit-name.avif", import.meta.url).pathname, litNameWebp],
+  "lit-road": [new URL("../../../public/neon/lit-road.avif", import.meta.url).pathname, litRoadWebp],
+  "lit-da": [new URL("../../../public/neon/lit-da.avif", import.meta.url).pathname, litDaWebp],
+  "pull": [new URL("../../../public/neon/pull.avif", import.meta.url).pathname, pullWebp],
+  "calendar": [new URL("../../../public/neon/calendar.avif", import.meta.url).pathname, calendarWebp],
+  "phone-body": [new URL("../../../public/neon/phone-body.avif", import.meta.url).pathname, phoneBodyWebp],
+  "phone-handset": [new URL("../../../public/neon/phone-handset.avif", import.meta.url).pathname, phoneHandsetWebp],
+  "phone-lead": [new URL("../../../public/neon/phone-lead.avif", import.meta.url).pathname, phoneLeadWebp],
+  "glow-wide": [new URL("../../../public/neon/glow-wide.avif", import.meta.url).pathname, glowWideWebp],
+  "glow-tall": [new URL("../../../public/neon/glow-tall.avif", import.meta.url).pathname, glowTallWebp],
+} satisfies Record<string, [string, StaticImageData]>;
 export type ArtName = keyof typeof art;
 
 type Props = { name: ArtName; className?: string; style?: CSSProperties; priority?: "high" | "low"; media?: { wide: ArtName } };
@@ -53,9 +40,9 @@ export function Art({ name, className, style, priority, media }: Props) {
   const [wideAvif, wideWebp] = media ? art[media.wide] : [];
   return (
     <picture>
-      {wideAvif && <source media="(min-width: 900px)" type="image/avif" srcSet={wideAvif.src} />}
+      {wideAvif && <source media="(min-width: 900px)" type="image/avif" srcSet={wideAvif} />}
       {wideWebp && <source media="(min-width: 900px)" srcSet={wideWebp.src} />}
-      <source type="image/avif" srcSet={avif.src} />
+      <source type="image/avif" srcSet={avif} />
       {/* not next/image: made in the size it is shown, and the optimiser would only make the transparency heavier */}
       <img className={className} style={style} src={webp.src} width={webp.width} height={webp.height} alt="" fetchPriority={priority} decoding="async" />
     </picture>
