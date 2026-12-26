@@ -241,7 +241,7 @@ function edgeX(z: number) {
   return HALF_W * (z > 0 ? wing : sup)(clamp(1 - (NOSE - Math.abs(z)) / r, 0, 1));
 }
 /** Plan position (x, z) pushed onto the body side at height y: tumblehome, nose lean, rounded tail. */
-function hull(x: number, z: number, y: number) {
+function hull(x: number, z: number, y: number, recess = 1) {
   const f = smoothstep(z, 0.9, 1.4);
   const r = smoothstep(-z, 0.9, 1.4);
   const tail = (y > 0.48 ? 1.14 : 0.7) * (y - 0.48) ** 2;
@@ -252,10 +252,13 @@ function hull(x: number, z: number, y: number) {
   const flare = shoulder * smoothstep(y, 0.48, 0.63);
   // Recess the sheet metal behind the reflector, leaving a continuous lip.
   const bucket = 1 - smoothstep(Math.hypot(Math.abs(x) - 0.519, y - 0.661), 0.067, 0.117);
-  const depth = z + f * (0.012 * flare - tuck - 0.063 * bucket - 0.18 * (y - 0.55) ** 2) + r * tail;
+  const depth = z + f * (0.012 * flare - tuck - 0.063 * bucket * recess - 0.18 * (y - 0.55) ** 2) + r * tail;
   const waist = 0.01 * smoothstep(y, 0.55, 0.743) * (1 - smoothstep(y, 0.748, 0.817));
   const roll = 0.049 * (1 - smoothstep(y, 0.215, 0.362)) * smoothstep(Math.abs(z), 0.44, 0.716);
-  const width = 1 - 0.43 * (y - 0.55) ** 2 + waist - roll;
+  const nose = smoothstep(z, 0.68, 1.24);
+  const cheek = 0.017 * smoothstep(y, 0.54, 0.786);
+  const chin = 0.043 * (1 - smoothstep(y, SILL, 0.36)) * smoothstep(z, 1.30, 1.38);
+  const width = 1 - 0.43 * (y - 0.55) ** 2 + waist * (1 - nose) - roll - nose * cheek - chin;
   return v3(x * width * (1 - 0.015 * z * z), y, depth);
 }
 function deck(z: number) {
@@ -267,12 +270,15 @@ function crown(x: number, z: number) {
   const centre = 0.042 * (1 - Math.min(1, (x / 0.47) ** 2)) ** 2;
   const ridge = (offset: number, width: number) => Math.exp(-(((Math.abs(x) - offset) / width) ** 2));
   const pressed = (1 - smoothstep(Math.abs(x), 0.25, 0.408)) * 0.018;
+  const trough = lerp(0.466, 0.355, smoothstep(z, COWL, NOSE));
   return smoothstep(z, 0.48, 0.695) * (centre + pressed) * 0.79 * (1 - 0.74 * t)
-    + t * (0.031 * ridge(0.53, 0.124) - 0.021 * ridge(0.382, 0.068));
+    + t * (0.044 * ridge(0.516, 0.094) - 0.034 * ridge(trough, 0.063)
+      - 0.024 * smoothstep(z, 1.13, 1.41) * (1 - smoothstep(Math.abs(x), 0.29, 0.41)));
 }
 const shoulder = (z: number) => {
   const k = smoothstep(Math.abs(z), 0.9, 1.35);
-  return { r: lerp(0.063, 0.116, k), h: lerp(0.063, 0.084, k) };
+  const side = smoothstep(z, 0.35, 0.78) * (1 - smoothstep(z, 1.2, 1.41));
+  return { r: lerp(0.063, 0.116, k) + 0.048 * side, h: lerp(0.063, 0.084, k) + 0.037 * side };
 };
 
 const front: Surf = (a, b) => hull(a, endZ(a, true), b);
@@ -286,21 +292,38 @@ const flank: Surf = (a, b) => {
   if (b > top) p.set(p.x - r * (1 - Math.sqrt(1 - Math.min(1, (b - top) / h) ** 2)), b, p.z);
   return p;
 };
+// A shallow transverse crown rolls down to the side rails. The front and
+// rear hems keep some rise even where the longitudinal crown runs out.
+const roofWidth = (z: number) => 0.534 - 0.033 * z * z;
+const gutterY = (z: number) => 1.272 - 0.016 * Math.max(0, -z) ** 4;
+function roofRise(s: number, t: number) {
+  const crown = (1 - Math.abs(s) ** 2.25) ** 0.66;
+  const roll = Math.max(0, 1 - Math.abs(t) ** 4.8) ** 0.52;
+  return crown * (0.021 + 0.057 * roll);
+}
+
 /** Greenhouse: u 0-1 side (+X), 1-2 rear, 2-3 side (-X), 3-4 windscreen; v 0 belt to 1 gutter. */
 const cabin: Surf = (u, v) => {
   const w = ((u % 4) + 4) % 4;
   const k = Math.floor(w);
   const f = w - k;
   const bow = Math.sin(Math.PI * v);
-  const hw = lerp(0.642, 0.563, v) + 0.012 * bow;
+  const hw = (z: number) => lerp(0.625, roofWidth(z), v) + 0.006 * bow;
   const zf = lerp(0.715, 0.468, v) + 0.004 * bow;
   const zr = lerp(-1.255, -1.011, v) - 0.004 * bow;
-  const y = lerp(0.842, 1.272, v);
+  const y = (z: number) => lerp(0.842, gutterY(z), v);
   const [z0, z1] = [zf - 0.119, zr + 0.098];
-  if (k === 0) return v3(hw, y, lerp(z0, z1, f));
-  if (k === 2) return v3(-hw, y, lerp(z1, z0, f));
+  if (k === 0 || k === 2) {
+    const z = lerp(z0, z1, k === 0 ? f : 1 - f);
+    return v3(k === 0 ? hw(z) : -hw(z), y(z), z);
+  }
   const s = Math.sin((f - 0.5) * Math.PI) * (k === 1 ? -1 : 1);
-  return v3(hw * s, y, k === 1 ? zr + 0.098 * (1 - sup(s)) : zf - 0.119 * (1 - sup(s)));
+  const frontGlass = k === 3;
+  const inset = frontGlass ? 0.119 * (1 - Math.sqrt(1 - s * s)) : 0.098 * (1 - sup(s));
+  const z = frontGlass ? zf - inset : zr + inset;
+  const header = roofRise(s, 1);
+  const arch = frontGlass ? (1 - s * s) * (0.027 * (1 - v) + 0.016 * bow) * smoothstep(v, 0, 0.1) : 0;
+  return v3(hw(z) * s, y(z) + header * v + arch, z);
 };
 
 // Roll the top of the wall into the deck. The bonnet seams and emblem use the
@@ -308,11 +331,14 @@ const cabin: Surf = (u, v) => {
 function rolledEdge(x: number, z: number, t: number) {
   const { r, h } = shoulder(z);
   const top = deck(z) - h;
-  const p = hull(x, z, top);
+  const p = hull(x, z, top, 1 - smoothstep(t, 0, 0.78));
   const inward = v3(0, top, z >= COWL ? COWL : Math.max(z, -1)).sub(p);
+  // Above the lights the rolled lip travels back over the lamp axis.
+  // Blend back into the radial deck inside the bonnet.
+  const nose = smoothstep(z, 1.31, 1.40) * (1 - smoothstep(Math.abs(x), 0.49, HALF_W));
   const w = Math.min(1, t) * Math.PI / 2;
-  const d = t <= 1 ? r * (1 - Math.cos(w)) : lerp(r, inward.length(), t - 1);
-  p.addScaledVector(inward.normalize(), d);
+  const lip = inward.clone().normalize().lerp(v3(0, 0, -1), nose).normalize().multiplyScalar(r);
+  p.add(t <= 1 ? lip.multiplyScalar(1 - Math.cos(w)) : lip.lerp(inward, t - 1));
   p.y = deck(p.z) + crown(p.x, p.z) * Math.sin(w) - h * (1 - Math.sin(w));
   return p;
 }
@@ -321,7 +347,7 @@ const brow: Surf = (x, t) => rolledEdge(x, endZ(x, true), t);
 function bodyShell(): THREE.BufferGeometry {
   type Col = { x: number; z: number; low: number };
   const right: Col[] = [];
-  const faceX = [0, 0.07, 0.14, 0.21, 0.28, 0.35, 0.404, 0.423, 0.45, 0.48, 0.519, 0.56, 0.59, 0.612, 0.63, 0.65, 0.67, 0.688];
+  const faceX = [0, 0.07, 0.14, 0.21, 0.28, 0.315, 0.35, 0.378, 0.404, 0.423, 0.45, 0.48, 0.519, 0.56, 0.59, 0.612, 0.63, 0.65, 0.67, 0.688];
   const side = (z: number) => right.push({ x: edgeX(z), z, low: SILL });
   const arch = (zc: number) => {
     side(zc + ARCH + 0.003);
@@ -339,6 +365,7 @@ function bodyShell(): THREE.BufferGeometry {
       right.push({ x: mid, z: endZ(mid, true), low: SILL });
     }
   });
+  side(1.339);
   side(1.32);
   arch(AXLES[0]);
   [0.64, COWL, 0.42, 0.25, 0.05, -0.15, -0.35, -0.52, -0.66].forEach(side);
@@ -347,12 +374,14 @@ function bodyShell(): THREE.BufferGeometry {
   [...faceX].reverse().forEach((x) => right.push({ x, z: endZ(x, false), low: SILL }));
   const cols = [...right, ...right.slice(1, -1).reverse().map((c) => ({ ...c, x: -c.x }))];
 
-  const [WALL, LIP, END] = [16, 24, 42];
+  const [WALL, LIP, END] = [16, 26, 54];
   const point = (i: number, j: number) => {
     const c = cols[i];
     if (j <= WALL) {
       const top = deck(c.z) - shoulder(c.z).h;
-      return hull(c.x, c.z, lerp(c.low, top, j / WALL));
+      const corner = Math.max(0, (Math.abs(c.x) - 0.44) / (HALF_W - 0.44));
+      const low = c.low + 0.053 * corner ** 4 * smoothstep(c.z, 1.302, 1.32);
+      return hull(c.x, c.z, lerp(low, top, j / WALL));
     }
     const t = j <= LIP ? (j - WALL) / (LIP - WALL) : 1 + (j - LIP) / (END - LIP);
     return rolledEdge(c.x, c.z, t);
@@ -458,20 +487,25 @@ function addCabin(b: Batch, m: Mats) {
   cell([0, 0.53, 0, 1], [0.029, 0.513, 0.093, 0.918], 0.025, 0.124, true);
   cell([0.53, 1, 0, 1], [0.548, 0.963, 0.093, 0.918], 0.049, 0.193, true);
   cell([1, 2, 0, 1], [1.17, 1.83, 0.17, 0.86], 0.06, 0.2, false);
-  cell([3, 4, 0, 1], [3.12, 3.88, 0.14, 0.9], 0.05, 0.17, false);
+  cell([3, 4, 0, 1], [3.13, 3.87, 0.09, 0.928], 0.092, 0.195, false);
   b.both(m.seam, tube(trace(cabin, dense([[0.53, 0.03], [0.53, 0.97]], 0.1)), 0.003, 0.0035));
 
-  // Green roof skin, domed from the sage gutter to 1.35 m.
-  const rim: P2[] = Array.from({ length: 112 }, (_, i) => [i / 28, 1]);
-  const edge = trace(cabin, rim, 0.01);
-  b.add(m.sage, tube(edge, 0.014, 0.0085, true));
-  const mid = v3(0, 0, -0.34);
-  b.add(m.green, grid(rim.length, 13, (i, j) => {
-    const t = Math.pow(j / 12, 1.6);
-    const p = edge.p[i].clone().lerp(mid, t);
-    p.y = 1.274 + 0.076 * Math.pow(1 - Math.pow(1 - t, 3.4), 0.51);
-    return p;
-  }, true));
+  // Sample between corresponding points on the two headers. Using the
+  // actual cabin boundary also keeps the thin gutter seated at each corner.
+  const steps = 48;
+  const rim: P2[] = Array.from({ length: 4 * steps }, (_, i) => [i / steps, 1]);
+  b.add(m.sage, tube(trace(cabin, rim, 0.004), 0.009, 0.004, true));
+  const hem = trace(cabin, rim);
+  hem.p.forEach((p) => { p.y += 0.004; });
+  b.add(m.green, tube(hem, 0.004, 0.005, true));
+  b.add(m.green, grid(steps + 1, 25, (i, j) => {
+    const front = cabin(3 + i / steps, 1);
+    const rear = cabin(2 - i / steps, 1);
+    const t = Math.cos(Math.PI * j / 24);
+    const z = lerp(rear.z, front.z, (1 + t) / 2);
+    const s = Math.sin((i / steps - 0.5) * Math.PI);
+    return v3(roofWidth(z) * s, gutterY(z) + roofRise(s, t), z);
+  }));
 
   // Small unbranded shield sticker, low in the rear quarter glass as in the photo.
   const shield: P2[] = [[0, -1], [0.55, -0.6], [0.9, -0.05], [0.9, 0.8], [0.45, 0.86], [0, 1], [-0.45, 0.86], [-0.9, 0.8], [-0.9, -0.05], [-0.55, -0.6]];
@@ -599,12 +633,12 @@ function addNose(b: Batch, m: Mats) {
   b.both(m.chrome, turned([[0.038, 0.004], [0.038, 0.015], [0.029, 0.02], [0, 0.017]], 24), blink);
   b.both(m.amber, turned([[0.03, 0.016], [0.029, 0.027], [0.018, 0.036], [0, 0.038]], 24), blink);
 
-  const lip = brow(0.46, 1);
+  const lip = brow(0.392, 1);
   const seam = (surface: Surf, path: P2[]) =>
-    b.both(m.seam, tube(trace(surface, dense(path, 0.025), 0.001), 0.002, 0.0026, false, 6));
-  seam(bonnet, [[0.464, -0.62], [0.429, -0.88], [0.399, -1.1], [lip.x, -lip.z]]);
-  seam(brow, [[0.46, 1], [0.428, 0.7], [0.388, 0.4], [0.358, 0]]);
-  seam(front, [[0.358, brow(0.358, 0).y], [0.329, 0.602]]);
+    b.both(m.seam, tube(trace(surface, dense(path, 0.018), 0.003), 0.0024, 0.0029, false, 6));
+  seam(bonnet, [[0.464, -0.62], [0.432, -0.88], [0.401, -1.1], [lip.x, -lip.z]]);
+  seam(brow, [[0.392, 1], [0.376, 0.7], [0.36, 0.4], [0.349, 0]]);
+  seam(front, [[0.349, brow(0.349, 0).y], [0.343, 0.59]]);
   const emblem = seat(brow, 0, 0.42, 0.003);
   b.add(m.chrome, pad(0.039, 0.019, 0.006, 0.7), emblem);
   b.add(m.blue, pad(0.028, 0.012, 0.004, 0.7).translate(0, 0, 0.005), emblem);
