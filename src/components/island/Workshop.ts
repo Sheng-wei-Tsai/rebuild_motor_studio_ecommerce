@@ -10,6 +10,9 @@ export const miniBay = { x: 4.56, z: 0.22, yaw: -0.105 } as const;
 // Layer zero contains the full street. Detail layers share the same models
 // and lights so the embedded camera can show them without a wall behind them.
 export const workshopLayers = { street: 0, mechanic: 1, mini: 2 } as const;
+// Smallest embedded frame that holds the whole model through a full turn.
+// The sign reaches higher than the pavement drops, hence the lift.
+export const embeddedFrame = { width: 15, height: 15.8, lift: 0.57 } as const;
 const iron = 0x263040,
   teal = 0x19716e,
   ivory = 0xeddabe,

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { clockText, conditions, type Observation } from "./weather";
-import { miniBay, workshop, workshopLayers } from "./Workshop";
+import { embeddedFrame, miniBay, workshop, workshopLayers } from "./Workshop";
 
 const views = ["全景", "正面", "看店長", "Mini"];
 const englishViews = ["360°", "Front", "Mechanic", "Mini"];
@@ -181,7 +181,11 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
           (mini - nose) *
           T.MathUtils.smoothstep(Math.sin(angle - carYaw), 0.82, 1);
         const span =
-          Math.max(17.9, 15.4 / ratio) * (1 - zoom - mini) +
+          Math.max(
+            embedded ? embeddedFrame.height : 17.9,
+            (embedded ? embeddedFrame.width : 15.4) / ratio,
+          ) *
+            (1 - zoom - mini) +
           Math.max(embedded ? 3.4 : 4.18, (embedded ? 5.68 : 5.32) / ratio) *
             zoom +
           Math.max(3.08, 3.98 / ratio) * (mini - nose) +
@@ -203,8 +207,9 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
             (embedded ? 0.6 * zoom : 0);
         camera.left = (-span * ratio) / 2;
         camera.right = -camera.left;
-        camera.top = span / 2;
-        camera.bottom = -camera.top;
+        const lift = embedded ? embeddedFrame.lift * (1 - zoom - mini) : 0;
+        camera.top = span / 2 + lift;
+        camera.bottom = lift - span / 2;
         camera.position.set(
           x + Math.sin(angle) * 22,
           y + 7.46 - 1.24 * zoom - 3.95 * mini - 1.84 * nose - 3.51 * profile,

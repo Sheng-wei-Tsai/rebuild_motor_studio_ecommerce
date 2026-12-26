@@ -115,16 +115,56 @@ test("the English workshop keeps navigation and directions usable without WebGL"
   await page.goto("/en");
   const shop = page.locator(".en-workshop");
   await expect(shop.getByRole("status")).toHaveText("Workshop preview");
-  for (const selector of [".mini-embed", ".mini-status", "figcaption"]) {
+  for (const selector of [".mini-embed", ".mini-status"]) {
     await expect(shop.locator(selector)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(shop.locator(selector)).toHaveCSS("background-image", "none");
   }
-  await expect(shop.locator("canvas")).toHaveCSS("background-image", /island\.webp/);
+  await expect(shop.locator("canvas")).toHaveCSS("background-image", /island-embed\.webp/);
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(page.locator(".nav-book")).toBeVisible();
   await expect(page.locator("body")).not.toHaveCSS("overflow-y", "hidden");
-  await expect(shop.getByRole("link", { name: /Tianmu East Road/ })).toBeVisible();
+  await page.getByRole("link", { name: "Find the shop" }).click();
+  await expect(page).toHaveURL(/\/en\/contact$/);
+  await expect(page.locator("main")).toContainText("Lane 8, Tianmu E. Rd.");
+  await page.goBack();
   await page.getByRole("link", { name: /Explain a problem/ }).click();
   await expect(page).toHaveURL(/\/en\/check$/);
   await expect(page.locator(".miniature")).toHaveCount(0);
+});
+
+test("the English hero fills the first screen and leaves shopping links below it", async ({ page, isMobile }) => {
+  const sizes = isMobile
+    ? [[390, 844], [320, 568], [844, 390]]
+    : [[779, 939], [1440, 900], [1024, 768], [1366, 600], [2560, 1300]];
+  await page.goto("/en");
+  const hero = page.locator(".en-welcome");
+  const paths = page.locator(".en-paths");
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    const layout = () =>
+      page.evaluate(() => {
+        const rect = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+        return {
+          below: rect(".en-paths").top - innerHeight,
+          gap: rect(".en-paths").top - rect(".en-welcome").bottom,
+          sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          clear: rect(".mini-embed").top >= rect(".en-intro").bottom || rect(".mini-embed").left >= rect(".en-intro").right,
+          canvas: rect(".mini-embed :is(canvas, .mini-poster)").height / innerHeight,
+        };
+      });
+    await expect.poll(async () => (await layout()).below, { message: `${width}x${height}` }).toBeGreaterThanOrEqual(0);
+    const now = await layout();
+    expect(now.gap).toBe(0);
+    expect(now.sideways).toBe(0);
+    expect(now.clear).toBe(true);
+    expect(now.canvas).toBeGreaterThan(0.48);
+    // On a normal screen the links follow directly after the fold, without a tall blank gap.
+    if (height >= 700) expect(now.below).toBeLessThan(2);
+  }
+  // The masthead already has the phone number, and the address stays further down.
+  await expect(hero).not.toContainText("2873");
+  await expect(hero).not.toContainText("Lane 8");
+  await paths.scrollIntoViewIfNeeded();
+  await expect(paths.getByRole("link", { name: /Check inventory/ })).toBeInViewport();
 });
