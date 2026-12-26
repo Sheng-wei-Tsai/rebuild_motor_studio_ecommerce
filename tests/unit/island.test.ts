@@ -1,4 +1,4 @@
-import { workshop, miniBay } from "../../src/components/island/Workshop";
+import { workshop, miniBay, workshopLayers } from "../../src/components/island/Workshop";
 import { Scene, Raycaster, Vector3, InstancedMesh } from "three";
 import { vi } from "vitest";
 import { makeMini } from "../../src/components/island/Mini";
@@ -136,4 +136,22 @@ it("rounds both roof shoulders and raises the Mini wings above the bonnet", () =
     expect(wing - bonnet).toBeGreaterThan(0.035);
     expect(bonnet - seam).toBeGreaterThan(0.015);
   }
+});
+
+it("keeps each English close-up isolated from the rest of the street", () => {
+  withWorkshop((scene) => {
+    const { street, mechanic, mini } = workshopLayers;
+    const car = scene.getObjectByName("austin-mini")!;
+    const actor = scene.getObjectByName("mechanic")!;
+    for (const [model, shown, hidden] of [[car, mini, mechanic], [actor, mechanic, mini]] as const) {
+      model.traverse((part) => {
+        expect(part.layers.isEnabled(street)).toBe(true);
+        expect(part.layers.isEnabled(shown)).toBe(true);
+        expect(part.layers.isEnabled(hidden)).toBe(false);
+      });
+    }
+    const bikes = scene.children.filter((part) => part.name === "scooter");
+    expect(bikes.filter((bike) => bike.layers.isEnabled(mechanic))).toHaveLength(1);
+    expect(bikes.some((bike) => bike.layers.isEnabled(mini))).toBe(false);
+  });
 });

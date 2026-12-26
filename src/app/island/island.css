@@ -8,14 +8,14 @@ body:has(.mini-full) {
 .mini-full {
   position: fixed;
   inset: 0;
-}
-.miniature {
   background: radial-gradient(
     ellipse at 50% 58%,
     var(--sky, #58504e),
     var(--edge, #202124)
   );
   color: #fff3e5;
+}
+.miniature {
   isolation: isolate;
 }
 .miniature h1 {

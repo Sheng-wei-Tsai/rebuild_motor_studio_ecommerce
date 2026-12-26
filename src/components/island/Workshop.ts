@@ -7,6 +7,9 @@ import { makeMechanic } from "./Mechanic";
 import { makeScooter } from "./Scooter";
 
 export const miniBay = { x: 4.56, z: 0.22, yaw: -0.105 } as const;
+// Layer zero contains the full street. Detail layers share the same models
+// and lights so the embedded camera can show them without a wall behind them.
+export const workshopLayers = { street: 0, mechanic: 1, mini: 2 } as const;
 const iron = 0x263040,
   teal = 0x19716e,
   ivory = 0xeddabe,
@@ -22,11 +25,13 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
   const stone = new T.MeshStandardMaterial({ roughness: 0.73 });
   const m = new T.Object3D();
   // Pack repeated miniature parts into one draw per geometry.
-  const batches = new Map<
+  const streetParts = new Map<
     T.BufferGeometry,
     { matrix: T.Matrix4; color: T.Color }[]
   >();
+  const serviceParts: typeof streetParts = new Map();
   function part(
+    batches: typeof streetParts,
     g: T.BufferGeometry,
     c: number,
     x: number,
@@ -46,9 +51,11 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
     if (!batches.has(g)) batches.set(g, []);
     batches.get(g)!.push({ matrix: m.matrix.clone(), color: new T.Color(c) });
   }
-  const box = part.bind(null, unit),
-    soft = part.bind(null, round),
-    rod = part.bind(null, cylinder);
+  const box = part.bind(null, streetParts, unit),
+    soft = part.bind(null, streetParts, round),
+    rod = part.bind(null, streetParts, cylinder);
+  const workBox = part.bind(null, serviceParts, unit);
+  const workTop = part.bind(null, serviceParts, round);
   function panel(
     x: number,
     y: number,
@@ -333,10 +340,10 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
     }
   }
   for (let i = 0; i < 6; i++) {
-    box(red, -2.72, 0.16 + i * 0.16, 1.12, 0.76, 0.15, 1.55);
-    box(steel, -2.323, 0.2 + i * 0.16, 1.12, 0.04, 0.03, 1.45);
+    workBox(red, -2.72, 0.16 + i * 0.16, 1.12, 0.76, 0.15, 1.55);
+    workBox(steel, -2.323, 0.2 + i * 0.16, 1.12, 0.04, 0.03, 1.45);
   }
-  box(iron, -2.72, 1.09, 1.12, 0.82, 0.09, 1.64);
+  workBox(iron, -2.72, 1.09, 1.12, 0.82, 0.09, 1.64);
   for (let i = 0; i < 6; i++) {
     box(steel, 2.85, 0.23 + i * 0.48, -0.85, 0.68, 0.05, 1.23);
     for (let j = 0; j < 4; j++) {
@@ -353,18 +360,20 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
   lamp(-1.4, 2.45, 1.95, 13);
   lamp(1.4, 2.15, 0.3, 12);
   lamp(0, 1.9, 3.48, 3, 0xffe7bd);
-  for (const x of [-0.28, 1.28]) box(iron, x, 0.12, 2.05, 0.23, 0.24, 0.69);
-  soft(red, 0.5, 0.235, 2.05, 2.32, 0.1, 0.84);
-  box(steel, 0.5, 0.287, 2.05, 2.23, 0.024, 0.78);
+  for (const x of [-0.28, 1.28]) workBox(iron, x, 0.12, 2.05, 0.23, 0.24, 0.69);
+  workTop(red, 0.5, 0.235, 2.05, 2.32, 0.1, 0.84);
+  workBox(steel, 0.5, 0.287, 2.05, 2.23, 0.024, 0.78);
   function scooter(c: number, x: number, y: number, z: number, r: number) {
     const bike = makeScooter(c);
     bike.name = "scooter";
     bike.rotation.y = r;
     bike.position.set(x, y, z);
     scene.add(bike);
-    shadow(x, y + 0.006, z, 2.6, 0.94).rotation.set(-Math.PI / 2, r, 0, "YXZ");
+    const shade = shadow(x, y + 0.006, z, 2.6, 0.94);
+    shade.rotation.set(-Math.PI / 2, r, 0, "YXZ");
+    return { bike, shade };
   }
-  scooter(0xfdb339, 0.5, 0.3, 2.05, 0);
+  const service = scooter(0xfdb339, 0.5, 0.3, 2.05, 0);
   scooter(0xd51c35, -2.55, 0, 2.92, 0.24);
   scooter(0x96e7dd, 2.34, 0, 3.22, 0.08);
   const actor = makeMechanic();
@@ -376,8 +385,17 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
   mini.position.set(miniBay.x, 0, miniBay.z);
   mini.rotation.y = miniBay.yaw;
   scene.add(mini);
-  shadow(4.56, 0.018, 0.22, 2.46, 4.6);
-  shadow(4.56, 0.021, 0.22, 1.87, 3.72);
+  const carShadows = [
+    shadow(miniBay.x, 0.018, miniBay.z, 2.46, 4.6),
+    shadow(miniBay.x, 0.021, miniBay.z, 1.87, 3.72),
+  ];
+  for (const part of [mini, ...carShadows])
+    part.traverse((o) => o.layers.enable(workshopLayers.mini));
+  for (const part of [actor.root, feet, service.bike, service.shade])
+    part.traverse((o) => o.layers.enable(workshopLayers.mechanic));
+  // Only the cutaway needs contact shadows in place of the workshop floor.
+  shadow(-2.72, 0.006, 1.12, 1.6, 2.6, 0.6).layers.set(workshopLayers.mechanic);
+  shadow(0.5, 0.006, 2.05, 3.4, 2.1, 0.6).layers.set(workshopLayers.mechanic);
   for (const x of [3.64, 5.49]) box(ivory, x, 0.007, 0.22, 0.037, 0.01, 3.63);
   rod(steel, -3.66, 2.09, 3.17, 0.17, 4.18, 0.17);
   rod(iron, -3.66, 1.52, 3.17, 0.19, 1.72, 0.19);
@@ -634,14 +652,17 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
       0,
       rand() * 3,
     );
-  for (const [geometry, parts] of batches) {
-    const batch = new T.InstancedMesh(geometry, stone, parts.length);
-    parts.forEach((p, i) => {
-      batch.setMatrixAt(i, p.matrix);
-      batch.setColorAt(i, p.color);
-    });
-    batch.castShadow = batch.receiveShadow = true;
-    scene.add(batch);
+  for (const group of [streetParts, serviceParts]) {
+    for (const [geometry, parts] of group) {
+      const batch = new T.InstancedMesh(geometry, stone, parts.length);
+      parts.forEach((p, i) => {
+        batch.setMatrixAt(i, p.matrix);
+        batch.setColorAt(i, p.color);
+      });
+      batch.castShadow = batch.receiveShadow = true;
+      if (group === serviceParts) batch.layers.enable(workshopLayers.mechanic);
+      scene.add(batch);
+    }
   }
   const sun = new T.DirectionalLight(0xffe5ca, 2.18);
   sun.position.set(-7, 16, 8);
@@ -662,6 +683,12 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
   rim.position.set(4, 7, -6);
   const sky = new T.HemisphereLight(0xdbe1ff, 0x9185a0, 0.62);
   scene.add(sun, rim, sky);
+  for (const object of scene.children) {
+    if (object instanceof T.Light) {
+      object.layers.enable(workshopLayers.mechanic);
+      object.layers.enable(workshopLayers.mini);
+    }
+  }
   const updateSky = atmosphere(scene, sun, rim, sky);
   const petals = new T.InstancedMesh(
     new T.SphereGeometry(0.045, 6, 4),
