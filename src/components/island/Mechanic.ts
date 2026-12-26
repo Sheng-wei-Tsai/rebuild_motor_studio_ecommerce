@@ -1,171 +1,89 @@
 import * as THREE from "three";
-import { assemble, ball, Kit, rbox, skin, tube, type Station, type Vec } from "./Scooter";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { ball, Kit, loft, sample, rbox, skin, tube, type Station, type Vec } from "./Scooter";
+import { makeHead, mechanicSkin } from "./MechanicHead";
+import { makeToolChest } from "./ToolChest";
 
-/**
- * Articulated workshop mechanic for the Phase 11 island.
- *
- * The skeleton is flat: every bone is a direct child of root and is posed in
- * root space each frame. Footsteps are planned in shop space, and two-bone IK
- * then solves the legs, so a planted foot never slides.
- *
- * Model frame: faces +Z, own left side is +X, ground at y = 0, metres.
- *
- * 12 s loop: tool bench (x -1.7) -> walk -> work on the scooter (x 0.35)
- * -> walk back to the tool bench.
- */
-
-const LOOP = 12;
-const BENCH_X = -1.7;
-const WORK_X = 0.35;
-const LANE_Z = 1.3;
+export const mechanicPeriod = 30;
 const HALF_PI = Math.PI / 2;
-
-const TURN_OUT = 1.4;
-const WALK_OUT = 2.3;
-const TURN_IN = 4.9;
-const WORK_START = 5.45;
-const WORK_END = 8.85;
-const WALK_BACK = 9.4;
-const STEP_TIME = 0.52;
-const STEPS = 5;
-
 const THIGH = 0.41;
 const SHIN = 0.39;
 const ANKLE = 0.07;
-const UPPER_ARM = 0.27;
-const FOREARM = 0.3; // elbow to the centre of the fist
-const STANCE = 0.105;
-const BALL_OF_FOOT = 0.13;
-const HEEL = 0.08;
-const WRENCH_REACH = 0.17; // fist to the centre of the open jaw
-
-// ---------------------------------------------------------------------------
-// Small maths helpers
-// ---------------------------------------------------------------------------
-
-const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v, lo), hi);
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-const ease = (a: number, b: number, v: number): number => {
-  const t = clamp((v - a) / (b - a), 0, 1);
-  return t * t * (3 - 2 * t);
-};
-/** Minimum with a rounded corner, so the hips never change speed abruptly. */
-const softMin = (a: number, b: number, k: number): number => {
-  const h = Math.max(k - Math.abs(a - b), 0) / k;
-  return Math.min(a, b) - (h * h * k) / 4;
-};
-
-// ---------------------------------------------------------------------------
-// Motion plan
-// ---------------------------------------------------------------------------
-
-interface Step {
-  start: number;
-  end: number;
-  x: number;
-  yaw: number;
-  /** 1 for a full stride, smaller for a shuffle while turning. */
-  size: number;
+// The existing steel entry plate is shared by the street and cutaway.
+export const footplate = { x: 0, y: 0.005, z: 3.15, width: 1.9, height: 0.06, depth: 0.97, pitch: 0.045 };
+function plateHeight(z: number) {
+  return (
+    footplate.y +
+    (0.5 * footplate.height) / Math.cos(footplate.pitch) -
+    (z - footplate.z) * Math.tan(footplate.pitch)
+  );
 }
+const UPPER_ARM = 0.3;
+const FOREARM = 0.32;
+const WRENCH_REACH = 0.17;
+const LEFT = 0,
+  RIGHT = 1;
+const PICKUP = 6.64,
+  RETURN = 28.42;
+const clamp = THREE.MathUtils.clamp;
+const lerp = THREE.MathUtils.lerp;
+const ease = (a: number, b: number, t: number) => THREE.MathUtils.smoothstep(t, a, b);
+const wrap = (t: number) => THREE.MathUtils.euclideanModulo(t, mechanicPeriod);
 
-interface FootPose {
-  x: number;
-  z: number;
-  yaw: number;
-  lift: number;
-  pitch: number;
-}
+// Alternating footprints, specified by stance centre and facing in quarter turns.
+// The exhaust is on +Z. Round the rear of the lift through the gap to the red bike.
+type Step = [time: number, foot: number, x: number, z: number, turns: number, torsoTurns?: number];
+const steps: Step[] = [
+  [10, LEFT, -1.74, 1.16, 0.35],
+  [10.4, RIGHT, -1.76, 1.47, 0.7],
+  [10.8, LEFT, -1.46, 1.36, 0.75],
+  [11.2, RIGHT, -1.22, 1.54, 0.3],
+  [11.6, LEFT, -1.12, 1.96, 0],
+  [12, RIGHT, -1.12, 2.4, 0.05],
+  [12.4, LEFT, -0.82, 2.87, 0.89],
+  [12.8, RIGHT, -0.68, 3.01, 0.95],
+  [13.2, LEFT, -0.31, 2.91, 1.1],
+  [13.6, RIGHT, -0.12, 2.91, 1.7],
+  [14, LEFT, -0.14, 2.94, 2.22, 2],
+  [14.4, RIGHT, -0.1, 2.86, 1.78, 2],
+  [22.6, RIGHT, -0.035, 2.98, 2.57],
+  [23, LEFT, -0.38, 2.9, 3],
+  [23.4, RIGHT, -0.64, 2.87, 3],
+  [23.8, LEFT, -1.08, 2.89, 2.37],
+  [24.2, RIGHT, -1.12, 2.19, 2],
+  [24.6, LEFT, -1.12, 1.75, 2],
+  [25, RIGHT, -1.18, 1.4, 2.5],
+  [25.4, LEFT, -1.6, 1.2, 3],
+  [25.8, RIGHT, -1.86, 1.2, 3],
+  [26.2, LEFT, -1.86, 1.2, 3],
+];
 
-const LEFT = 0;
-const RIGHT = 1;
-
-function planSteps(): readonly [Step[], Step[]] {
-  const feet: [Step[], Step[]] = [[], []];
-  const turn = (start: number, duration: number, x: number, moves: readonly (readonly [number, number])[]): void => {
-    const each = duration / moves.length;
-    moves.forEach(([foot, yaw], i) => {
-      feet[foot].push({ start: start + i * each, end: start + (i + 1) * each, x, yaw, size: 0.4 });
-    });
-  };
-  const walk = (start: number, from: number, to: number, yaw: number): void => {
-    for (let i = 0; i < STEPS; i++) {
-      feet[i % 2 === 0 ? RIGHT : LEFT].push({
-        start: start + i * STEP_TIME,
-        end: start + (i + 1) * STEP_TIME,
-        x: lerp(from, to, Math.min(i + 1, STEPS - 1) / (STEPS - 1)),
-        yaw,
-        size: 1,
-      });
-    }
-  };
-  turn(TURN_OUT, WALK_OUT - TURN_OUT, BENCH_X, [[LEFT, 0], [RIGHT, HALF_PI], [LEFT, HALF_PI]]);
-  walk(WALK_OUT, BENCH_X, WORK_X, HALF_PI);
-  turn(TURN_IN, WORK_START - TURN_IN, WORK_X, [[LEFT, 0], [RIGHT, 0]]);
-  turn(WORK_END, WALK_BACK - WORK_END, WORK_X, [[RIGHT, -HALF_PI], [LEFT, -HALF_PI]]);
-  walk(WALK_BACK, WORK_X, BENCH_X, -HALF_PI);
-  return feet;
-}
-
-/** Fraction of a walk covered; the body stays midway between the two feet. */
-function walkProgress(time: number): number {
-  const u = clamp(time / STEP_TIME, 0, STEPS);
-  const strides = STEPS - 1;
-  if (u < 1) return (0.5 * u * u) / strides;
-  if (u > strides) return (strides - 0.5 * (STEPS - u) ** 2) / strides;
-  return (u - 0.5) / strides;
-}
-
-const wrap = (t: number): number => ((t % LOOP) + LOOP) % LOOP;
-
-function bodyX(c: number): number {
-  return c < TURN_IN
-    ? lerp(BENCH_X, WORK_X, walkProgress(c - WALK_OUT))
-    : lerp(WORK_X, BENCH_X, walkProgress(c - WALK_BACK));
-}
-
-function bodyYaw(c: number): number {
-  if (c < TURN_IN) return lerp(-HALF_PI, HALF_PI, ease(TURN_OUT, WALK_OUT, c));
-  if (c < WORK_END) return lerp(HALF_PI, 0, ease(TURN_IN, WORK_START, c));
-  return lerp(0, -HALF_PI, ease(WORK_END, WALK_BACK, c));
-}
-
-function footPose(steps: readonly Step[], side: number, c: number, out: FootPose): void {
-  const last = steps[steps.length - 1];
-  let x = last.x;
-  let yaw = last.yaw;
-  let lift = 0;
-  let pitch = 0;
-
-  for (const step of steps) {
-    const margin = (step.end - step.start) * 0.06;
-    const from = step.start + margin;
-    const to = step.end - margin;
-    if (c >= from) {
-      const u = clamp((c - from) / (to - from), 0, 1);
-      const e = u * u * (3 - 2 * u);
-      x = lerp(x, step.x, e);
-      yaw = lerp(yaw, step.yaw, e);
-      if (u < 1) lift = Math.sin(Math.PI * u) ** 1.5 * lerp(0.03, 0.08, step.size);
-    }
-    // Heel peels off before the swing; the foot lands heel first, then rolls flat.
-    for (const time of [c, c + LOOP]) {
-      const before = 0.28;
-      const after = 0.13;
-      if (time <= from - before || time >= to + after) continue;
-      if (time < from) pitch += 0.55 * step.size * ease(from - before, from, time);
-      else if (time <= to) pitch += lerp(0.55, -0.27, ease(from, to, time)) * step.size;
-      else pitch -= 0.27 * step.size * (1 - ease(to, to + after, time));
-    }
+function footprint(side: number, t: number, out: THREE.Vector3) {
+  let yaw = -HALF_PI;
+  out.set(-1.86, 0, 1.2 + side * 0.115);
+  for (const [time, foot, x, z, q] of steps) {
+    if (time > t) break;
+    if (foot !== (side > 0 ? LEFT : RIGHT)) continue;
+    const u = clamp((t - time) / 0.38, 0, 1);
+    const blend = ease(0, 1, u);
+    const angle = q * HALF_PI;
+    out.x = lerp(out.x, x + side * 0.115 * Math.cos(angle), blend);
+    out.z = lerp(out.z, z - side * 0.115 * Math.sin(angle), blend);
+    out.y = 0.076 * Math.sin(Math.PI * u) ** 2;
+    yaw = lerp(yaw, angle, blend);
   }
-
-  out.x = x + side * STANCE * Math.cos(yaw);
-  out.z = LANE_Z - side * STANCE * Math.sin(yaw);
-  out.yaw = yaw;
-  out.lift = lift;
-  out.pitch = pitch;
+  return yaw;
 }
 
-// ---------------------------------------------------------------------------
+function bodyYaw(t: number) {
+  let yaw = -HALF_PI;
+  for (const [time, , , , q, torso = q] of steps) {
+    if (t < time - 0.23) break;
+    yaw = lerp(yaw, torso * HALF_PI, ease(time - 0.23, time + 0.48, t));
+  }
+  return yaw;
+}
+
 // Bone posing
 // ---------------------------------------------------------------------------
 
@@ -219,43 +137,23 @@ function solveLimb(
 // Sculpting
 // ---------------------------------------------------------------------------
 
-type Cloth =
-  | "skin"
-  | "lip"
-  | "hair"
-  | "eye"
-  | "shirt"
-  | "red"
-  | "white"
-  | "pants"
-  | "patch"
-  | "leather"
-  | "boot"
-  | "sole"
-  | "steel";
-
-let materials: Record<Cloth, THREE.Material> | undefined;
-
-function wardrobe(): Record<Cloth, THREE.Material> {
-  const matte = (color: number, roughness: number, metalness = 0): THREE.Material =>
-    new THREE.MeshStandardMaterial({ color, roughness, metalness });
-  materials ??= {
-    skin: matte(0xd9a27c, 0.62),
-    lip: matte(0xa8624f, 0.65),
-    hair: matte(0x14120f, 0.42),
-    eye: matte(0x120d0b, 0.18),
-    shirt: matte(0x1d1f24, 0.78),
-    red: matte(0xcf1b2e, 0.5),
-    white: matte(0xf4f1ea, 0.55),
-    pants: matte(0x3d434b, 0.86),
-    patch: matte(0x2b3037, 0.9),
-    leather: matte(0x5b3a24, 0.6),
-    boot: matte(0x4a3222, 0.55),
-    sole: matte(0x15151a, 0.9),
-    steel: matte(0xd5dbe2, 0.24, 0.7),
-  };
-  return materials;
-}
+const palette = {
+  skin: mechanicSkin,
+  shirt: 0x16274c,
+  seam: 0x213250,
+  stitching: 0x465674,
+  nail: 0xd19a79,
+  trim: 0xebe1c7,
+  red: 0xcf1b2e,
+  white: 0xf4f1ea,
+  pants: 0x222938,
+  patch: 0x2b3037,
+  leather: 0x131c2a,
+  boot: 0x757982,
+  sole: 0xe7e6df,
+  steel: 0xd5dbe2,
+};
+type Cloth = keyof typeof palette;
 
 type Placed = readonly [Cloth, THREE.BufferGeometry];
 
@@ -316,22 +214,15 @@ function sculptPelvis(): Kit<Cloth> {
       [0.115, 0, 0, 0.14, 0.1, 2.4],
     ], 26))
     .add("leather", skin("y", [
-      [0.066, 0, 0, 0.14, 0.1, 2.4],
-      [0.07, 0, 0, 0.157, 0.117, 2.4],
-      [0.1, 0, 0, 0.155, 0.115, 2.4],
-      [0.104, 0, 0, 0.14, 0.1, 2.4],
-    ], 28))
-    .add("steel", rbox(0.046, 0.036, 0.01, 0.005), [0, 0.085, 0.117])
-    .add("leather", rbox(0.028, 0.018, 0.012, 0.004), [0, 0.085, 0.119])
-    // Tool pouch with screwdriver and spanner on the left hip.
-    .add("leather", rbox(0.042, 0.11, 0.092, 0.014, 2), [0.172, 0.022, -0.012], [0, 0, 0.08])
-    .add("red", new THREE.CapsuleGeometry(0.0095, 0.04, 4, 10), [0.17, 0.105, 0.01])
-    .add("steel", rbox(0.007, 0.08, 0.016, 0.003), [0.172, 0.09, -0.032])
-    // Shop rag hanging from the back pocket.
-    .add("red", rbox(0.075, 0.15, 0.014, 0.006, 2), [-0.082, -0.02, -0.126], [0.07, 0.15, 0.06])
-    .add("red", rbox(0.05, 0.13, 0.012, 0.005, 2), [-0.07, -0.035, -0.135], [0.09, 0.1, -0.1]);
-  for (const x of [-0.105, -0.055, 0.055, 0.105]) {
-    kit.add("pants", rbox(0.013, 0.045, 0.01, 0.004), [x, 0.085, 0.119 * (1 - (Math.abs(x) / 0.157) ** 2.4) ** (1 / 2.4)]);
+      [-.06,0,0,.168,.129,2.6], [.082,0,0,.163,.127,2.6],
+      [.107,0,0,.152,.119,2.5]
+    ],24))
+    .add("trim",skin("y",[[.066,0,0,.165,.13,2.6],[.086,0,0,.165,.13,2.6]],24))
+    .add("trim",ball(.018),[0,.075,-.137]);
+  for (const s of [-1,1]) {
+    kit.add("trim",tube([[0,.075,-.14],[s*.063,.095,-.15],[s*.081,.035,-.155],
+      [s*.037,.034,-.156],[0,.075,-.14],[s*.026,-.06,-.158],[s*.04,-.21+s*.036,-.16]],.008));
+    kit.add("steel",new THREE.TorusGeometry(.018,.004,5,12),[s*.152,.078,-.059],[0,-s*1.22,0]);
   }
   return kit;
 }
@@ -343,158 +234,247 @@ function sculptChest(): Kit<Cloth> {
     [0.01, 0, 0.002, 0.153, 0.113, 2.4],
     [0.13, 0, 0.004, 0.17, 0.122, 2.4],
     [0.26, 0, 0.005, 0.19, 0.128, 2.4],
-    [0.345, 0, 0.002, 0.196, 0.12, 2.4],
-    [0.41, 0, -0.004, 0.168, 0.1, 2.3],
-    [0.45, 0, -0.008, 0.108, 0.078, 2.2],
+    [0.345, 0, 0.002, 0.211, 0.124, 2.5],
+    [0.406, 0, -0.004, 0.218, 0.105, 2.65],
+    [0.434, 0, -0.005, 0.199, 0.088, 2.4],
+    [0.453, 0, -0.008, 0.138, 0.078, 2.2],
     [0.478, 0, -0.008, 0.068, 0.064, 2],
   ];
-  /** Point on the shirt surface at height row `i`; front is 1, back is -1. */
-  const onShirt = (i: number, x: number, front: 1 | -1): Vec => {
-    const [y, , cz, hx, hz, e] = torso[i];
-    return [x, y, cz + front * hz * (1 - Math.min(0.98, Math.abs(x) / hx) ** e) ** (1 / e)];
-  };
-
-  const kit = new Kit<Cloth>()
-    .add("shirt", skin("y", torso, 30))
-    // Red placket and yoke piping.
-    .add("red", tube([1, 2, 3, 4, 5, 6, 7].map((i) => onShirt(i, 0, 1)), 0.0058, 34))
-    .add("red", tube([-0.165, -0.11, -0.055, 0, 0.055, 0.11, 0.165].map((x) => onShirt(5, x, 1)), 0.0046, 34))
-    .add("red", tube([-0.165, -0.11, -0.055, 0, 0.055, 0.11, 0.165].map((x) => onShirt(5, x, -1)), 0.0046, 34))
-    // Collar band and open lapels.
-    .add("red", new THREE.TorusGeometry(0.062, 0.009, 8, 30), [0, 0.474, -0.006], [HALF_PI + 0.12, 0, 0])
-    .add("shirt", rbox(0.062, 0.042, 0.014, 0.006, 2), [0.036, 0.452, 0.062], [-0.55, 0.35, -0.62])
-    .add("shirt", rbox(0.062, 0.042, 0.014, 0.006, 2), [-0.036, 0.452, 0.062], [-0.55, -0.35, 0.62])
-    // Chest pocket with a pen, opposite the shield.
-    .add("shirt", rbox(0.074, 0.078, 0.014, 0.006, 2), [-0.092, 0.255, 0.118], [0, -0.27, 0])
-    .add("red", rbox(0.076, 0.009, 0.017, 0.004), [-0.092, 0.292, 0.118], [0, -0.27, 0])
-    .add("steel", new THREE.CapsuleGeometry(0.0042, 0.034, 3, 8), [-0.108, 0.305, 0.117]);
-  for (const i of [2, 3, 4]) {
-    const [x, y, z] = onShirt(i, 0, 1);
-    kit.add("white", ball(1, 10, 6), [x + 0.015, y + 0.03, z + 0.001], [0, 0, 0], [0.0065, 0.0065, 0.004]);
+  const fabric = skin("y", torso, 40, 54);
+  const pos = fabric.attributes.position;
+  // Shallow diagonal tension folds where the apron gathers the knit.
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i);
+    const weight = Math.exp(-(((y - 0.095) / 0.095) ** 2)) * Math.min(1, Math.abs(x) * 10);
+    pos.setZ(i, z + weight * z * 0.035 * Math.sin(92 * y + 29 * x + 2 * Math.sin(14 * x)));
   }
-  pinShield(kit, [0.092, 0.268, 0.114], [0, 0.27, 0], 0.044);
-  pinShield(kit, [0, 0.235, -0.104], [0, Math.PI, 0], 0.1);
-  return kit;
-}
-
-function sculptHead(): Kit<Cloth> {
-  const kit = new Kit<Cloth>()
-    .add("skin", skin("y", [
-      [-0.045, 0, -0.008, 0.05, 0.05, 2],
-      [0.02, 0, -0.004, 0.05, 0.051, 2],
-      [0.07, 0, 0.004, 0.052, 0.056, 2],
-      [0.1, 0, 0.006, 0.04, 0.045, 2],
-    ], 20))
-    .add("skin", skin("y", [
-      [0.02, 0, 0.042, 0.014, 0.014, 2],
-      [0.03, 0, 0.036, 0.042, 0.044, 2.1],
-      [0.06, 0, 0.022, 0.066, 0.076, 2.2],
-      [0.1, 0, 0.012, 0.08, 0.092, 2.2],
-      [0.14, 0, 0.006, 0.086, 0.099, 2.2],
-      [0.18, 0, 0, 0.086, 0.1, 2.2],
-      [0.215, 0, -0.002, 0.074, 0.088, 2.1],
-      [0.24, 0, -0.004, 0.044, 0.054, 2],
-      [0.247, 0, -0.004, 0.014, 0.018, 2],
-    ], 30))
-    // Nose, mouth.
-    .add("skin", ball(1, 14, 10), [0, 0.113, 0.106], [0.2, 0, 0], [0.0155, 0.0135, 0.0145])
-    .add("skin", ball(1, 12, 8), [0, 0.13, 0.1025], [-0.16, 0, 0], [0.009, 0.026, 0.0095])
-    .add("lip", tube([[-0.022, 0.0785, 0.095], [-0.01, 0.0745, 0.1005], [0, 0.0735, 0.102], [0.01, 0.0745, 0.1005], [0.022, 0.0785, 0.095]], 0.003, 16))
-    // Black crop: a soft cap with layered tufts swept to one side.
-    .add("hair", skin("y", [
-      [0.062, 0, -0.058, 0.038, 0.022, 2],
-      [0.085, 0, -0.05, 0.074, 0.05, 2.1],
-      [0.125, 0, -0.038, 0.09, 0.07, 2.2],
-      [0.165, 0, -0.026, 0.0955, 0.084, 2.2],
-      [0.2, 0, -0.013, 0.096, 0.097, 2.2],
-      [0.228, 0, -0.005, 0.088, 0.1, 2.2],
-      [0.252, 0, -0.004, 0.066, 0.078, 2.1],
-      [0.266, 0, -0.004, 0.034, 0.042, 2],
-      [0.271, 0, -0.004, 0.01, 0.014, 2],
-    ], 28));
-
-  for (const s of [-1, 1]) {
-    kit
-      .add("skin", ball(1, 12, 10), [s * 0.09, 0.128, 0.004], [0, s * 0.35, s * -0.1], [0.0125, 0.027, 0.019])
-      .add("eye", ball(1, 12, 10), [s * 0.0335, 0.142, 0.0985], [0, s * 0.3, 0], [0.0088, 0.0122, 0.0055])
-      .add("white", ball(0.0026, 6, 5), [s * 0.0335 + 0.003, 0.1465, 0.1035])
-      .add("hair", rbox(0.034, 0.0082, 0.009, 0.004, 2), [s * 0.0345, 0.1665, 0.0985], [0, s * 0.33, s * -0.1])
-      // Sideburns.
-      .add("hair", rbox(0.012, 0.046, 0.024, 0.005, 2), [s * 0.0835, 0.146, 0.026], [0, 0, s * 0.03]);
-  }
-
-  const tuft = ball(1, 9, 7);
-  const rows: readonly (readonly [number, number, number, number, number, number])[] = [
-    // z, height, tufts, spacing, lean, length
-    [0.081, 0.222, 7, 0.0225, 0.75, 0.034],
-    [0.05, 0.25, 6, 0.025, 0.25, 0.04],
-    [0.012, 0.264, 6, 0.025, 0, 0.042],
-    [-0.03, 0.259, 6, 0.026, -0.35, 0.042],
-    [-0.066, 0.234, 6, 0.026, -0.8, 0.04],
-  ];
-  rows.forEach(([z, y, count, gap, lean, length], row) => {
-    for (let i = 0; i < count; i++) {
-      const x = (i - (count - 1) / 2) * gap;
-      const vary = Math.sin(row * 12.7 + i * 4.1);
-      const fall = (x / 0.09) ** 2;
+  fabric.computeVertexNormals();
+  const kit = new Kit<Cloth>().add("shirt", fabric);
+  // Follow the same stations as the shirt so the short button stand bends
+  // with the chest. The folded collar overlaps its top corners.
+  const stand: Station[] = [];
+  for (let i = 0; i <= 16; i++) {
+    const [y, , z, , radius] = sample(torso, (5 + (4 * i) / 16) / 9);
+    stand.push([y, 0, z + radius, 0.014, 0.003, 5]);
+    if (i === 2 || i === 5 || i === 9)
       kit.add(
-        "hair",
-        tuft,
-        [x, y - fall * 0.034 + vary * 0.003, z - fall * Math.sign(z) * 0.02],
-        [lean + vary * 0.14, 0.42 + vary * 0.2, -x * 7],
-        [0.0145, 0.0125 + vary * 0.002, length],
+        "patch",
+        new THREE.CylinderGeometry(0.005, 0.005, 0.004, 12),
+        [0, y, z + radius + 0.004],
+        [HALF_PI - (i === 2 ? 0.22 : 0.5), 0, 0],
       );
-    }
-  });
+  }
+  kit.add("seam", skin("y", stand, 12, 24));
+
+  // From the point at centre front around the shoulder to mid-back.
+  // Each station pairs the roll at the neck with the free edge (mm).
+  const collar = [
+    [10, 465, 66, 49, 415, 100],
+    [31, 478, 52, 67, 431, 90],
+    [53, 489, 34, 89, 447, 76],
+    [62, 494, 9, 103, 461, 40],
+    [62, 496, -17, 104, 462, -18],
+    [51, 498, -44, 86, 459, -64],
+    [31, 499, -61, 53, 456, -85],
+    [0, 499, -69, 0, 453, -91],
+  ];
+  const folds: THREE.Vector3[][] = [],
+    hem: Vec[] = [];
+  for (let i = -28; i <= 28; i++) {
+    const side = i < 0 ? -1 : 1;
+    const [x, y, z, X, Y, Z] = sample(collar, 1 - Math.abs(i) / 28);
+    const start = new THREE.Vector3(side * x, y, z);
+    const end = new THREE.Vector3(side * X, Y, Z);
+    const normal = new THREE.Vector3(side * x, 30, z + 7).normalize();
+    const point = (u: number, h: number) =>
+      start
+        .clone()
+        .lerp(end, u)
+        .addScaledVector(normal, h + 4 * Math.sin(Math.PI * u))
+        .multiplyScalar(0.001);
+    folds.push(
+      [
+        [0, -2],
+        [0, 1],
+        [0.12, 2],
+        [0.5, 2],
+        [1, 1],
+        [1, -1],
+        [0.5, -2],
+        [0.12, -2],
+      ].map(([u, h]) => point(u, h)),
+    );
+    hem.push(point(0.93, 1.4).toArray());
+  }
+  kit.add("seam", loft(folds));
+  kit.add("stitching", tube(hem, 0.00085, 60, false, 5));
+  for (const side of [-1, 1]) {
+    kit.add(
+      "seam",
+      tube(
+        [
+          [side * 0.074, 0.472, -0.027],
+          [side * 0.142, 0.45, -0.027],
+          [side * 0.205, 0.425, -0.031],
+        ],
+        0.0025,
+        9,
+      ),
+    );
+    kit.add(
+      "shirt",
+      tube(
+        [
+          [side * 0.146, 0.052, -0.057],
+          [side * 0.108, 0.107, -0.104],
+          [side * 0.071, 0.162, -0.11],
+        ],
+        0.009,
+        10,
+      ),
+    );
+    kit.add(
+      "shirt",
+      tube(
+        [
+          [side * 0.13, 0.024, -0.074],
+          [side * 0.1, 0.051, -0.094],
+          [side * 0.063, 0.082, -0.112],
+        ],
+        0.007,
+        9,
+      ),
+    );
+  }
+
+  pinShield(kit, [0.092, 0.268, 0.114], [0, 0.27, 0], 0.044);
+
   return kit;
 }
 
 function sculptUpperArm(side: number): Kit<Cloth> {
   return new Kit<Cloth>()
-    .add("shirt", skin("y", [
-      [0.058, side * -0.012, 0, 0.018, 0.022, 2],
-      [0.045, side * -0.008, 0, 0.046, 0.052, 2],
-      [0, 0, 0, 0.064, 0.071, 2.1],
-      [-0.08, 0, 0, 0.06, 0.066, 2.1],
-      [-0.158, 0, 0, 0.062, 0.067, 2.1],
-      [-0.176, 0, 0, 0.055, 0.06, 2],
-    ], 22))
-    .add("red", new THREE.TorusGeometry(0.0605, 0.0068, 8, 28), [0, -0.163, 0], [HALF_PI, 0, 0], [1, 1.08, 1])
-    .add("skin", skin("y", [
-      [-0.13, 0, 0, 0.04, 0.043, 2],
-      [-0.2, 0, 0, 0.042, 0.046, 2],
-      [-0.27, 0, 0, 0.0385, 0.041, 2],
-      [-0.298, 0, 0, 0.022, 0.024, 2],
-    ], 18));
+    .add(
+      "shirt",
+      skin(
+        "y",
+        [
+          [0.046, side * -0.029, 0, 0.035, 0.042, 2],
+          [0.026, side * -0.012, 0, 0.061, 0.065, 2],
+          [0, 0, 0, 0.067, 0.075, 2.1],
+          [-0.066, 0, 0, 0.064, 0.069, 2.1],
+          [-0.1, side * 0.003, 0.002, 0.061, 0.067, 2.2],
+          [-0.119, 0, 0, 0.064, 0.068, 2.1],
+          [-0.158, 0, 0, 0.062, 0.067, 2.1],
+          [-0.176, 0, 0, 0.055, 0.06, 2],
+        ],
+        22,
+      ),
+    )
+    .add(
+      "seam",
+      skin(
+        "y",
+        [
+          [-0.148, 0, 0, 0.062, 0.067, 2.1],
+          [-0.151, 0, 0, 0.064, 0.069, 2.1],
+          [-0.171, 0, 0, 0.061, 0.066, 2.1],
+          [-0.175, 0, 0, 0.056, 0.061, 2.1],
+        ],
+        22,
+        8,
+      ),
+    )
+    .add(
+      "skin",
+      skin(
+        "y",
+        [
+          [-0.13, 0, 0, 0.04, 0.043, 2],
+          [-0.2, 0, 0, 0.048, 0.052, 2],
+          [-0.27, 0, 0, 0.0385, 0.041, 2],
+          [-0.298, 0, 0, 0.022, 0.024, 2],
+        ],
+        18,
+      ),
+    );
 }
 
 function sculptForearm(side: number): Kit<Cloth> {
   const palm = -side; // the palm faces the body
   const kit = new Kit<Cloth>()
-    .add("skin", skin("y", [
-      [0.034, 0, 0, 0.02, 0.022, 2],
-      [0.018, 0, 0, 0.037, 0.039, 2],
-      [-0.06, 0, 0.002, 0.042, 0.045, 2.1],
-      [-0.15, 0, 0.002, 0.034, 0.038, 2.1],
-      [-0.222, 0, 0, 0.0245, 0.03, 2.1],
-      [-0.255, 0, 0, 0.025, 0.033, 2.1],
-      [-0.275, 0, 0, 0.018, 0.026, 2],
-    ], 18))
-    .add("skin", rbox(0.046, 0.072, 0.082, 0.02, 2), [side * 0.006, -0.292, 0]);
+    .add(
+      "skin",
+      skin(
+        "y",
+        [
+          [0.034, 0, 0, 0.02, 0.022, 2],
+          [0.018, 0, 0, 0.037, 0.039, 2],
+          [-0.06, 0, 0.002, 0.046, 0.049, 2.1],
+          [-0.15, 0, 0.002, 0.034, 0.038, 2.1],
+          [-0.222, 0, 0, 0.0245, 0.03, 2.1],
+          [-0.255, 0, 0, 0.025, 0.033, 2.1],
+          [-0.275, 0, 0, 0.018, 0.026, 2],
+        ],
+        18,
+      ),
+    )
+    .add(
+      "skin",
+      skin(
+        "y",
+        [
+          [-0.252, 0, 0, 0.025, 0.031, 2.1],
+          [-0.276, side * 0.004, 0.003, 0.026, 0.04, 2.4],
+          [-0.302, side * 0.006, 0, 0.022, 0.041, 2.8],
+          [-0.321, side * 0.006, 0, 0.018, 0.039, 2.4],
+          [-0.328, side * 0.006, 0, 0.012, 0.033, 2.1],
+        ],
+        14,
+        10,
+      ),
+    );
   const finger = new THREE.CapsuleGeometry(0.0108, 0.03, 4, 8);
   for (let i = 0; i < 4; i++) {
     const z = 0.0305 - i * 0.0203;
     const drop = i === 3 ? 0.005 : i === 1 ? -0.003 : 0;
     kit
+      .add("skin", ball(1, 8, 6), [side * 0.022, -0.308 + drop, z], [0, 0, 0], [0.009, 0.016, 0.009])
+      .add("nail", ball(1, 8, 5), [palm * 0.038, -0.298 + drop, z], [0, 0, 0], [0.0016, 0.007, 0.006])
       .add("skin", finger, [palm * 0.003, -0.327 + drop, z], [0, 0, HALF_PI])
       .add("skin", finger, [palm * 0.0275, -0.308 + drop, z], [0, 0, palm * 0.12]);
   }
-  kit.add("skin", new THREE.CapsuleGeometry(0.0122, 0.036, 4, 8), [palm * 0.028, -0.279, 0.034], [0.75, 0, palm * 0.35]);
+  kit.add(
+    "skin",
+    new THREE.CapsuleGeometry(0.0122, 0.036, 4, 8),
+    [palm * 0.028, -0.279, 0.034],
+    [0.75, 0, palm * 0.35],
+  );
   if (side > 0) {
     // Watch on the left wrist.
     kit
-      .add("sole", new THREE.TorusGeometry(0.029, 0.0072, 8, 24), [0, -0.222, 0], [HALF_PI, 0, 0], [0.9, 1.08, 1.5])
-      .add("steel", new THREE.CylinderGeometry(0.0165, 0.0175, 0.01, 20), [side * 0.031, -0.222, 0], [0, 0, HALF_PI]);
+      .add(
+        "patch",
+        new THREE.TorusGeometry(0.029, 0.0072, 8, 24),
+        [0, -0.222, 0],
+        [HALF_PI, 0, 0],
+        [0.9, 1.08, 1.5],
+      )
+      .add(
+        "steel",
+        new THREE.CylinderGeometry(0.0165, 0.0175, 0.01, 20),
+        [side * 0.031, -0.222, 0],
+        [0, 0, HALF_PI],
+      )
+      .add(
+        "leather",
+        new THREE.CylinderGeometry(0.013, 0.013, 0.002, 16),
+        [side * 0.037, -0.222, 0],
+        [0, 0, HALF_PI],
+      )
+      .add("sole", rbox(0.002, 0.018, 0.0015, 0.0005), [side * 0.039, -0.222, 0], [0.68, 0, 0]);
   }
   return kit;
 }
@@ -510,8 +490,16 @@ function sculptThigh(side: number): Kit<Cloth> {
       [-0.41, 0, 0.002, 0.062, 0.067, 2.1],
       [-0.455, 0, 0, 0.036, 0.04, 2],
     ], 24))
-    .add("patch", rbox(0.022, 0.125, 0.098, 0.009, 2), [side * 0.076, -0.23, -0.004], [0, 0, side * 0.06])
-    .add("pants", rbox(0.026, 0.036, 0.104, 0.009, 2), [side * 0.079, -0.178, -0.004], [0, 0, side * 0.06]);
+    // Split apron panels travel with the thighs when he kneels.
+    .add("leather",skin("y",[
+      [.057,-side*.006,.09,.092,.04,3],
+      [-.14,-side*.006,.087,.096,.032,3],
+      [-.32,-side*.006,.076,.096,.023,3]
+    ],16))
+    .add("patch", rbox(.18,.008,.006,.002), [0,-.3,.099])
+    .add("patch",tube([[side*.083,.013,.127],[side*.085,-.14,.113],[side*.087,-.304,.093]],.003,10))
+    .add("leather",rbox(.12,.138,.013,.006),[side*.009,-.11,.121])
+    .add("patch",rbox(.123,.009,.016,.003),[side*.009,-.048,.124]);
 }
 
 function sculptShin(): Kit<Cloth> {
@@ -521,31 +509,31 @@ function sculptShin(): Kit<Cloth> {
       [0.02, 0, 0.002, 0.061, 0.066, 2.1],
       [-0.08, 0, -0.006, 0.062, 0.07, 2.2],
       [-0.2, 0, -0.004, 0.057, 0.063, 2.2],
-      [-0.3, 0, 0, 0.058, 0.064, 2.2],
-      [-0.336, 0, 0.002, 0.062, 0.069, 2.2],
-      [-0.35, 0, 0.002, 0.054, 0.06, 2.1],
+      [-0.253, 0, 0, 0.053, 0.056, 2.2],
+      [-0.287, 0, 0.002, 0.056, 0.059, 2.2],
+      [-0.296, 0, 0.002, 0.05, 0.052, 2.1],
     ], 22))
-    .add("patch", rbox(0.088, 0.125, 0.03, 0.014, 2), [0, -0.03, 0.053], [0.05, 0, 0])
+    // Socks follow the lower leg as the ankle flexes.
+    .add("white",skin("y",[
+      [-.258,0,0,.045,.046,2],[-.35,0,0,.043,.044,2],
+      [-.383,0,0,.039,.04,2],[-.41,0,0,.03,.032,2]
+    ],18))
+    .add("pants",new THREE.TorusGeometry(.053,.006,6,18),[0,-.247,0],[HALF_PI+.12,0,.2])
     // Turn-up at the hem.
-    .add("patch", new THREE.TorusGeometry(0.0595, 0.0075, 8, 26), [0, -0.327, 0.002], [HALF_PI, 0, 0], [1, 1.1, 1.3]);
+    .add("patch", new THREE.TorusGeometry(0.053, 0.006, 8, 26), [0, -0.28, 0.002], [HALF_PI, 0, 0], [1, 1.1, 1.3]);
 }
 
 function sculptBoot(): Kit<Cloth> {
   const kit = new Kit<Cloth>()
-    .add("boot", skin("y", [
-      [0.115, 0, -0.002, 0.04, 0.045, 2],
-      [0.1, 0, -0.002, 0.049, 0.055, 2.1],
-      [0.03, 0, 0, 0.046, 0.054, 2.1],
-      [-0.03, 0, 0.004, 0.044, 0.06, 2.1],
-    ], 20))
+    .add("patch",new THREE.TorusGeometry(.041,.008,6,20),[0,.022,-.014],[HALF_PI+.1,0,0],[1,1.22,1])
     .add("boot", skin("z", [
       [-0.088, 0, -0.022, 0.024, 0.018, 2],
       [-0.077, 0, -0.016, 0.042, 0.038, 2.3],
       [-0.02, 0, -0.008, 0.047, 0.046, 2.4],
       [0.05, 0, -0.016, 0.049, 0.04, 2.4],
-      [0.12, 0, -0.026, 0.054, 0.032, 2.4],
-      [0.165, 0, -0.031, 0.046, 0.026, 2.3],
-      [0.186, 0, -0.036, 0.022, 0.014, 2],
+      [0.12, 0, -0.027, 0.052, 0.03, 2.4],
+      [0.165, 0, -0.032, 0.042, 0.024, 2.3],
+      [0.186, 0, -0.037, 0.02, 0.014, 2],
     ], 22))
     .add("sole", skin("z", [
       [-0.095, 0, -0.058, 0.03, 0.008, 3],
@@ -555,14 +543,31 @@ function sculptBoot(): Kit<Cloth> {
       [0.17, 0, -0.058, 0.049, 0.012, 4],
       [0.194, 0, -0.057, 0.024, 0.008, 3],
     ], 24))
-    .add("red", rbox(0.018, 0.04, 0.01, 0.004), [0, 0.098, -0.056]);
-  for (let i = 0; i < 4; i++) {
-    kit.add("white", rbox(0.046, 0.0065, 0.009, 0.003), [0, 0.066 - i * 0.021, 0.0535 + i * i * 0.0036], [-0.25 - i * 0.17, 0, 0]);
+    .add("patch", rbox(.06,.038,.014,.006),[0,-.017,-.079]);
+  kit.add("boot",rbox(.059,.014,.096,.006),[0,.011,.078],[.32,0,0]);
+  // Layered rubber tread, suede toe, padded heel and crossed laces.
+  kit.add("patch",skin("z",[
+    [-.091,0,-.063,.031,.006,4],[-.077,0,-.066,.046,.004,5],
+    [.04,0,-.066,.049,.004,5],[.115,0,-.066,.058,.004,5],
+    [.166,0,-.066,.048,.004,5],[.19,0,-.06,.028,.005,4]
+  ],16));
+  kit.add("patch",skin("z",[
+    [.122,0,-.026,.054,.031,2],[.144,0,-.029,.053,.031,2],
+    [.173,0,-.033,.043,.025,2],[.19,0,-.037,.022,.014,2]
+  ],16));
+  for (const side of [-1,1]) {
+    for(const z of [.007,.029,.051])
+      kit.add("white",rbox(.008,.046,.012,.002),[.047*side,-.016,z],[.48,0,0]);
+    kit.add("patch",tube([[side*.044,.012,-.034],[side*.05,-.023,-.028],[side*.046,-.04,.016]],.007,8));
+    for(let i=0;i<4;i++) {
+      const z=.055+i*.016, y=.026-i*.005;
+      kit.add("white",tube([[side*.026,y-.009,z],[0,y+.003,z+.007],[-side*.026,y-.014,z+.015]],.0028,6));
+    }
   }
   return kit;
 }
 
-/** Combination spanner: fist at the origin, open jaw centred at WRENCH_REACH. */
+/** Combination spanner: fist at the origin, ratchet centred at WRENCH_REACH. */
 function sculptWrench(): Kit<Cloth> {
   const bevel = { bevelEnabled: true, bevelSize: 0.0018, bevelThickness: 0.0018, bevelSegments: 2 };
   const jaw = new THREE.Shape();
@@ -588,9 +593,10 @@ function sculptWrench(): Kit<Cloth> {
   ring.holes.push(socket);
 
   return new Kit<Cloth>()
-    .add("steel", new THREE.ExtrudeGeometry(jaw, { depth: 0.009, curveSegments: 24, ...bevel }), [0, WRENCH_REACH, -0.0045], [0, 0, 0.18])
-    .add("steel", new THREE.ExtrudeGeometry(ring, { depth: 0.01, curveSegments: 24, ...bevel }), [0, -0.09, -0.005])
-    .add("steel", rbox(0.019, 0.214, 0.0085, 0.004, 2), [0, 0.037, 0])
+    .add("steel", new THREE.ExtrudeGeometry(jaw, { depth: 0.009, curveSegments: 24, ...bevel }), [0, -.09, -.0045], [0, 0, Math.PI + .18])
+    .add("steel", new THREE.ExtrudeGeometry(ring, { depth: 0.01, curveSegments: 24, ...bevel }), [0, WRENCH_REACH, -.005])
+    .add("steel", new THREE.CylinderGeometry(.017,.017,.05,12), [0,WRENCH_REACH,-.028],[HALF_PI,0,0])
+    .add("steel", rbox(0.019, 0.224, 0.0085, 0.004, 2), [0, 0.037, 0])
     .add("patch", rbox(0.0105, 0.1, 0.0105, 0.003), [0, 0.085, 0]);
 }
 
@@ -598,19 +604,47 @@ function sculptWrench(): Kit<Cloth> {
 // Public factory
 // ---------------------------------------------------------------------------
 
-export function makeMechanic(): { root: THREE.Group; update: (t: number) => void } {
+export function makeMechanic() {
   const root = new THREE.Group();
   root.name = "mechanic";
+  // Batch the matte surfaces per moving bone. Keep polished hardware separate.
+  const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 });
+  const hardware = new THREE.MeshStandardMaterial({ color: palette.steel, roughness: 0.24, metalness: 0.7 });
   const bone = (name: string, kit: Kit<Cloth>): THREE.Group => {
-    const group = assemble(kit.bake(), wardrobe());
+    const group = new THREE.Group();
+    const pieces: THREE.BufferGeometry[] = [];
+    for (const [key, g] of kit.bake()) {
+      if (key === "steel") {
+        group.add(new THREE.Mesh(g, hardware));
+        continue;
+      }
+      const color = new THREE.Color(palette[key]);
+      const colors = new Uint8Array(g.attributes.position.count * 3);
+      for (let i = 0; i < colors.length; i += 3) {
+        colors[i] = Math.round(255 * color.r);
+        colors[i + 1] = Math.round(255 * color.g);
+        colors[i + 2] = Math.round(255 * color.b);
+      }
+      g.setAttribute("color", new THREE.BufferAttribute(colors, 3, true));
+      pieces.push(g);
+    }
+    if (pieces.length) group.add(new THREE.Mesh(mergeGeometries(pieces), cloth));
+    for (const g of pieces) g.dispose();
     group.name = name;
+    // The page caches the sun map. Only contact shadows follow the feet.
+    group.traverse((o) => {
+      o.receiveShadow = true;
+    });
     root.add(group);
     return group;
   };
 
   const pelvis = bone("pelvis", sculptPelvis());
   const chest = bone("chest", sculptChest());
-  const head = bone("head", sculptHead());
+  const { head, expression } = makeHead(
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }),
+  );
+  root.add(head);
   const wrench = bone("wrench", sculptWrench());
   // Index 0 is the mechanic's left (+X), index 1 the right (-X).
   const sides = [1, -1] as const;
@@ -619,155 +653,215 @@ export function makeMechanic(): { root: THREE.Group; update: (t: number) => void
   const thighs = sides.map((s) => bone("thigh", sculptThigh(s)));
   const shins = sides.map(() => bone("shin", sculptShin()));
   const boots = sides.map(() => bone("boot", sculptBoot()));
+  const contacts = boots.map((boot) => {
+    const contact = new THREE.Group();
+    boot.add(contact);
+    return contact;
+  });
 
-  const steps = planSteps();
-  const feet: FootPose[] = sides.map(() => ({ x: 0, z: 0, yaw: 0, lift: 0, pitch: 0 }));
-  const flat = sides.map(() => new THREE.Vector3());
+  const station = makeToolChest();
+  // The heat shield on the service scooter ends at z=2.259.
+  const bolt = new THREE.Vector3(-0.128, 0.503, 2.267);
+  const fastener = bone(
+    "exhaust-bolt",
+    new Kit<Cloth>().add(
+      "steel",
+      new THREE.CylinderGeometry(0.013, 0.013, 0.019, 6),
+      [0, 0, 0],
+      [HALF_PI, 0, 0],
+    ),
+  );
+  const preview = new THREE.Vector3();
+  const feet = sides.map(() => new THREE.Vector3());
   const ankles = sides.map(() => new THREE.Vector3());
   const fists = sides.map(() => new THREE.Vector3());
+  const joint = new THREE.Vector3(),
+    target = new THREE.Vector3(),
+    pole = new THREE.Vector3();
+  const goal = new THREE.Vector3(),
+    reached = new THREE.Vector3();
+  const axis = new THREE.Vector3(0, 1, 0);
+  const shaft = new THREE.Vector3();
+  const toolRotation = new THREE.Quaternion(),
+    storage = new THREE.Quaternion();
+  storage.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -HALF_PI);
+  const toolAxis = new THREE.Vector3(0, 0, 1);
+  upperArms.forEach((arm) => (arm.scale.y = UPPER_ARM / 0.27));
+  forearms.forEach((arm) => (arm.scale.y = FOREARM / 0.3));
 
-  const joint = new THREE.Vector3();
-  const target = new THREE.Vector3();
-  const goal = new THREE.Vector3();
-  const pole = new THREE.Vector3();
-  const reached = new THREE.Vector3();
-  const bolt = new THREE.Vector3();
-  const toBolt = new THREE.Vector3();
-  const across = new THREE.Vector3();
-  const facing = new THREE.Vector3();
-  const matrix = new THREE.Matrix4();
-  const working = new THREE.Quaternion();
-  const holdForward = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), HALF_PI);
-
-  const update = (t: number): void => {
-    const c = wrap(t);
+  const update = (time: number) => {
+    const c = wrap(time);
+    const during = (a: number, b: number, d: number, e: number) => ease(a, b, c) * (1 - ease(d, e, c));
+    const open = during(2, 3, 8.65, 9.4);
+    const slide = during(5.4, 6, 7.45, 8) + during(27.25, 27.8, 29, 29.55);
+    station.pose(open, slide);
+    const squat = during(15.05, 16.48, 20.42, 21.65);
+    const brace = during(16.1, 16.8, 20.25, 20.75);
+    const work = during(16.35, 17, 20.2, 20.66);
+    const inspect = during(21, 21.7, 22.16, 22.65);
+    const search = during(2.8, 3.51, 4.54, 5.08);
+    const drawer = during(4.97, 5.36, 8, 8.33) + during(26.4, 27.22, 29.55, 30);
+    const lid = during(1.15, 1.97, 4.54, 4.97) + during(8.33, 8.61, 9.44, 9.97);
+    const grasp = during(6.14, PICKUP, 6.68, 7.23) + during(27.89, 28.34, RETURN, 28.91);
+    const carry = during(6.68, 7.39, 27.81, 28.34);
+    const walk = during(9.8, 10.35, 14.48, 14.9) + during(22.37, 22.94, 26.16, 26.66);
+    const breath = Math.sin((c * Math.PI) / 3);
     const yaw = bodyYaw(c);
-    const x = bodyX(c);
-    const sin = Math.sin(yaw);
-    const cos = Math.cos(yaw);
-    root.position.set(x, 0, LANE_Z);
-    root.rotation.set(0, yaw, 0);
+    const local = (point: THREE.Vector3, out = goal) =>
+      out.copy(point).sub(root.position).applyAxisAngle(axis, -yaw);
+    const leftYaw = footprint(1, c, feet[LEFT]),
+      rightYaw = footprint(-1, c, feet[RIGHT]);
+    root.position.lerpVectors(feet[LEFT], feet[RIGHT], 0.5).setY(0);
+    // Smooth the centre of mass across double support without moving either shoe.
+    root.position.multiplyScalar(0.5);
+    for (const dt of [-0.19, 0.19])
+      for (const side of sides) {
+        footprint(side, c + dt, preview);
+        root.position.addScaledVector(preview, 0.125);
+      }
+    root.position.y = 0;
+    root.rotation.y = yaw;
+    local(bolt, fastener.position);
+    fastener.rotation.y = -yaw;
 
-    // Activity weights.
-    const work = ease(5.15, 6.05, c) * (1 - ease(8.2, 8.95, c));
-    const bench = c < 6 ? ease(11.55, 12.35, c + LOOP) * (1 - ease(1.05, 1.75, c)) : ease(11.55, 12.35, c);
-    const walking =
-      ease(WALK_OUT, WALK_OUT + 0.45, c) * (1 - ease(TURN_IN - 0.45, TURN_IN, c)) +
-      ease(WALK_BACK, WALK_BACK + 0.45, c) * (1 - ease(LOOP - 0.45, LOOP, c));
-
-    // Ratcheting rhythm: a slow pull and a quicker return.
-    const cycle = (Math.max(0, c - WORK_START) / 0.85) % 1;
-    const pull = cycle < 0.62 ? ease(0, 0.62, cycle) : 1 - ease(0.62, 1, cycle);
-    const benchTime = c > 6 ? c - LOOP : c;
-    const breath = Math.sin((c / LOOP) * Math.PI * 2 * 4);
-
-    // Feet, converted from shop space to root space.
+    // Each foot steps onto the entry plate separately. Blend only in mid-air.
+    const onPlate = [during(12.4, 12.71, 23.83, 24.18), during(12.8, 13.11, 24.23, 24.58)];
+    const ground = (plateHeight(root.position.z) * (onPlate[LEFT] + onPlate[RIGHT])) / 2;
+    let shift = 0;
+    for (const [time, foot] of steps) {
+      shift += (foot === LEFT ? -1 : 1) * during(time - 0.16, time + 0.09, time + 0.24, time + 0.46);
+    }
+    const prep = during(14.7, 15.04, 15.04, 15.48) + during(20, 20.38, 20.38, 20.86);
+    const hipZ = -0.125 * squat - 0.04 * drawer + 0.012 * prep;
+    const sway = 0.042 * shift + 0.006 * brace * Math.sin(c * 4);
+    let hipY = ground + 0.85 - 0.515 * squat - 0.075 * drawer - 0.026 * prep + 0.003 * breath;
     for (let i = 0; i < 2; i++) {
-      const foot = feet[i];
-      footPose(steps[i], sides[i], c, foot);
-      const dx = foot.x - x;
-      const dz = foot.z - LANE_Z;
-      flat[i].set(dx * cos - dz * sin, 0, dx * sin + dz * cos);
-
-      // Roll about the ball of the foot or the heel, keeping contact with the floor.
-      const sp = Math.sin(foot.pitch);
-      const cp = Math.cos(foot.pitch);
-      const pivot = foot.pitch > 0 ? BALL_OF_FOOT : -HEEL;
-      const ahead = pivot - pivot * cp + ANKLE * sp;
-      const height = ANKLE * cp + pivot * sp;
-      const turn = foot.yaw - yaw;
-      ankles[i].set(flat[i].x + ahead * Math.sin(turn), height + foot.lift, flat[i].z + ahead * Math.cos(turn));
-      boots[i].position.copy(ankles[i]);
-      boots[i].rotation.set(foot.pitch, turn, 0, "YXZ");
+      const facing = i === LEFT ? leftYaw : rightYaw;
+      const incline = footplate.pitch * onPlate[i];
+      const ankle = local(feet[i], ankles[i]);
+      ankle.y += ANKLE / Math.cos(incline) + onPlate[i] * plateHeight(feet[i].z);
+      boots[i].position.copy(ankle);
+      // Undo body yaw, align the entire outsole to the plate, then turn on it.
+      boots[i].rotation.set(incline, -yaw, 0, "YXZ");
+      boots[i].rotateY(facing);
+      contacts[i].position.set(0, -ANKLE + 0.002 - feet[i].y, 0.045);
+      contacts[i].scale.setScalar(1 - (0.6 * feet[i].y) / 0.076);
+      const span = 0.792 ** 2 - (ankle.x - sway - sides[i] * 0.09) ** 2 - (ankle.z - hipZ) ** 2;
+      hipY = Math.min(hipY, ankle.y + Math.sqrt(Math.max(0, span)));
     }
-
-    // Positive when the right foot leads.
-    const stride = clamp((flat[RIGHT].z - flat[LEFT].z) / 0.5, -1.15, 1.15);
-
-    // Hips: sink exactly as far as the longest leg needs, and shift over the planted foot.
-    const hipZ = -0.085 * work - 0.02 * bench + 0.012 * walking;
-    let hipY = 0.85 - 0.062 * work - 0.008 * bench + 0.002 * breath;
-    for (const ankle of ankles) {
-      const lateral = Math.max(0, Math.abs(ankle.x) - 0.09);
-      const span = 0.792 * 0.792 - (ankle.z - hipZ) ** 2 - lateral ** 2;
-      hipY = softMin(hipY, ankle.y + Math.sqrt(Math.max(span, 0.2)), 0.02);
-    }
-    const shift = clamp((feet[RIGHT].lift - feet[LEFT].lift) / 0.08, -1, 1);
-    const sway = shift * 0.02 + 0.008 * work * Math.sin(c * Math.PI);
+    const stride = (ankles[RIGHT].z - ankles[LEFT].z) * 2;
     pelvis.position.set(sway, hipY, hipZ);
-    pelvis.rotation.set(0.03 * walking + 0.25 * work + 0.05 * bench, 0.12 * stride, shift * 0.035, "YXZ");
-
-    // Spine: counter-rotates against the hips and leans towards the job.
+    pelvis.rotation.set(0.16 * squat + 0.1 * drawer, 0.1 * stride, 0.03 * shift, "YXZ");
     chest.position.set(0, 0.1, 0).applyQuaternion(pelvis.quaternion).add(pelvis.position);
-    chest.rotation.set(
-      0.02 + 0.045 * walking + (0.73 + 0.03 * pull) * work + 0.2 * bench + 0.008 * breath,
-      -0.13 * stride + (0.05 - 0.05 * pull) * work,
-      -shift * 0.02,
-      "YXZ",
-    );
-
-    // Head looks into each turn, then down at the hands.
-    const glance = clamp((bodyYaw(wrap(c + 0.28)) - yaw) * 0.7, -0.75, 0.75);
+    const stroke = clamp(c - 17, 0, 3.2) % 0.8;
+    const pull = ease(0, 0.52, stroke) - ease(0.52, 0.8, stroke);
+    const angle = 1.17 + 0.81 * pull;
+    const lean =
+      0.05 +
+      0.04 * walk +
+      0.42 * open * lid +
+      0.19 * lid +
+      0.45 * drawer +
+      0.28 * open * (1 - lid) * (1 - drawer) +
+      0.59 * inspect +
+      (0.79 + 0.025 * pull) * squat +
+      0.045 * prep +
+      0.008 * breath;
+    chest.rotation.set(lean, -0.1 * stride - 0.13 * inspect, -0.02 * shift, "YXZ");
     head.position.set(0, 0.478, -0.004).applyQuaternion(chest.quaternion).add(chest.position);
+    // Blink during changes of focus, keeping the still at t=4 open-eyed.
+    let blink = 0;
+    for (const start of [1.06, 4.68, 9.53, 13.71, 16.22, 20.73, 22.35, 26.43, 29.31])
+      blink += during(start, start + 0.074, start + 0.092, start + 0.205);
+    const focus = 0.28 * search + 0.29 * brace + 0.14 * drawer;
+    expression(focus, blink);
+    const glance = bodyYaw(Math.min(c + 0.23, 29.99)) - yaw;
+    const lookDown = during(0.55, 1.39, 9.39, 9.85) + during(26.2, 26.9, 29.56, 30);
     head.rotation.set(
-      0.02 + 0.56 * work + 0.3 * bench + 0.02 * pull * work + 0.012 * Math.abs(stride) * walking,
-      glance - 0.06 * stride * walking + 0.16 * bench * Math.sin(benchTime * 2.6) - 0.08 * work,
-      0.05 * work,
+      0.08 +
+        0.04 * breath +
+        0.04 * pull * brace +
+        0.64 * lookDown +
+        0.82 * during(14.28, 15.3, 20.64, 21.45) +
+        0.32 * inspect -
+        0.32 * during(21.6, 22, 22.19, 22.56),
+      glance - 0.24 * search + 0.13 * search * Math.sin(c * 6) + 0.91 * during(21.54, 22, 22.18, 22.69),
+      -0.08 * search + 0.065 * brace - 0.055 * inspect,
       "YXZ",
     );
 
-    // Legs.
     for (let i = 0; i < 2; i++) {
-      const turn = (feet[i].yaw - yaw) * 0.5 + sides[i] * 0.08;
-      joint.set(sides[i] * 0.09, -0.01, 0).applyQuaternion(pelvis.quaternion).add(pelvis.position);
+      const turn = ((i === LEFT ? leftYaw : rightYaw) - yaw) * 0.5 + sides[i] * (0.08 + 0.32 * squat);
+      joint
+        .set(sides[i] * 0.09, -0.01, 0)
+        .applyQuaternion(pelvis.quaternion)
+        .add(pelvis.position);
       pole.set(Math.sin(turn), 0, Math.cos(turn));
       solveLimb(thighs[i], shins[i], joint, ankles[i], pole, THIGH, SHIN, 1, reached);
     }
 
-    // Arms. The bolt sits just short of the scooter's side cover.
-    const angle = lerp(3.05, 3.93, pull);
-    bolt.set(-0.06, 0.86, 0.49);
+    // World-space constraints are converted once per target. Keep the right
+    // hand above the drawer lip until the tray has stopped, on both visits.
+    const overTray = during(5.75, 6.14, 7.18, 7.59) + during(27.5, 27.89, 28.91, 29.32);
+    const sort = during(2.42, 3.19, 4.81, 5.25);
+    const ratchet = during(15.42, 16.78, 20.4, 21.46);
+    toolRotation.setFromAxisAngle(toolAxis, angle).slerp(storage, 1 - ratchet);
+    shaft.set(0, WRENCH_REACH, -0.053).applyQuaternion(toolRotation);
     for (let i = 0; i < 2; i++) {
       const s = sides[i];
-      joint.set(s * 0.184, 0.392, 0).applyQuaternion(chest.quaternion).add(chest.position);
-
-      // Walking: each arm swings with the opposite foot.
-      const swing = (i === LEFT ? stride : -stride) * (i === LEFT ? 1 : 0.78);
-      target.set(joint.x + s * 0.05, joint.y - 0.505 + 0.075 * Math.max(0, swing), joint.z + 0.055 + 0.2 * swing);
-
-      // Tool bench: the left hand sorts, the right hand checks the spanner.
+      joint
+        .set(s * 0.184, 0.392, 0)
+        .applyQuaternion(chest.quaternion)
+        .add(chest.position);
+      const swing = s * stride * walk;
+      target.set(joint.x + s * 0.068, joint.y - 0.54 + 0.055 * Math.abs(swing), 0.14 + 0.16 * swing);
+      target.y += 0.3 * squat;
+      target.z += 0.11 * squat;
       if (i === LEFT) {
-        goal.set(0.15 + 0.05 * Math.sin(benchTime * 4.2), 1.0, 0.37 + 0.035 * Math.cos(benchTime * 4.2));
+        // Withdraw past the front edge before descending to the handle.
+        const clear = during(4.48, 4.92, 5.38, 5.42) + during(7.98, 8.02, 8.34, 8.65);
+        goal.set(-2.16, 1.26, 1.38);
+        target.lerp(local(goal), clear);
+        local(station.handle);
+        goal.z -= 0.17 * Math.sin(drawer * Math.PI);
+        target.lerp(goal, drawer);
+        local(station.clasp);
+        goal.y += 0.12 * Math.sin(lid * Math.PI);
+        target.lerp(goal, lid);
+        target.lerp(local(goal.set(-0.324, 0.429, 2.244)), brace);
+        goal.set(-0.23, 1.152 + 0.21 * Math.sin(inspect * Math.PI), 2.123);
+        target.lerp(local(goal), inspect);
       } else {
-        goal.set(-0.14, 1.05 + 0.03 * Math.sin(benchTime * 3.1), 0.36);
+        goal.set(
+          -2.51 + 0.024 * Math.cos(6 * c),
+          1.232 - 0.064 * search + 0.22 * Math.sin(Math.PI * sort),
+          1.009 + 0.078 * Math.sin(5 * c),
+        );
+        target.lerp(local(goal), sort);
+        // Carry the tool clear of the closing drawer and the bent knee.
+        target.z -= 0.08 * slide;
+        target.y += 0.08 * slide;
+        local(station.socket);
+        goal.y += 0.154 * (1 - grasp);
+        goal.z -= 0.058 * (1 - grasp) + 0.09 * Math.sin(overTray * Math.PI);
+        target.lerp(goal, overTray);
+        goal.copy(bolt).sub(shaft);
+        target.lerp(local(goal), work);
       }
-      target.lerp(goal, bench);
-
-      // Scooter: the left hand steadies the saddle, the right hand turns the bolt.
-      if (i === LEFT) {
-        goal.set(0.09, 1.135, 0.675);
-      } else {
-        goal.set(bolt.x + Math.cos(angle) * WRENCH_REACH, bolt.y + Math.sin(angle) * WRENCH_REACH, bolt.z - 0.02);
-      }
-      target.lerp(goal, work);
-
-      const busy = Math.max(work, bench * 0.7);
-      pole.set(s * lerp(0.3, 0.75, busy), lerp(0, -0.6, busy), lerp(-1, -0.55, busy));
+      pole.set(
+        s * (0.38 + 0.41 * (squat + lid + drawer)),
+        -0.65 + 0.96 * (i === RIGHT ? sort + overTray : 0),
+        -0.8,
+      );
       solveLimb(upperArms[i], forearms[i], joint, target, pole, UPPER_ARM, FOREARM, -1, fists[i]);
     }
-
-    // The spanner is carried in the fist, then locks onto the bolt while working.
-    wrench.position.copy(fists[RIGHT]);
-    wrench.quaternion.copy(forearms[RIGHT].quaternion).multiply(holdForward);
-    if (work > 0) {
-      toBolt.subVectors(bolt, fists[RIGHT]).normalize();
-      facing.set(0, 0, 1).addScaledVector(toBolt, -toBolt.z).normalize();
-      across.crossVectors(toBolt, facing);
-      working.setFromRotationMatrix(matrix.makeBasis(across, toBolt, facing));
-      wrench.quaternion.slerp(working, work);
-    }
+    local(station.socket, wrench.position);
+    if (c >= PICKUP && c <= RETURN) wrench.position.copy(fists[RIGHT]);
+    wrench.quaternion.setFromAxisAngle(axis, -yaw).multiply(toolRotation);
+    // Rotate away from the hip while carrying, keeping the socket level at pickup.
+    wrench.rotateX(1.27 * carry * (1 - ratchet) * (1 - overTray));
   };
 
   update(0);
-  return { root, update };
+  return { root, station: station.root, contacts, update };
 }
