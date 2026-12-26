@@ -343,11 +343,6 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
     }
   }
   for (let i = 0; i < 6; i++) {
-    workBox(red, -2.72, 0.16 + i * 0.16, 1.12, 0.76, 0.15, 1.55);
-    workBox(steel, -2.323, 0.2 + i * 0.16, 1.12, 0.04, 0.03, 1.45);
-  }
-  workBox(iron, -2.72, 1.09, 1.12, 0.82, 0.09, 1.64);
-  for (let i = 0; i < 6; i++) {
     box(steel, 2.85, 0.23 + i * 0.48, -0.85, 0.68, 0.05, 1.23);
     for (let j = 0; j < 4; j++) {
       const c = [red, teal, 0xd1821a, iron][j];
@@ -380,8 +375,8 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
   scooter(0xd51c35, -2.55, 0, 2.92, 0.24);
   scooter(0x96e7dd, 2.34, 0, 3.22, 0.08);
   const actor = makeMechanic();
-  scene.add(actor.root);
-  const feet = shadow(0, 0.012, 1.3, 1.42, 0.82);
+  scene.add(actor.root, actor.station);
+  const feet = shadow(0, 0.012, 1.3, 1.12, 0.84, 0.58);
   box(steel, 0, 0.005, 3.15, 1.9, 0.06, 0.97, 0, 0.045);
   panel(1.55, 2.12, 2.91, 0.41, 0.29, "#00524e", "99");
   const mini = makeMini();
@@ -394,7 +389,7 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
   ];
   for (const part of [mini, ...carShadows])
     part.traverse((o) => o.layers.enable(workshopLayers.mini));
-  for (const part of [actor.root, feet, service.bike, service.shade])
+  for (const part of [actor.root, actor.station, feet, service.bike, service.shade])
     part.traverse((o) => o.layers.enable(workshopLayers.mechanic));
   // Only the cutaway needs contact shadows in place of the workshop floor.
   shadow(-2.72, 0.006, 1.12, 1.6, 2.6, 0.6).layers.set(workshopLayers.mechanic);
@@ -705,7 +700,7 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
       0.35 + weather.daylight * (0.65 - weather.clouds * 0.22);
     petals.visible = !weather.rain;
     actor.update(time);
-    feet.position.x = actor.root.position.x;
+    feet.position.set(actor.root.position.x, 0.012, actor.root.position.z);
     for (let i = 0; i < petals.count; i++) {
       const f = ((time / 12) * ((i % 2) + 1) + i * 0.618) % 1,
         b = i * 92 + f * 6.283;
