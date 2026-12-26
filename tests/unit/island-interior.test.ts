@@ -1,0 +1,263 @@
+import { beforeAll, expect, it, vi } from "vitest";
+import { Box3, InstancedMesh, Matrix4, Mesh, Raycaster, Scene, Vector3 } from "three";
+import { installInterior, interiorView } from "../../src/components/island/Interior";
+import { makeMechanic, mechanicPeriod } from "../../src/components/island/Mechanic";
+import { makeToolChest } from "../../src/components/island/ToolChest";
+import { workshopLayers } from "../../src/components/island/Workshop";
+
+const scene = new Scene();
+const bounds = new Map<string, Box3>();
+const pieces: { name: string; box: Box3 }[] = [];
+const outside = new Set<string>();
+function fixture(name: string) {
+  const box = bounds.get(name);
+  if (!box) throw Error("Missing " + name);
+  return box;
+}
+function center(name: string) {
+  return fixture(name).getCenter(new Vector3());
+}
+
+beforeAll(() => {
+  const context = {
+    fillRect: vi.fn(),
+    drawImage: vi.fn(),
+    fillText: vi.fn(),
+    createRadialGradient: () => ({ addColorStop: vi.fn() }),
+  };
+  vi.stubGlobal("document", { createElement: () => ({ getContext: () => context }) });
+  try {
+    installInterior(scene, {} as HTMLImageElement, workshopLayers.mechanic);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  const station = makeToolChest();
+  station.pose(0, 0);
+  station.root.updateMatrixWorld();
+  const base = station.root.children.find(child => child.name === "red")!;
+  bounds.set("toolbox", new Box3().setFromObject(base, true));
+  scene.updateMatrixWorld();
+  // Test transformed vertices, including the individual parts within each batch.
+  scene.getObjectByName("workshop-interior")!.traverse((mesh) => {
+    if (!(mesh instanceof Mesh)) return;
+    const count = mesh instanceof InstancedMesh ? mesh.count : 1;
+    const pos = mesh.geometry.attributes.position;
+    for (let i = 0; i < count; i++) {
+      const box = new Box3(),
+        mat = new Matrix4();
+      let name = mesh.name;
+      if (mesh instanceof InstancedMesh) {
+        mesh.getMatrixAt(i, mat);
+        name = mesh.userData.fixtures[i];
+      }
+      mat.premultiply(mesh.matrixWorld);
+      for (let j = 0; j < pos.count; j++) {
+        const v = new Vector3().fromBufferAttribute(pos, j).applyMatrix4(mat);
+        box.expandByPoint(v);
+        const x = Math.abs(v.x);
+        if (
+          name !== "wall" &&
+          (Math.hypot(Math.max(0, x - 1.55), Math.max(0, v.z - 0.91)) > 1.9 ||
+            (v.z < -1.94 && Math.hypot(Math.max(0, x - 2.65), Math.min(0.564, -1.94 - v.z)) > 0.8))
+        )
+          outside.add(name);
+      }
+      pieces.push({ name, box });
+      bounds.set(name, (bounds.get(name) ?? new Box3()).union(box));
+    }
+  });
+});
+
+it("keeps the photo order along the bench wall and across the shop floor", () => {
+  for (const row of [
+    ["certificates", "television", "power", "lightbox", "blind", "parts-rack"],
+    ["second-lift", "left-bank", "waste", "right-bank", "yellow-boxes", "column", "desk", "sofa"],
+    ["small-chest", "toolbox", "parts-0", "parts-1", "drill", "vise"],
+    ["tyre-changer", "stool", "cart", "lift", "ramp", "cone", "inspection-board"],
+    ["regulator", "tool-board", "laptop", "tray"],
+  ]) {
+    const xs = row.map((name) => center(name).x);
+    expect(xs, row.join(" ")).toEqual([...xs].sort((a, b) => a - b));
+  }
+  expect(center("television").y).toBeGreaterThan(center("lightbox").y);
+  expect(center("cart").z).toBeGreaterThan(fixture("worktop").max.z);
+  expect(fixture("waste").min.x).toBeGreaterThan(fixture("left-bank").max.x);
+  expect(fixture("waste").max.x).toBeLessThan(fixture("right-bank").min.x);
+});
+it("puts the tyre changer and emissions tester where the large red chest stood", () => {
+  const station = new Box3(new Vector3(-3.13, 0, 0.1), new Vector3(-1.9, 2, 1.94));
+  for (const name of ["tyre-changer", "emissions"]) expect(station.containsPoint(center(name)), name).toBe(true);
+  expect(fixture("tyre-changer").intersectsBox(fixture("emissions"))).toBe(false);
+  // Keep the clamped wheel on the machine side of the aisle.
+  expect(fixture("tyre-changer").max.x).toBeLessThan(-2);
+  expect(fixture("tyre-changer").max.x).toBeGreaterThan(-2.3);
+  expect(pieces.filter((p) => p.name === "emissions" && p.box.max.y > 1)).toEqual([]);
+});
+it("continues the blinds into an automatic door between the workshop and the reception", () => {
+  const blind = fixture("blind"),
+    door = fixture("sliding-door"),
+    side = fixture("side-glass"),
+    front = fixture("front-glass");
+  // One line from the rear wall: blinds, doorway, parked leaf, corner column.
+  expect(Math.abs(center("blind").x - center("sliding-door").x)).toBeLessThan(0.2);
+  expect(blind.max.z).toBeLessThan(-0.88);
+  expect(door.min.z).toBeGreaterThan(blind.max.z + 0.6);
+  expect(door.max.z).toBeLessThan(front.min.z);
+  for (const name of ["worktop", "oil-rack", "yellow-boxes"])
+    expect(fixture(name).max.x, name).toBeLessThan(side.min.x);
+  for (const name of ["sofa", "desk", "owner-chair", "parts-rack", "ladder", "stairs", "auxiliary-bank", "fan", "barrel"]) {
+    expect(fixture(name).min.x, name).toBeGreaterThan(side.max.x);
+    expect(fixture(name).max.z, name).toBeLessThan(front.min.z);
+  }
+  // From the street inwards: desk, owner, shelves, stairs. The sofa shares the desk's side.
+  expect(fixture("owner-chair").min.z).toBeGreaterThan(fixture("parts-rack").max.z);
+  expect(center("desk").z).toBeGreaterThan(center("owner-chair").z);
+  expect(fixture("parts-rack").min.z).toBeGreaterThan(fixture("stairs").max.z);
+  expect(fixture("sofa").min.x).toBeGreaterThan(fixture("desk").max.x);
+  // The doorway, the way past the desk, and the way to the foot of the stairs.
+  for (const [x1, x2, z1, z2] of [
+    [1.1, 1.75, -0.8, -0.3],
+    [1.5, 2.75, -0.42, 0.5],
+    [2.92, 3.25, -1.8, -0.36],
+  ]) {
+    const way = new Box3(new Vector3(x1, 0.02, z1), new Vector3(x2, 2, z2));
+    expect(pieces.filter((p) => p.box.intersectsBox(way)).map((p) => p.name)).toEqual([]);
+  }
+});
+it("keeps the engine oil in the workshop and gives the freed left wall a second lift", () => {
+  for (const { name, box } of pieces) if (name === "oil") expect(box.max.x).toBeLessThan(fixture("side-glass").min.x);
+  const rack = fixture("oil-rack"),
+    door = fixture("sliding-door");
+  // Beside the opening, not across it.
+  expect(rack.min.z).toBeGreaterThan(-0.12);
+  expect(door.min.x - rack.max.x).toBeLessThan(0.4);
+  const lift = fixture("second-lift");
+  expect(lift.max.x).toBeLessThan(fixture("worktop").min.x);
+  expect(lift.max.y).toBeCloseTo(0.622, 2);
+  for (const name of ["tyre-changer", "emissions", "gas", "pump"])
+    expect(lift.intersectsBox(fixture(name)), name).toBe(false);
+});
+it("grounds fixtures, seats tools on the worktop and mounts the wall displays", () => {
+  for (const name of [
+    "left-bank",
+    "right-bank",
+    "waste",
+    "cart",
+    "stairs",
+    "auxiliary-bank",
+    "fan",
+    "barrel",
+    "emissions",
+    "pump",
+    "oil-rack",
+    "second-lift",
+    "parts-rack",
+    "column",
+    "ladder",
+    "tyre-changer",
+    "gas",
+    "stool",
+    "extinguisher",
+    "cone",
+    "inspection-board",
+    "spare",
+    "yellow-boxes",
+    "ramp",
+    "lift",
+    "partition",
+    "sofa",
+    "desk",
+    "owner-chair",
+  ]) {
+    expect(Math.abs(fixture(name).min.y), name).toBeLessThan(0.011);
+  }
+  for (const name of ["small-chest", "toolbox", "parts-0", "parts-1", "drill", "tray", "vise"])
+    expect(fixture(name).min.y, name).toBeCloseTo(fixture("worktop").max.y, 4);
+  expect(fixture("laptop").min.y).toBeCloseTo(fixture("small-chest").max.y, 4);
+  expect(fixture("worktop").min.y).toBeCloseTo(fixture("right-bank").max.y, 4);
+  for (const name of ["lightbox", "certificates", "power", "tool-board", "regulator"])
+    expect(fixture(name).min.z, name).toBeCloseTo(fixture("wall").max.z - 0.04, 3);
+  expect(fixture("tv-post").min.y).toBeCloseTo(0);
+  expect(fixture("television").intersectsBox(fixture("tv-post"))).toBe(true);
+  expect(fixture("track").max.y).toBeCloseTo(fixture("wall").max.y);
+});
+it("respects both glass returns and the clear routes to the bench and around the lift", () => {
+  expect([...outside]).toEqual([]);
+  for (const [x1, x2, z1, z2] of [
+    // Lane beside the lift, the way to the small red toolbox, and the rear of the lift.
+    [-2, 0.9, 0.95, 1.6],
+    [-1.65, -0.8, -1.55, 0.95],
+    [-1.32, -0.68, 1.6, 2.72],
+  ]) {
+    const reserved = new Box3(new Vector3(x1, 0.011, z1), new Vector3(x2, 2.1, z2));
+    expect(pieces.filter((p) => p.box.intersectsBox(reserved)).map((p) => p.name)).toEqual([]);
+  }
+  const lift = fixture("lift");
+  expect(lift.min.x).toBeCloseTo(-0.66);
+  expect(lift.max.x).toBeCloseTo(1.66);
+  expect(lift.min.z).toBeCloseTo(1.63);
+  expect(lift.max.z).toBeCloseTo(2.47);
+  expect(lift.max.y).toBeCloseTo(0.3, 5);
+});
+it("leaves the shield, TV, stairs and desk visible in the orthographic cutaway", () => {
+  const { yaw, rise } = interiorView;
+  const eye = new Vector3(Math.sin(yaw) * 22, rise, Math.cos(yaw) * 22);
+  const clear = ["side-glass", "front-glass", "door-glass"];
+  function seen(target: Vector3) {
+    const ray = new Raycaster(target.add(eye), eye.clone().normalize().negate());
+    ray.layers.set(workshopLayers.mechanic);
+    for (const { object, instanceId } of ray.intersectObject(scene)) {
+      const name = object instanceof InstancedMesh ? object.userData.fixtures[instanceId!] : object.name;
+      if (!clear.includes(name)) return name;
+    }
+  }
+  for (const [name, x, y, z] of [
+    ["shield", -0.42, 2.12, -2.332],
+    ["television", -2.28, 2.42, -2.228],
+  ] as const)
+    for (const dx of [-0.42, 0, 0.42])
+      for (const dy of [-0.21, 0, 0.21]) expect(seen(new Vector3(x + dx, y + dy, z)), name).toBe(name);
+  // Sample each piece at its centre. Most of the reception must read through the glass.
+  for (const [name, share] of [
+    ["sofa", 0.3],
+    ["desk", 0.3],
+    ["parts-rack", 0.4],
+    ["oil-rack", 0.4],
+    ["second-lift", 0.4],
+    ["stairs", 0.25],
+    ["emissions", 0.4],
+    ["tyre-changer", 0.6],
+  ] as const) {
+    const own = pieces.filter((p) => p.name === name);
+    const visible = own.filter((p) => seen(p.box.getCenter(new Vector3())) === name);
+    expect(visible.length / own.length, name).toBeGreaterThan(share);
+  }
+});
+
+it("keeps the animated station at the bench and the mechanic clear of the new equipment", () => {
+  const actor = makeMechanic();
+  const obstacles = pieces.filter(({ box }) => box.max.y > 0.02 && box.max.x > -2 && box.min.x < 0.6);
+  const point = new Vector3();
+  const extent = new Box3();
+  for (let frame = 0; frame < mechanicPeriod * 15; frame++) {
+    actor.update(frame / 15);
+    actor.root.updateMatrixWorld();
+    const station = new Box3().setFromObject(actor.station, true);
+    expect(station.max.z).toBeLessThan(-1.4);
+    expect(station.min.x).toBeGreaterThan(fixture("left-bank").min.x);
+    actor.root.traverse((mesh) => {
+      if (!(mesh instanceof Mesh) || mesh.parent?.name === "exhaust-bolt") return;
+      const g = mesh.geometry;
+      if (!g.boundingBox) g.computeBoundingBox();
+      extent.copy(g.boundingBox!).applyMatrix4(mesh.matrixWorld);
+      for (const { box, name } of obstacles) {
+        if (!box.intersectsBox(extent)) continue;
+        const vertices = g.attributes.position;
+        for (let i = 0; i < vertices.count; i += 6) {
+          point.fromBufferAttribute(vertices, i).applyMatrix4(mesh.matrixWorld);
+          if (box.containsPoint(point)) throw Error(mesh.parent?.name + " hit " + name + " at " + frame / 15);
+        }
+      }
+    });
+  }
+});

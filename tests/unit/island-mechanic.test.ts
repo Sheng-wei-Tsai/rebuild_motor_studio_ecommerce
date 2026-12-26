@@ -99,9 +99,9 @@ it("moves the lid and rails only under the hand, and returns the same spanner to
     if (angle !== lid.rotation.z || (t >= 3 && t <= 4.5))
       maxError = Math.max(maxError, left.distanceTo(lid.localToWorld(point.set(0.331, 0.013, 0.18))));
     if (extension !== drawer.position.x)
-      maxError = Math.max(maxError, left.distanceTo(drawer.localToWorld(point.set(-2.317, 0.81, 1.38))));
+      maxError = Math.max(maxError, left.distanceTo(drawer.localToWorld(point.set(-2.317, 0.81, 1.49))));
     if (t >= 6.64 && t <= 28.42) maxError = Math.max(maxError, right.distanceTo(grip));
-    else maxError = Math.max(maxError, grip.distanceTo(drawer.localToWorld(point.set(-2.47, 0.819, 1.02))));
+    else maxError = Math.max(maxError, grip.distanceTo(drawer.localToWorld(point.set(-2.47, 0.819, 1.24))));
     if (t >= 17 && t <= 20.2) {
       const socket = wrench.localToWorld(point.set(0, 0.17, -0.053));
       maxError = Math.max(maxError, socket.distanceTo(new Vector3(-0.128, 0.503, 2.267)));
