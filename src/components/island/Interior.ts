@@ -1,4 +1,5 @@
 import * as T from "three";
+import { doorLineX, footplate, serviceLift } from "./ServiceBay";
 import type { Vec } from "./Scooter";
 
 // Eye offsets at the same 22 m orbit radius used by the street camera.
@@ -19,7 +20,7 @@ const black = 0x191e27,
 // The bench wall sits left of the glazed reception. Their shared corner carries
 // the column. Blinds and then the sliding door run along the side facing the workshop.
 const benchShift = -0.8;
-const corner = { x: 1.32, z: 0.6 } as const;
+const corner = { x: doorLineX, z: 0.6 } as const;
 
 type Instance = { name: string; color: number; matrix: T.Matrix4 };
 
@@ -462,14 +463,15 @@ function partition(room: T.Group, at: Place) {
   }
 }
 
-// The desktop faces the viewer in the cutaway. Leave room behind it for the side entrance.
+// The owner looks across the desk at the scooter. Local +Z points towards the chair.
 function reception(at: Place) {
   const oak = 0xb98a5c;
-  at("reception-floor").box(0x9b7a5a, 2.31, 0.006, -0.62, 1.92, 0.01, 2.36);
-  const x = 2.02, z = -0.015, yaw = interiorView.yaw;
-  function onDesk(name: string, across: number, depth: number) {
-    return at(name, x + across * Math.cos(yaw) + depth * Math.sin(yaw), 0.75,
-      z - across * Math.sin(yaw) + depth * Math.cos(yaw), yaw);
+
+  const x = 1.92, z = 0.79;
+  const yaw = Math.atan2(x - serviceLift.x, z - serviceLift.z);
+  function atDesk(name: string, across: number, depth: number, height = 0.75, turn = 0) {
+    return at(name, x + across * Math.cos(yaw) + depth * Math.sin(yaw), height,
+      z - across * Math.sin(yaw) + depth * Math.cos(yaw), yaw + turn);
   }
   const desk = at("desk", x, 0, z, yaw);
   desk.box(oak, 0, 0.725, 0, 0.94, 0.05, 0.52);
@@ -477,14 +479,17 @@ function reception(at: Place) {
   for (const edge of [-0.44, 0.44]) desk.box(charcoal, edge, 0.35, 0, 0.04, 0.7, 0.48);
   desk.box(charcoal, 0.32, 0.47, -0.02, 0.22, 0.44, 0.4);
   // Silver all-in-one, angled pedestal, glass display and aluminium chin.
-  const mac = onDesk("imac", -0.075, -0.095);
+  const mac = atDesk("imac", -0.075, -0.095);
   mac.box(silver, 0, 0.008, 0, 0.21, 0.016, 0.17);
   mac.box(steel, 0, 0.118, -0.041, 0.106, 0.22, 0.018, 0.26);
   mac.box(silver, 0, 0.277, 0, 0.555, 0.364, 0.029);
   mac.box(black, 0, 0.307, 0.016, 0.546, 0.304, 0.006);
   mac.ball(charcoal, 0, 0.127, 0.016, 0.027, 0.029, 0.004);
   mac.ball(charcoal, 0.006, 0.145, 0.016, 0.011, 0.008, 0.004);
-  const display = onDesk("mac-display", -0.075, -0.095);
+  // The street-side camera now sees the aluminium back.
+  mac.ball(charcoal, 0, 0.324, -0.016, 0.057, 0.063, 0.006);
+  mac.ball(charcoal, 0.012, 0.363, -0.016, 0.021, 0.015, 0.005);
+  const display = atDesk("mac-display", -0.075, -0.095);
   display.box(0x4a8fc5, 0, 0.307, 0.02, 0.518, 0.282, 0.003);
   display.box(0xa1d9e7, 0, 0.441, 0.022, 0.518, 0.014, 0.002);
   display.box(0xe4f1f3, -0.052, 0.312, 0.022, 0.285, 0.172, 0.002);
@@ -493,19 +498,19 @@ function reception(at: Place) {
     display.ball(color, -0.18 + i * 0.017, 0.386, 0.026, 0.012, 0.012, 0.003);
   for (const [i, color] of [blue, white, green, red, cream, blue, white].entries())
     display.box(color, (i - 3) * 0.031, 0.188, 0.022, 0.024, 0.024, 0.002);
-  const keys = onDesk("keyboard", -0.075, 0.148);
+  const keys = atDesk("keyboard", -0.075, 0.148);
   keys.box(silver, 0, 0.007, 0, 0.32, 0.014, 0.12);
   for (let row = -2; row <= 2; row++) keys.box(white, 0, 0.016, row * 0.022, 0.31, 0.004, 0.017);
-  onDesk("mouse", 0.15, 0.148).ball(white, 0, 0.014, 0, 0.058, 0.027, 0.104);
-  const papers = onDesk("desk-papers", 0.31, 0.089);
+  atDesk("mouse", 0.15, 0.148).ball(white, 0, 0.014, 0, 0.058, 0.027, 0.104);
+  const papers = atDesk("desk-papers", 0.31, 0.089);
   papers.box(white, 0, 0.006, 0, 0.21, 0.012, 0.28);
   for (let i = 0; i < 4; i++) papers.box(0x939294, 0, 0.014, 0.09 - i * 0.045, 0.15, 0.002, 0.01);
   papers.bar(red, [0.126, 0.012, -0.08], [0.14, 0.012, 0.07], 0.012);
-  const phone = onDesk("desk-phone", 0.36, -0.154);
+  const phone = atDesk("desk-phone", 0.36, -0.154);
   phone.box(black, 0, 0.022, 0, 0.13, 0.044, 0.15);
   phone.box(charcoal, -0.045, 0.055, 0, 0.035, 0.03, 0.16);
 
-  const chair = at("owner-chair", x + 0.52 * Math.sin(yaw) + 0.18, 0, z + 0.52 * Math.cos(yaw) - 0.06, yaw + Math.PI + 0.34);
+  const chair = atDesk("owner-chair", -0.075, 0.535, 0, Math.PI);
   for (let i = 0; i < 5; i++) {
     const a = (i * Math.PI * 2) / 5;
     chair.bar(black, [0, 0.075, 0], [0.2 * Math.sin(a), 0.055, 0.2 * Math.cos(a)], 0.032);
@@ -517,7 +522,7 @@ function reception(at: Place) {
   chair.box(red, 0, 0.98, -0.166, 0.3, 0.035, 0.05, -0.1);
 
   // Local +Z is the seat front. Aim it inwards at the workstation.
-  const sofaX = 2.66, sofaZ = 1.73;
+  const sofaX = 2.05, sofaZ = 2.22;
   const sofa = at("sofa", sofaX, 0, sofaZ, Math.atan2(x - sofaX, z - sofaZ));
   for (const x of [-0.36, 0.36]) for (const z of [-0.17, 0.17]) sofa.cyl(steel, x, 0.06, z, 0.035, 0.12, 0.035);
   sofa.box(0x8d4a32, 0, 0.2, 0, 0.86, 0.16, 0.48);
@@ -530,8 +535,8 @@ function reception(at: Place) {
   for (const x of [-0.41, 0.41]) sofa.box(0x9c5538, x, 0.33, 0.01, 0.05, 0.2, 0.44);
 }
 
-function crate(at: Place, x: number, y: number, z: number, c: number, w: number) {
-  const { box } = at("crate", x, y, z);
+function crate(at: Place, x: number, y: number, z: number, c: number, w: number, yaw = 0) {
+  const { box } = at("crate", x, y, z, yaw);
   box(c, 0, 0.025, 0, w, 0.05, 0.36);
   for (const side of [-1, 1]) {
     for (const h of [0.1, 0.2, 0.26]) box(c, 0, h, side * 0.168, w, 0.031, 0.027);
@@ -549,10 +554,10 @@ function oil(at: Place, x: number, y: number, z: number, color: number, yaw = 0)
   box(color === black ? red : black, 0, 0.113, 0.076, 0.101, 0.072, 0.008);
 }
 function stockroom(room: T.Group, at: Place) {
-  // Two bays behind the owner's desk, backing onto the stairs.
-  const centre = 2.4,
-    z = -1.6;
-  const rack = at("parts-rack", centre, 0, z);
+  // Face the bins towards the owner's back. Rotate the crates and carton label with the bays.
+  const centre = 2.91, z = -0.06, yaw = -0.99;
+  const rack = at("parts-rack", centre, 0, z, yaw);
+  const binX = centre - 0.245 * Math.cos(yaw), binZ = z + 0.245 * Math.sin(yaw);
   const levels = [0.082, 0.57, 1.058, 1.546, 2.034];
   for (const y of levels) rack.box(cream, 0, y, 0, 1.02, 0.062, 0.47);
   for (const x of [-0.49, 0, 0.49])
@@ -563,7 +568,7 @@ function stockroom(room: T.Group, at: Place) {
     }
   for (let row = 0; row < 4; row++) {
     const y = levels[row] + 0.031;
-    if (row < 3) crate(at, centre - 0.245, y, z, steel, 0.42);
+    if (row < 3) crate(at, binX, y, binZ, steel, 0.42, yaw);
     else rack.box(0xc28251, -0.245, y + 0.17, 0, 0.4, 0.34, 0.36);
     // Small-parts bins below boxed parts.
     const c = row < 2 ? blue : row === 2 ? red : green;
@@ -576,13 +581,13 @@ function stockroom(room: T.Group, at: Place) {
         rack.box(cream, x, b - 0.05, 0.18, 0.066, 0.026, 0.016);
       }
   }
-  decal(room, "carton", centre - 0.245, levels[3] + 0.22, z + 0.186, 0.34, 0.093, (c) => {
+  decal(room, "carton", binX + 0.186 * Math.sin(yaw), levels[3] + 0.22, binZ + 0.186 * Math.cos(yaw), 0.34, 0.093, (c) => {
     c.fillStyle = "#342a2b";
     c.font = "900 102px Arial";
     c.fillText("WÜRTH", 13, 109, 490);
-  });
+  }).rotation.y = yaw;
   for (const x of [-0.24, 0.26]) rack.tire(rubber, x, 2.13, 0, 0.9, 0.9, 1, half);
-  const ladder = at("ladder", 2.7, 0, -1.08);
+  const ladder = at("ladder", 2.05, 0, -1.57);
   for (const x of [-0.15, 0.15]) ladder.bar(silver, [x, 0, 0], [x, 1.9, -0.25], 0.04);
   for (let i = 1; i <= 6; i++)
     ladder.bar(steel, [-0.15, i * 0.278, -i * 0.0366], [0.15, i * 0.278, -i * 0.0366], 0.036);
@@ -682,25 +687,25 @@ function inspectionSign(scene: T.Scene) {
 }
 
 function windowDisplay(at: Place) {
-  const fire = at("extinguisher", 2.06, 0, 1.12);
+  const fire = at("extinguisher", 1.55, 0, 1.61);
   fire.cyl(red, 0, 0.286, 0, 0.211, 0.572, 0.211);
   fire.ball(red, 0, 0.568, 0, 0.21, 0.147, 0.21);
   fire.cyl(white, 0, 0.354, 0, 0.216, 0.166, 0.216);
   fire.cyl(black, 0, 0.669, 0, 0.056, 0.095, 0.056);
   fire.box(black, 0.049, 0.721, 0, 0.19, 0.032, 0.056);
   fire.bar(black, [-0.03, 0.674, 0], [-0.143, 0.297, 0], 0.026);
-  const cone = at("cone", 2.33, 0, 2.39);
+  const cone = at("cone", 2.88, 0, 1.76);
   cone.box(red, 0, 0.028, 0, 0.284, 0.056, 0.284);
   for (let i = 0; i < 10; i++) {
     const d = 0.239 - 0.021 * i;
     cone.cyl(i === 5 || i === 6 ? white : red, 0, 0.087 + i * 0.062, 0, d, 0.062, d);
   }
-  const stool = at("stool", -1.6, 0, 2.3);
+  const stool = at("stool", -1.97, 0, 2.3);
   stool.cyl(black, 0, 0.723, 0, 0.396, 0.072, 0.396);
   stool.ring(black, 0, 0.241, 0, 0.342, 0.342, 0.342, half);
   for (const x of [-1, 1])
     for (const z of [-1, 1]) stool.bar(black, [x * 0.14, 0, z * 0.14], [x * 0.097, 0.701, z * 0.097], 0.024);
-  crate(at, -2.16, 0, 2.2, black, 0.491);
+  crate(at, -2.47, 0, 2.16, black, 0.491);
   // Stand the spare on the workshop side of the glass.
   const loose = at("spare", 1.205, 0, 1.13, half);
   loose.tire(rubber, 0, 0.255, 0, 1, 1, 1);
@@ -754,11 +759,11 @@ function floor(room: T.Group, at: Place) {
     [-2.5, 1.3, 0.73],
     [-2.22, 0.36, 0.6],
     [-3.05, 0.62, 0.3],
-    [-1.6, 2.3, 0.36],
-    [-2.16, 2.2, 0.44],
-    [2.66, 1.73, 0.5],
-    [2.33, 2.39, 0.3],
-    [2.06, 1.12, 0.27],
+    [-1.97, 2.3, 0.36],
+    [-2.47, 2.16, 0.44],
+    [2.05, 2.22, 0.5],
+    [2.88, 1.76, 0.3],
+    [1.55, 1.61, 0.27],
     [corner.x, corner.z, 0.33],
     [1.205, 1.13, 0.32],
     [0.96, -1.33, 0.55],
@@ -769,8 +774,8 @@ function floor(room: T.Group, at: Place) {
     [-2.76, -1.6, 0.8],
     [-2.76, -0.6, 0.8],
     [2.3, -1.9, 1.2],
-    [2.02, -0.015, 0.8],
-    [2.37, 0.42, 0.42],
+    [1.92, 0.79, 0.8],
+    [2.42, 0.52, 0.42],
   ]) {
     const u = 256 + x * 64,
       v = 256 + z * 64;
@@ -794,6 +799,24 @@ function floor(room: T.Group, at: Place) {
   slab.name = "concrete";
   slab.receiveShadow = true;
   room.add(slab);
+  // Extend the reception floor to the curved storefront, stopping at the service bay.
+  const reception = new T.Shape();
+  reception.moveTo(corner.x + 0.03, 1.85);
+  reception.lineTo(3.36, 1.85);
+  reception.lineTo(3.36, -0.91);
+  reception.absarc(1.55, -0.91, 1.81, 0, -half, true);
+  reception.lineTo(corner.x + 0.03, -2.72);
+  reception.closePath();
+  const wood = new T.Mesh(
+    new T.ExtrudeGeometry(reception, { depth: 0.009, bevelEnabled: false }),
+    new T.MeshStandardMaterial({ color: 0x9b7a5a, roughness: 0.76 }),
+  );
+  wood.rotation.x = -half;
+  wood.position.y = 0.001;
+  wood.name = "reception-floor";
+  wood.receiveShadow = true;
+  room.add(wood);
+
   const concrete = at("floor-detail");
   for (const [x, z] of [
     [-1.45, 2.06],
@@ -811,9 +834,9 @@ function floor(room: T.Group, at: Place) {
       b = end;
     }
   }
-  concrete.box(rubber, 0.265, 0.005, 2.058, 3.334, 0.006, 0.886);
+  concrete.box(rubber, serviceLift.x - 0.4, 0.005, serviceLift.z, 3.104, 0.006, 0.886);
   concrete.box(rubber, -0.636, 0.005, 1.261, 3.145, 0.006, 0.695);
-  const lift = at("lift", 0.5, 0, 2.05);
+  const lift = at("lift", serviceLift.x, 0, serviceLift.z);
   for (const z of [-0.3, 0.3]) {
     lift.box(black, 0, 0.033, z, 2.12, 0.05, 0.108);
     for (const s of [-1, 1]) lift.box(0x4a5362, 0, 0.139, z + s * 0.033, 1.36, 0.05, 0.064, 0, 0, s * 0.143);
@@ -822,16 +845,14 @@ function floor(room: T.Group, at: Place) {
       for (const y of pins) lift.cyl(steel, x, y, z + Math.sign(z) * 0.073, 0.058, 0.022, 0.058, half);
     }
   }
-  lift.box(black, 0, 0.24, 0, 2.32, 0.08, 0.84);
-  lift.box(0x606876, 0, 0.29, 0, 2.316, 0.02, 0.833);
+  lift.box(black, 0, 0.24, 0, serviceLift.width, 0.08, 0.84);
+  lift.box(0x606876, 0, 0.29, 0, serviceLift.width - 0.004, 0.02, 0.833);
   lift.box(red, 0, 0.234, 0.418, 2.13, 0.027, 0.004);
-  const slope = at("ramp", 1.901, 0, 2.05, Math.PI);
-  slope.box(charcoal, 0, 0.151, 0, 0.553, 0.024, 0.79, 0, 0, 0.518);
-  for (let i = -3; i <= 3; i++)
-    for (let j = -4; j <= 4; j++) {
-      const x = i * 0.061;
-      slope.box(steel, x, 0.167 + x * 0.57, j * 0.08, 0.053, 0.009, 0.014, 0, j % 2 ? 0.52 : -0.52, 0.518);
-    }
+  // With a scooter on the lift the loading ramp parks in the slot under the deck.
+  const slope = at("ramp", doorLineX - 0.224, 0, serviceLift.z);
+  slope.box(charcoal, 0, 0.147, 0, 0.42, 0.025, 0.49);
+  slope.box(steel, 0.21, 0.153, 0, 0.026, 0.04, 0.51);
+  for (const side of [-1, 1]) slope.box(steel, 0, 0.117, side * 0.24, 0.41, 0.036, 0.021);
   for (let i = -10; i <= 10; i++)
     for (let j = -3; j <= 3; j++) {
       lift.box(steel, i * 0.104, 0.299, j * 0.104, 0.065, 0.002, 0.015, 0, (i + j) % 2 ? 0.59 : -0.59);
@@ -904,7 +925,7 @@ function doorway(scene: T.Scene) {
     new T.MeshStandardMaterial({ color: 0xc3ced3 }),
     17 * 8,
   );
-  const transform = new T.Matrix4().makeRotationX(0.045).setPosition(0, 0.005, 3.15);
+  const transform = new T.Matrix4().makeRotationX(footplate.pitch).setPosition(footplate.x, footplate.y, footplate.z);
   for (let i = 0; i < 17; i++)
     for (let j = 0; j < 8; j++) {
       const diamond = new T.Matrix4()

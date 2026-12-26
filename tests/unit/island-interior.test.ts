@@ -9,6 +9,8 @@ const scene = new Scene();
 const bounds = new Map<string, Box3>();
 const pieces: { name: string; box: Box3 }[] = [];
 const outside = new Set<string>();
+const chairVertices: Vector3[] = [];
+const rackVertices: Vector3[] = [];
 function fixture(name: string) {
   const box = bounds.get(name);
   if (!box) throw Error("Missing " + name);
@@ -55,6 +57,8 @@ beforeAll(() => {
       for (let j = 0; j < pos.count; j++) {
         const v = new Vector3().fromBufferAttribute(pos, j).applyMatrix4(mat);
         box.expandByPoint(v);
+        if (name === "owner-chair") chairVertices.push(v);
+        if (name === "parts-rack") rackVertices.push(v);
         const x = Math.abs(v.x);
         if (
           name !== "wall" &&
@@ -74,7 +78,7 @@ it("keeps the photo order along the bench wall and across the shop floor", () =>
     ["certificates", "television", "power", "lightbox", "blind", "parts-rack"],
     ["second-lift", "left-bank", "waste", "right-bank", "yellow-boxes", "column", "desk", "sofa"],
     ["small-chest", "toolbox", "parts-0", "parts-1", "drill", "vise"],
-    ["tyre-changer", "stool", "cart", "lift", "ramp", "cone", "inspection-board"],
+    ["tyre-changer", "stool", "cart", "lift", "ramp", "inspection-board", "cone"],
     ["regulator", "tool-board", "laptop", "tray"],
   ]) {
     const xs = row.map((name) => center(name).x);
@@ -110,16 +114,11 @@ it("continues the blinds into an automatic door between the workshop and the rec
     expect(fixture(name).min.x, name).toBeGreaterThan(side.max.x);
     expect(fixture(name).max.z, name).toBeLessThan(fixture("sofa").min.z);
   }
-  // Shelving and stairs remain behind the workstation.
-  expect(fixture("owner-chair").min.z).toBeGreaterThan(fixture("parts-rack").max.z);
-  expect(fixture("desk").min.z).toBeGreaterThan(fixture("parts-rack").max.z);
-  expect(fixture("parts-rack").min.z).toBeGreaterThan(fixture("stairs").max.z);
-
-  // The doorway, the way past the desk, and the way to the foot of the stairs.
+  // Cross the room behind the workstation, then turn towards the foot of the stairs.
   for (const [x1, x2, z1, z2] of [
     [1.1, 1.85, -0.83, -0.44],
-    [1.85, 2.96, -1.04, -0.44],
-    [2.95, 3.39, -1.8, 0.5],
+    [1.85, 2.96, -1.15, -0.67],
+    [2.95, 3.39, -1.8, -0.67],
   ]) {
     const way = new Box3(new Vector3(x1, 0.02, z1), new Vector3(x2, 2, z2));
     expect(pieces.filter((p) => p.box.intersectsBox(way)).map((p) => p.name)).toEqual([]);
@@ -147,9 +146,9 @@ it("runs the black frame from the column towards the street, away from the desk"
   const forward = middle.clone().sub(back).setY(0).normalize();
   expect(forward.dot(center("mac-display").sub(middle).setY(0).normalize())).toBeGreaterThan(0.99);
 });
-it("hangs the inspection sign on the front glazing above the sofa in the former sign spot", () => {
+it("hangs the inspection sign on the front glass and seats guests at the previous cone position", () => {
   const sofa = fixture("sofa");
-  expect(sofa.containsPoint(new Vector3(2.62, 0.3, 1.76))).toBe(true);
+  expect(sofa.containsPoint(new Vector3(2.33, 0.3, 2.39))).toBe(true);
   expect(sofa.min.z).toBeGreaterThan(fixture("owner-chair").max.z);
   for (const name of ["extinguisher", "cone", "ramp"]) {
     expect(sofa.intersectsBox(fixture(name)), name).toBe(false);
@@ -158,19 +157,38 @@ it("hangs the inspection sign on the front glazing above the sofa in the former 
   expect(fixture("inspection-board").min.y).toBeGreaterThan(sofa.max.y);
   expect(scene.getObjectByName("notice")!.layers.isEnabled(workshopLayers.mechanic)).toBe(false);
   const label = center("notice");
-  expect(label.z).toBeGreaterThan(sofa.max.z);
+  expect(label.z).toBeGreaterThan(center("sofa").z);
   expect(Math.hypot(label.x - 1.55, label.z - 0.91)).toBeGreaterThan(1.84);
   expect(label.z).toBeGreaterThan(center("inspection-board").z);
 });
-it("moves the desk left and faces the iMac directly towards the cutaway camera", () => {
-  const direction = new Vector3(Math.sin(interiorView.yaw), 0, Math.cos(interiorView.yaw));
+it("aligns the owner, keyboard and iMac with the left lift, with parts behind the seat", () => {
+  const seat = pieces.find(p => p.name === "owner-chair" && p.box.min.y > 0.4 && p.box.max.y < 0.5)!.box.getCenter(new Vector3());
+  const back = pieces.find(p => p.name === "owner-chair" && p.box.max.y > 1.05)!.box.getCenter(new Vector3());
+  const forward = seat.clone().sub(back).setY(0).normalize();
+  expect(forward.dot(center("lift").sub(seat).setY(0).normalize())).toBeGreaterThan(0.995);
+  expect(forward.dot(center("parts-rack").sub(seat).setY(0).normalize())).toBeLessThan(-0.97);
+  // Check along the chair axis because the rotated fixtures overlap in a world-axis box.
+  const rear = Math.min(...chairVertices.map(v => v.dot(forward)));
+  const shelf = Math.max(...rackVertices.map(v => v.dot(forward)));
+  expect(rear - shelf).toBeGreaterThan(0.25);
   expect(center("desk").x).toBeLessThan(2.1);
-  expect(center("owner-chair").z).toBeGreaterThan(center("keyboard").z);
   expect(fixture("imac").min.y).toBeCloseTo(fixture("desk").max.y);
   expect(fixture("keyboard").min.y).toBeCloseTo(fixture("desk").max.y);
-  for (const [from, to] of [["imac", "mac-display"], ["mac-display", "keyboard"]]) {
-    expect(center(to).sub(center(from)).setY(0).normalize().dot(direction), to).toBeGreaterThan(0.999);
+  let previous = seat;
+  for (const name of ["keyboard", "mac-display", "imac"]) {
+    const next = center(name);
+    expect(next.clone().sub(previous).setY(0).normalize().dot(forward), name).toBeGreaterThan(0.999);
+    previous = next;
   }
+});
+
+it("extends reception to the curved glass without narrowing the lift or the path past the sofa", () => {
+  const wood = fixture("reception-floor");
+  expect(wood.min.x).toBeGreaterThan(fixture("lift").max.x);
+  expect(wood.max.z).toBeGreaterThan(fixture("sofa").max.z);
+  expect(fixture("sofa").min.z - fixture("desk").max.z).toBeGreaterThan(0.4);
+  expect(fixture("desk").intersectsBox(fixture("column"))).toBe(false);
+  expect(fixture("ladder").intersectsBox(fixture("stairs"))).toBe(false);
 });
 it("keeps the engine oil in the workshop and gives the freed left wall a second lift", () => {
   for (const { name, box } of pieces) if (name === "oil") expect(box.max.x).toBeLessThan(fixture("side-glass").min.x);
@@ -209,7 +227,6 @@ it("grounds fixtures, seats tools on the worktop and mounts the wall displays", 
     "cone",
     "spare",
     "yellow-boxes",
-    "ramp",
     "lift",
     "partition",
     "sofa",
@@ -234,14 +251,16 @@ it("respects both glass returns and the clear routes to the bench and around the
     // Lane beside the lift, the way to the small red toolbox, and the rear of the lift.
     [-2, 0.9, 0.95, 1.6],
     [-1.65, -0.8, -1.55, 0.95],
-    [-1.32, -0.68, 1.6, 2.72],
+    [-1.66, -1.02, 1.6, 2.72],
   ]) {
     const reserved = new Box3(new Vector3(x1, 0.011, z1), new Vector3(x2, 2.1, z2));
     expect(pieces.filter((p) => p.box.intersectsBox(reserved)).map((p) => p.name)).toEqual([]);
   }
   const lift = fixture("lift");
-  expect(lift.min.x).toBeCloseTo(-0.66);
-  expect(lift.max.x).toBeCloseTo(1.66);
+  expect(lift.min.x).toBeCloseTo(-1);
+  expect(lift.max.x).toBeCloseTo(center("front-glass").x);
+  expect(lift.containsBox(fixture("ramp"))).toBe(true);
+  expect(fixture("ramp").max.y).toBeLessThan(0.2);
   expect(lift.min.z).toBeCloseTo(1.63);
   expect(lift.max.z).toBeCloseTo(2.47);
   expect(lift.max.y).toBeCloseTo(0.3, 5);

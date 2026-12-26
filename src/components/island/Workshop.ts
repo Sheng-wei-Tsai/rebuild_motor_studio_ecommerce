@@ -4,7 +4,8 @@ import { atmosphere } from "./Atmosphere";
 import type { Conditions } from "./weather";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { footplate, makeMechanic } from "./Mechanic";
+import { footplate, serviceLift } from "./ServiceBay";
+import { makeMechanic } from "./Mechanic";
 import { makeUpperFloor } from "./UpperFloor";
 import { makeScooter } from "./Scooter";
 
@@ -350,7 +351,7 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
     shade.rotation.set(-Math.PI / 2, r, 0, "YXZ");
     return { bike, shade };
   }
-  const service = scooter(0xfdb339, 0.5, 0.3, 2.05, 0);
+  const service = scooter(0xfdb339, serviceLift.x, serviceLift.y, serviceLift.z, 0);
   // The scooter's local nose is +X. Both headlights face the street (+Z).
   scooter(0xd51c35, -parking.x, roadY, parking.z, -Math.PI / 2);
   scooter(0x96e7dd, parking.x, roadY, parking.z, -Math.PI / 2);
