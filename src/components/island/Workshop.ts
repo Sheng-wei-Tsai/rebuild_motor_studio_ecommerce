@@ -1,3 +1,4 @@
+import { buildingCenter, collectionBay, extension, rightTangent, rightWall } from "./Footprint";
 import { installInterior } from "./Interior";
 import { makeMini } from "./Mini";
 import { atmosphere } from "./Atmosphere";
@@ -9,7 +10,7 @@ import { makeMechanic } from "./Mechanic";
 import { makeUpperFloor } from "./UpperFloor";
 import { makeScooter } from "./Scooter";
 
-export const miniBay = { x: 4.56, z: 0.22, yaw: -0.105 } as const;
+export const miniBay = { x: 4.56 + extension, z: 0.22, yaw: -0.105 } as const;
 // Layer zero contains the full street. Detail layers share the same models
 // and lights so the embedded camera can show them without a wall behind them.
 export const workshopLayers = { street: 0, mechanic: 1, mini: 2 } as const;
@@ -19,7 +20,7 @@ const roadY = -0.065;
 const parking = { x: 2.54, z: 4.64, width: 1.08, depth: 2.08 };
 // Smallest embedded frame that holds the whole model through a full turn.
 // The sign reaches higher than the pavement drops, hence the lift.
-export const embeddedFrame = { width: 15, height: 15.8, lift: 0.57 } as const;
+export const embeddedFrame = { width: 17.1, height: 16.2, lift: 0.45 } as const;
 const iron = 0x263040,
   teal = 0x19716e,
   whitePaint = 0xf7f5ed,
@@ -171,9 +172,9 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
     scene.add(l);
   }
   // The lane, paving joints, storm grates and red curb.
-  soft(0x232433, 0, -0.25, streetCenterZ, 11.4, 0.3, 9.64);
-  box(0x4b4952, 0, roadY - 0.03, streetCenterZ, 11.34, 0.06, 9.58);
-  for (let i = 0; i < 19; i++)
+  soft(0x232433, buildingCenter, -0.25, streetCenterZ, 11.4 + extension, 0.3, 9.64);
+  box(0x4b4952, buildingCenter, roadY - 0.03, streetCenterZ, 11.34 + extension, 0.06, 9.58);
+  for (let i = 0; i < 23; i++)
     for (let j = 0; j < 12; j++)
       box(
         rand() > 0.4 ? 0x8e8790 : 0x98919a,
@@ -184,7 +185,7 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
         0.08,
         0.59,
       );
-  for (let i = -9; i <= 9; i++)
+  for (let i = -9; i <= 13; i++)
     box(0xb62c39, i * 0.595, -0.025, 3.47, 0.588, 0.06, 0.14);
   // Keep the doorway and the storm grates clear of both marked bays.
   for (const side of [-1, 1]) {
@@ -193,14 +194,14 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
       box(whitePaint, side * x + edge * width / 2, roadY + 0.003, z, 0.055, 0.006, depth);
       box(whitePaint, side * x, roadY + 0.003, z + edge * depth / 2, width + 0.055, 0.006, 0.055);
     }
-    const drain = side * 3.69;
+    const drain = side < 0 ? -3.69 : 3.69 + extension;
     box(iron, drain, -0.058, 3.75, 0.68, 0.02, 0.28);
     for (let i = -5; i <= 5; i++)
       box(steel, drain + i * 0.055, -0.042, 3.75, 0.018, 0.01, 0.25);
   }
-  shadow(0.4, -0.41, 0.3, 17, 14);
-  shadow(0, -0.412, 0.55, 14, 13);
-  shadow(0, 0.005, 0, 10, 9);
+  shadow(buildingCenter + 0.4, -0.41, 0.3, 17 + extension, 14);
+  shadow(buildingCenter, -0.412, 0.55, 14 + extension, 13);
+  shadow(buildingCenter, 0.001, 0, 10 + extension, 9);
   installInterior(scene, logo, workshopLayers.mechanic);
   // A pair of continuous 135° glazed wings. Both return into the service core.
   const reflection = document.createElement("canvas");
@@ -236,6 +237,7 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
   const trim = new T.MeshStandardMaterial({ color: iron });
   const sill = new T.MeshBasicMaterial({ color: 0xf6dfbd });
   for (const side of [-1, 1]) {
+    const extra = side > 0 ? extension : 0;
     function curve(
       cx: number,
       cz: number,
@@ -284,22 +286,30 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
         );
       }
     }
-    curve(1.55, 0.91, 1.9, 0, Math.PI / 2, 4);
-    curve(2.65, -1.94, 0.8, Math.PI / 2, Math.PI * 0.75, 1);
+    curve(1.55 + extra, 0.91, 1.9, 0, Math.PI / 2, 4);
+    curve(2.65 + extra, -1.94, 0.8, Math.PI / 2, Math.PI * 0.75, 1);
     const flat = new T.Mesh(new T.PlaneGeometry(2.85, 3.08), glazing);
     flat.rotation.y = (side * Math.PI) / 2;
-    flat.position.set(side * 3.45, 1.61, -0.515);
+    flat.position.set(side * 3.45 + extra, 1.61, -0.515);
     scene.add(flat);
     for (const z of [-0.99, -0.04])
-      box(iron, 3.45 * side, 1.6, z, 0.11, 3.19, 0.058);
+      box(iron, 3.45 * side + extra, 1.6, z, 0.11, 3.19, 0.058);
     for (const y of [0.086, 3.13])
-      box(iron, 3.45 * side, y, -0.515, 0.105, 0.17, 2.85);
+      box(iron, 3.45 * side + extra, y, -0.515, 0.105, 0.17, 2.85);
     for (const y of [0.19, 3.25])
-      box(ivory, 3.45 * side, y, -0.515, 0.15, y < 1 ? 0.035 : 0.105, 2.85);
+      box(ivory, 3.45 * side + extra, y, -0.515, 0.15, y < 1 ? 0.035 : 0.105, 2.85);
     rod(steel, 1.55 * side, 1.32, 2.939, 0.046, 0.62, 0.046);
-    box(iron, side * 3.21, 1.62, -2.56, 0.15, 3.24, 0.19);
+    box(iron, side * 3.21 + extra, 1.62, -2.56, 0.15, 3.24, 0.19);
   }
-  box(iron, 0, 3.13, 2.81, 3.14, 0.17, 0.1);
+  // Fixed panes across the new frontage leave the original entrance clear.
+  const frontCenter = (1.55 + rightTangent) / 2;
+  const front = new T.Mesh(new T.PlaneGeometry(extension, 3.06), glazing);
+  front.position.set(frontCenter, 1.61, 2.81);
+  scene.add(front);
+  for (const x of [1.55, frontCenter]) box(iron, x, 1.6, 2.81, 0.057, 3.19, 0.108);
+  box(iron, frontCenter, 0.086, 2.85, extension, 0.17, 0.105);
+  box(ivory, frontCenter, 0.19, 2.87, extension, 0.035, 0.15);
+  box(iron, buildingCenter, 3.13, 2.81, 3.14 + extension, 0.17, 0.1);
   // Concentric fascia follows the same tangent points as the glazed shell.
   function fascia(
     radius: number,
@@ -309,7 +319,7 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
     lit = false,
   ) {
     const outline = new T.Shape();
-    const x = 1.55,
+    const x = 1.55 + buildingCenter,
       z = -0.91;
     outline.moveTo(-x - radius, 2.66);
     outline.lineTo(-x - radius, z);
@@ -329,7 +339,7 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
         : new T.MeshStandardMaterial({ color }),
     );
     slab.rotation.x = -Math.PI / 2;
-    slab.position.y = bottom;
+    slab.position.set(buildingCenter, bottom, 0);
     slab.castShadow = slab.receiveShadow = true;
     scene.add(slab);
   }
@@ -352,6 +362,25 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
     return { bike, shade };
   }
   const service = scooter(0xfdb339, serviceLift.x, serviceLift.y, serviceLift.z, 0);
+  // Share the two finished bikes' geometry and materials. Only the paint varies.
+  const ready = new T.Group();
+  ready.name = "collection-bikes";
+  const template = makeScooter(0xffffff);
+  for (const part of template.children) {
+    if (!(part instanceof T.Mesh)) continue;
+    const batch = new T.InstancedMesh(part.geometry, part.material, collectionBay.bikes.length);
+    batch.name = part.name;
+    batch.castShadow = batch.receiveShadow = true;
+    collectionBay.bikes.forEach(({ x, paint }, i) => {
+      batch.setMatrixAt(i, new T.Matrix4().makeRotationY(-Math.PI / 2)
+        .setPosition(x, collectionBay.surface, collectionBay.z));
+      if (part.name === "paint") batch.setColorAt(i, new T.Color(paint));
+    });
+    ready.add(batch);
+  }
+  scene.add(ready);
+  for (const { x } of collectionBay.bikes)
+    shadow(x, collectionBay.surface + 0.004, collectionBay.z, 0.91, 2.36).layers.enable(workshopLayers.mechanic);
   // The scooter's local nose is +X. Both headlights face the street (+Z).
   scooter(0xd51c35, -parking.x, roadY, parking.z, -Math.PI / 2);
   scooter(0x96e7dd, parking.x, roadY, parking.z, -Math.PI / 2);
@@ -378,9 +407,9 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
   ];
   for (const part of [mini, ...carShadows])
     part.traverse((o) => o.layers.enable(workshopLayers.mini));
-  for (const part of [actor.root, actor.station, service.bike, service.shade])
+  for (const part of [actor.root, actor.station, service.bike, service.shade, ready])
     part.traverse((o) => o.layers.enable(workshopLayers.mechanic));
-  for (const x of [3.64, 5.49]) box(ivory, x, 0.007, 0.22, 0.037, 0.01, 3.63);
+  for (const x of [3.64, 5.49]) box(ivory, x + extension, 0.007, 0.22, 0.037, 0.01, 3.63);
   rod(steel, -3.66, 2.09, 3.17, 0.17, 4.18, 0.17);
   rod(iron, -3.66, 1.52, 3.17, 0.19, 1.72, 0.19);
   for (let i = 0; i < 5; i++)
@@ -389,7 +418,7 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
   soft(iron, -3.66, 4.12, 3.7, 0.43, 0.18, 0.56);
   glow(-3.66, 3.99, 3.72, 1.1, 0.8);
   lamp(-3.66, 3.81, 3.68, 4);
-  panel(0, 3.69, 3.019, 3.05, 0.61, "#211f28", "好 發 達 車 業");
+  panel(buildingCenter, 3.69, 3.019, 4.28, 0.61, "#211f28", "好 發 達 車 業");
   // Wrap lettering and the shop shield onto the curved marquee.
   for (const side of [-1, 1]) {
     const width = side < 0 ? 0.79 : 1.66;
@@ -409,89 +438,93 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
       sweep,
     );
     const face = new T.Mesh(geo, sign.material);
-    face.position.set(side * 1.55, 3.69, 0.91);
+    face.position.set(side < 0 ? -1.55 : rightTangent, 3.69, 0.91);
     scene.remove(sign);
     sign.geometry.dispose();
     scene.add(face);
   }
   scene.add(makeUpperFloor());
-  panel(3.66, 3.7, -0.84, 3.12, 0.54, "#211f28", "MOTOR STUDIO", true);
+  panel(rightWall + 0.21, 3.7, -0.84, 3.12, 0.54, "#211f28", "MOTOR STUDIO", true);
   panel(-3.66, 3.7, -0.84, 3.12, 0.54, "#211f28", "HAOFADA").rotation.y =
     -Math.PI / 2;
   box(teal, -1.66, 1.36, -2.75, 1.52, 2.72, 0.16);
   for (let i = 0; i < 12; i++)
     box(iron, -1.66, 1.44 + i * 0.085, -2.86, 1.35, 0.045, 0.08);
-  panel(1.39, 1.73, -2.73, 1.98, 1.66, "", "").rotation.y = Math.PI;
-  for (let i = -12; i <= 12; i++)
-    box(teal, -0.64 + i * 0.175, 8.92, -2.55, 0.084, 3.25, 0.19);
+  panel(1.39 + extension, 1.73, -2.73, 1.98, 1.66, "", "").rotation.y = Math.PI;
+  const galleryX = buildingCenter - 0.64;
+  const rearFins = Math.round((4.2 + extension) / 0.175);
+  for (let i = 0; i <= rearFins; i++)
+    box(teal, -2.74 + i * (4.2 + extension) / rearFins, 8.92, -2.55, 0.084, 3.25, 0.19);
   for (let i = -9; i <= 9; i++)
     box(teal, -2.94, 8.92, -0.42 + i * 0.2, 0.16, 3.24, 0.078);
-  panel(-0.64, 11.58, -1.6, 3.58, 1.1, "#bb2231", "HAOFADA").rotation.y =
+  panel(galleryX, 11.58, -1.6, 3.58, 1.1, "#bb2231", "HAOFADA").rotation.y =
     Math.PI;
-  panel(-2.49, 11.58, -0.28, 2.47, 1.1, "#bb2231", "好發達").rotation.y =
+  panel(-2.49 + buildingCenter, 11.58, -0.28, 2.47, 1.1, "#bb2231", "好發達").rotation.y =
     -Math.PI / 2;
-  for (const x of [-2.52, -0.91, 0.91, 2.52]) {
-    const z = Math.abs(x) > 2 ? 2.73 : 2.94;
+  for (const x of [-2.52, -0.91, 0.91, 2.8, 2.52 + extension]) {
+    const z = x < -2 || x > rightTangent ? 2.73 : 2.94;
     box(iron, x, 3.08, z, 0.08, 0.29, 0.08);
     rod(iron, x, 2.94, z, 0.23, 0.18, 0.23);
     panel(x, 2.86, z + 0.127, 0.175, 0.053, "#ffe6aa", " ");
     glow(x, 2.84, z + 0.17, 1.12, 0.96);
   }
-  for (const x of [-2.39, 0, 2.39]) {
+  for (const x of [-2.39, 0, 2.39, 2.39 + extension]) {
     panel(x, 2.63, -2.29, 1.82, 0.05, "#ffdf96", " ");
     glow(x, 2.57, -2.04, 2.6, 0.6);
     shadow(x, 0.012, -1.54, 3, 1.4);
   }
   lamp(0.05, 2.3, -1.4, 9);
-  lamp(3.99, 4.09, 1.12, 3);
-  glow(4.01, 4.3, 0.8, 2, 0.48);
+  lamp(3.99 + extension, 4.09, 1.12, 3);
+  glow(4.01 + extension, 4.3, 0.8, 2, 0.48);
   glow(-0.52, 3.47, 3.01, 4.5, 0.17);
-  shadow(3.49, 0.011, -0.36, 2.63, 7.6);
+  shadow(3.49 + extension, 0.011, -0.36, 2.63, 7.6);
   shadow(-2.64, 0.011, 1.17, 2.6, 3);
   shadow(0.52, 0.013, 2.13, 3.6, 1.66);
-  shadow(2.33, 7.32, 0.68, 3.65, 5.46);
+  shadow(2.33 + extension, 7.32, 0.68, 3.65, 5.46);
   // Upper gallery, service balcony and rooftop marquee
-  box(glass, -0.64, 8.96, -0.41, 4.41, 3.29, 4.08);
-  rod(iron, -0.64, 8.97, 1.67, 2.26, 0.21, 2.26, 0, Math.PI / 2);
+  box(glass, galleryX, 8.96, -0.41, 4.41 + extension, 3.29, 4.08);
+  rod(iron, galleryX, 8.97, 1.67, 2.26, 0.21, 2.26, 0, Math.PI / 2);
   for (let i = -8; i <= 8; i++)
     box(
       0x35455b,
-      -0.64,
+      galleryX,
       8.97 + i * 0.118,
       1.81,
       Math.sqrt(1.16 - (i * 0.118) ** 2) * 2,
       0.032,
       0.08,
     );
-  for (let i = -13; i <= 13; i++) {
-    const x = i * 0.164,
+  const ribs = Math.round((2.132 + buildingCenter) / 0.164);
+  for (let i = -ribs; i <= ribs; i++) {
+    const x = i * (2.132 + buildingCenter) / ribs,
       gap = Math.sqrt(Math.max(0, 1.32 - x * x)),
       h = 1.63 - gap;
     for (const sign of [-1, 1])
-      box(teal, x - 0.64, 8.97 + sign * (gap + h / 2), 1.8, 0.087, h, 0.425);
+      box(teal, x + galleryX, 8.97 + sign * (gap + h / 2), 1.8, 0.087, h, 0.425);
   }
   for (let i = -8; i <= 8; i++)
-    box(teal, 1.62, 8.94, -0.41 + i * 0.236, 0.17, 3.28, 0.069);
+    box(teal, 1.62 + extension, 8.94, -0.41 + i * 0.236, 0.17, 3.28, 0.069);
   for (let i = -4; i <= 4; i++)
-    box(0x33515c, 1.69, 8.94 + i * 0.312, -0.41, 0.08, 0.043, 4.03);
-  for (const y of [7.55, 10.33]) box(teal, 1.78, y, -0.41, 0.16, 0.11, 4.12);
-  box(ivory, -0.64, 10.69, -0.28, 4.86, 0.25, 4.64);
-  for (let i = 0; i < 20; i++)
-    box(0xf6e5d2, -2.95 + i * 0.243, 10.71, 2.06, 0.231, 0.26, 0.085);
+    box(0x33515c, 1.69 + extension, 8.94 + i * 0.312, -0.41, 0.08, 0.043, 4.03);
+  for (const y of [7.55, 10.33]) box(teal, 1.78 + extension, y, -0.41, 0.16, 0.11, 4.12);
+  box(ivory, galleryX, 10.69, -0.28, 4.86 + extension, 0.25, 4.64);
+  const coping = (4.86 + extension) / 30;
+  for (let i = 0; i < 30; i++)
+    box(0xf6e5d2, -3.07 + (i + 0.5) * coping, 10.71, 2.06, coping - 0.012, 0.26, 0.085);
   for (const s of [-1, 1]) {
-    box(red, -0.64, 11.59, -0.28 + s * 1.24, 3.65, 1.14, 0.13);
-    box(red, -0.64 + s * 1.77, 11.59, -0.28, 0.13, 1.14, 2.53);
+    box(red, galleryX, 11.59, -0.28 + s * 1.24, 3.65, 1.14, 0.13);
+    box(red, galleryX + s * 1.77, 11.59, -0.28, 0.13, 1.14, 2.53);
     for (const k of [-1, 1])
-      box(iron, -0.64 + s * 1.84, 11.54, -0.28 + k * 1.32, 0.074, 1.48, 0.074);
+      box(iron, galleryX + s * 1.84, 11.54, -0.28 + k * 1.32, 0.074, 1.48, 0.074);
     for (const y of [11, 12.18]) {
-      box(iron, -0.64, y, -0.28 + s * 1.32, 3.68, 0.07, 0.07);
-      box(iron, -0.64 + s * 1.84, y, -0.28, 0.07, 0.07, 2.64);
+      box(iron, galleryX, y, -0.28 + s * 1.32, 3.68, 0.07, 0.07);
+      box(iron, galleryX + s * 1.84, y, -0.28, 0.07, 0.07, 2.64);
     }
   }
-  panel(-0.64, 11.58, 1.035, 3.58, 1.1, "#bb2231", "HAOFADA");
-  panel(1.205, 11.58, -0.28, 2.47, 1.1, "#bb2231", "好發達", true);
-  shadow(-0.62, 10.82, -0.4, 5.2, 4.2);
-  glow(-0.55, 11.6, 1.18, 3, 0.22);
+  panel(galleryX, 11.58, 1.035, 3.58, 1.1, "#bb2231", "HAOFADA");
+  panel(1.205 + buildingCenter, 11.58, -0.28, 2.47, 1.1, "#bb2231", "好發達", true);
+  shadow(galleryX, 10.82, -0.4, 5.2, 4.2);
+  glow(galleryX, 11.6, 1.18, 3, 0.22);
   // Clusters of small facets with warm tips and shaded undersides
   function cherry(x: number, y: number, z: number, s: number) {
     const bark = 0x573540;
@@ -539,12 +572,12 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
     }
   }
   cherry(-4.27, 0, 1.6, 1.28);
-  cherry(2.49, 7.29, 1.58, 0.71);
-  cherry(4.61, 0, -2.99, 0.9);
+  cherry(2.49 + extension, 7.29, 1.58, 0.71);
+  cherry(4.61 + extension, 0, -2.99, 0.9);
   for (let i = 0; i < 80; i++)
     box(
       0xee88a5,
-      (rand() - 0.5) * 9.8,
+      buildingCenter + (rand() - 0.5) * (9.8 + extension),
       0.014,
       2.92 + rand() * 0.5,
       0.07,
@@ -605,7 +638,7 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
       const f = ((time / 12) * ((i % 2) + 1) + i * 0.618) % 1,
         b = i * 92 + f * 6.283;
       m.position.set(
-        (i % 3 ? 2.75 : -4.12) +
+        (i % 3 ? 2.75 + extension : -4.12) +
           Math.sin(i * 75) +
           (0.32 + Math.min(weather.wind, 10) * 0.08) * Math.sin(b),
         (1 - f) * (i % 3 ? 9.34 : 3.45),

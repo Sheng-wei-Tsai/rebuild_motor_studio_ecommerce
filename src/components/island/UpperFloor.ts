@@ -1,5 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { buildingCenter } from "./Footprint";
 import { Kit, rbox, tube } from "./Scooter";
 
 // Distance along the tiled wall, measured from the centre of the shopfront.
@@ -14,13 +15,13 @@ function halfOutline() {
   add(0, 2.81, 0);
   for (let i = 0; i <= 32; i++) {
     const a = (i * Math.PI) / 64;
-    add(1.55 + 1.9 * Math.sin(a), 0.91 + 1.9 * Math.cos(a), a);
+    add(1.55 + buildingCenter + 1.9 * Math.sin(a), 0.91 + 1.9 * Math.cos(a), a);
   }
   // Shorten the rear return in Z to clear the straight back of the fascia.
   for (let i = 0; i <= 16; i++) {
     const a = (i * Math.PI) / 32;
     add(
-      2.65 + 0.8 * Math.cos(a),
+      2.65 + buildingCenter + 0.8 * Math.cos(a),
       -1.94 - 0.58 * Math.sin(a),
       Math.PI / 2 + Math.atan2(0.8 * Math.sin(a), 0.58 * Math.cos(a)),
     );
@@ -176,8 +177,8 @@ export function makeUpperFloor() {
     [0, 7.11, 0],
   );
   // Return the handrail to either side of the green rear fins.
-  const start = -end + 2.91,
-    stop = end - 1.64;
+  const start = -end + 2.91 + buildingCenter,
+    stop = end - 1.64 - buildingCenter;
   band("ivory", (start + stop) / 2, stop - start, 7.365, 0.11, -0.044, 0.081);
   for (const y of [7.55, 7.8])
     band(
@@ -202,7 +203,7 @@ export function makeUpperFloor() {
     );
 
   // Alternating tiled and glazed bays, bounded by full-height blue piers.
-  const pitch = 1.32;
+  const pitch = 1.32 + buildingCenter / 4.5;
   for (let i = -5; i <= 4; i++) {
     const s = (i + 0.5) * pitch;
     // The last pier carries the drain and is shallower to clear the fascia.
@@ -227,7 +228,8 @@ export function makeUpperFloor() {
   }
   // A short corrugated return below the terrace, matching the green cladding.
   band("green", 0, 9 * pitch, 7.055, 0.11, 0.06, 0.115);
-  for (let i = -49; i <= 49; i++)
+  const ribs = Math.floor(4.5 * pitch / 0.12);
+  for (let i = -ribs; i <= ribs; i++)
     band("green", i * 0.12, 0.027, 7.055, 0.108, 0.112, 0.135);
 
   function box(
@@ -243,23 +245,23 @@ export function makeUpperFloor() {
   }
   // Condensers on brackets, wholly between the side tangencies.
   for (const y of [4.7, 5.76]) {
-    kit.add("ac", rbox(0.48, 0.79, 1.19, 0.045), [3.75, y, -1.2]);
+    kit.add("ac", rbox(0.48, 0.79, 1.19, 0.045), [3.75 + buildingCenter, y, -1.2]);
     kit.add(
       "iron",
       new T.CylinderGeometry(0.33, 0.33, 0.036, 24),
-      [4, y, -1.06],
+      [4 + buildingCenter, y, -1.06],
       [0, 0, Math.PI / 2],
     );
     for (let i = -4; i <= 4; i++)
-      box("steel", 4.03, y + i * 0.069, -1.06, 0.025, 0.023, 0.67);
+      box("steel", 4.03 + buildingCenter, y + i * 0.069, -1.06, 0.025, 0.023, 0.67);
     for (let i = -1; i <= 1; i++)
-      box("steel", 4.05, y, -1.06 + i * 0.18, 0.019, 0.63, 0.017);
+      box("steel", 4.05 + buildingCenter, y, -1.06 + i * 0.18, 0.019, 0.63, 0.017);
     for (const z of [-1.62, -0.78]) {
-      box("iron", 3.735, y - 0.43, z, 0.57, 0.07, 0.073);
-      box("iron", 3.48, y - 0.22, z, 0.06, 0.35, 0.073);
+      box("iron", 3.735 + buildingCenter, y - 0.43, z, 0.57, 0.07, 0.073);
+      box("iron", 3.48 + buildingCenter, y - 0.22, z, 0.06, 0.35, 0.073);
     }
   }
-  for (const x of [-1.7, 0, 1.7]) {
+  for (const x of [-2.7, -0.9, 0.9, 2.7]) {
     box("iron", x, 5.54, -2.54, 1.46, 2.26, 0.06);
     box("steel", x, 6.15, -2.59, 1.36, 0.04, 0.045);
     for (const sign of [-1, 1]) {
@@ -275,14 +277,14 @@ export function makeUpperFloor() {
   }
   // Keep the alley pipes at street level and jog under the fascia.
   for (const sign of [-1, 1]) {
-    const x = sign * 2.65;
+    const x = sign * (2.65 + buildingCenter);
     kit.add(
       "steel",
       tube(
         [
-          [sign * 3.05, 0, -2.85],
-          [sign * 3.05, 2.82, -2.85],
-          [sign * 3.01, 2.93, -2.82],
+          [sign * (3.05 + buildingCenter), 0, -2.85],
+          [sign * (3.05 + buildingCenter), 2.82, -2.85],
+          [sign * (3.01 + buildingCenter), 2.93, -2.82],
           [x, 3.12, -2.59],
           [x, 3.22, -2.59],
           [x, 4.12, -2.59],
@@ -298,10 +300,10 @@ export function makeUpperFloor() {
   kit.add(
     "steel",
     new T.CylinderGeometry(0.045, 0.045, 2.89, 12),
-    [3.553, 5.56, -0.496],
+    [3.553 + buildingCenter, 5.56, -0.496],
   );
   for (const y of [4.4, 5.55, 6.8])
-    box("iron", 3.55, y, -0.496, 0.125, 0.05, 0.116);
+    box("iron", 3.55 + buildingCenter, y, -0.496, 0.125, 0.05, 0.116);
   const group = new T.Group();
   const opaque: T.BufferGeometry[] = [];
   const paint = new T.MeshStandardMaterial({
@@ -326,6 +328,7 @@ export function makeUpperFloor() {
   glass.name = "glass";
   group.add(glass);
   group.name = "upper";
+  group.position.x = buildingCenter;
   const wall = new T.Mesh(
     mergeGeometries(tiled),
     new T.MeshStandardMaterial({ map: tiles() }),

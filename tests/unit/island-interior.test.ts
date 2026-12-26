@@ -55,7 +55,7 @@ beforeAll(() => {
       for (let j = 0; j < pos.count; j++) {
         const v = new Vector3().fromBufferAttribute(pos, j).applyMatrix4(mat);
         box.expandByPoint(v);
-        const x = Math.abs(v.x);
+        const x = v.x > 0 ? v.x - 2.38 : -v.x;
         if (
           name !== "wall" &&
           (Math.hypot(Math.max(0, x - 1.55), Math.max(0, v.z - 0.91)) > 1.9 ||
@@ -104,17 +104,19 @@ it("continues the blinds into an automatic door between the workshop and the rec
   expect(blind.max.z).toBeLessThan(-0.88);
   expect(door.min.z).toBeGreaterThan(blind.max.z + 0.6);
   expect(door.max.z).toBeLessThan(front.min.z);
-  for (const name of ["worktop", "oil-rack", "yellow-boxes"])
+  for (const name of ["worktop", "workshop-rack", "yellow-boxes"])
     expect(fixture(name).max.x, name).toBeLessThan(side.min.x);
-  for (const name of ["desk", "owner-chair", "parts-rack", "ladder", "stairs", "auxiliary-bank", "fan", "barrel"]) {
+  for (const name of ["parts-rack", "ladder", "stairs", "auxiliary-bank", "fan", "barrel"]) {
     expect(fixture(name).min.x, name).toBeGreaterThan(side.max.x);
     expect(fixture(name).max.z, name).toBeLessThan(fixture("sofa").min.z);
   }
   // Cross the room behind the workstation, then turn towards the foot of the stairs.
   for (const [x1, x2, z1, z2] of [
-    [1.1, 1.85, -0.83, -0.44],
-    [1.85, 2.96, -1.15, -0.67],
-    [2.95, 3.39, -1.8, -0.67],
+    [1.1, 1.88, -0.84, -0.22],
+    [1.88, 3.89, -1.31, -0.76],
+    [3.08, 3.65, -1.83, -0.75],
+    [4.28, 5.12, -1.8, 1.35],
+    [4.5, 4.8, 1.35, 1.94],
   ]) {
     const way = new Box3(new Vector3(x1, 0.02, z1), new Vector3(x2, 2, z2));
     expect(pieces.filter((p) => p.box.intersectsBox(way)).map((p) => p.name)).toEqual([]);
@@ -134,19 +136,19 @@ it("runs the black frame from the column towards the street, away from the desk"
   expect(fixture("glass-marks").max.x).toBeCloseTo(column.x, 1);
   expect(fixture("spare").max.x).toBeLessThan(fixture("partition").min.x);
   expect(fixture("sofa").min.x).toBeGreaterThan(panel.max.x);
-  // The two cushions sit ahead of the high back, looking towards the desk.
+  // The two cushions sit ahead of the high back, looking into the collection area.
   const sofa = pieces.filter(p => p.name === "sofa");
   const back = sofa.filter(p => p.box.max.y > 0.7).reduce((box, p) => box.union(p.box), new Box3()).getCenter(new Vector3());
   const seat = sofa.filter(p => p.box.min.y > 0.27 && p.box.max.y < 0.42);
   expect(seat).toHaveLength(2);
   const middle = seat[0].box.clone().union(seat[1].box).getCenter(new Vector3());
   const forward = middle.clone().sub(back).setY(0).normalize();
-  expect(forward.dot(center("mac-display").sub(middle).setY(0).normalize())).toBeGreaterThan(0.99);
+  expect(forward.z).toBeLessThan(-0.99);
 });
-it("hangs the inspection sign on the front glass and seats guests at the previous cone position", () => {
+it("hangs the inspection sign on the front glass and seats guests along the extended street edge", () => {
   const sofa = fixture("sofa");
   expect(sofa.containsPoint(new Vector3(2.33, 0.3, 2.39))).toBe(true);
-  expect(sofa.min.z).toBeGreaterThan(fixture("owner-chair").max.z);
+  expect(sofa.min.z).toBeGreaterThan(fixture("collection-mat").max.z + 0.6);
   for (const name of ["extinguisher", "cone", "ramp"]) {
     expect(sofa.intersectsBox(fixture(name)), name).toBe(false);
   }
@@ -155,23 +157,18 @@ it("hangs the inspection sign on the front glass and seats guests at the previou
   expect(scene.getObjectByName("notice")!.layers.isEnabled(workshopLayers.mechanic)).toBe(false);
   const label = center("notice");
   expect(label.z).toBeGreaterThan(center("sofa").z);
-  expect(Math.hypot(label.x - 1.55, label.z - 0.91)).toBeGreaterThan(1.84);
+  expect(Math.hypot(label.x - 3.93, label.z - 0.91)).toBeGreaterThan(1.84);
   expect(label.z).toBeGreaterThan(center("inspection-board").z);
 });
-it("aligns the owner, keyboard and iMac with the left lift, with parts behind the seat", () => {
+it("aligns the owner, keyboard and iMac with the left lift, at the street end of the divider", () => {
   const seat = pieces.find(p => p.name === "owner-chair" && p.box.min.y > 0.4 && p.box.max.y < 0.5)!.box.getCenter(new Vector3());
   const back = pieces.find(p => p.name === "owner-chair" && p.box.max.y > 1.05)!.box.getCenter(new Vector3());
   const forward = seat.clone().sub(back).setY(0).normalize();
   expect(forward.dot(center("lift").sub(seat).setY(0).normalize())).toBeGreaterThan(0.995);
-  expect(forward.dot(center("parts-rack").sub(seat).setY(0).normalize())).toBeLessThan(-0.97);
-  // The rack backs flush onto the right edge, parallel to the wall.
-  const rack = fixture("parts-rack");
-  expect(rack.max.x).toBeCloseTo(fixture("reception-floor").max.x);
-  expect(rack.max.x - rack.min.x).toBeCloseTo(0.47);
-  expect(rack.max.z - rack.min.z).toBeCloseTo(1.025);
-  expect(rack.min.x - fixture("owner-chair").max.x).toBeGreaterThan(0.12);
-  expect((rack.min.x - back.x) / -forward.x).toBeGreaterThan(0.25);
-  expect(center("desk").x).toBeGreaterThan(2.05);
+  expect(fixture("desk").min.z).toBeGreaterThan(fixture("collection-mat").max.z);
+  expect(fixture("owner-chair").min.z).toBeGreaterThan(fixture("stock-divider").max.z + 0.5);
+  expect(center("desk").x).toBeGreaterThan(3.4);
+  expect(center("desk").x).toBeLessThan(fixture("stock-divider").min.x);
   expect(fixture("imac").min.y).toBeCloseTo(fixture("desk").max.y);
   expect(fixture("keyboard").min.y).toBeCloseTo(fixture("desk").max.y);
   let previous = seat;
@@ -186,17 +183,49 @@ it("extends reception to the curved glass without narrowing the lift or the path
   const wood = fixture("reception-floor");
   expect(wood.min.x).toBeGreaterThan(fixture("lift").max.x);
   expect(wood.max.z).toBeGreaterThan(fixture("sofa").max.z);
-  expect(fixture("sofa").min.z - fixture("desk").max.z).toBeGreaterThan(0.4);
+  expect(fixture("desk").min.x - fixture("sofa").max.x).toBeGreaterThan(0.6);
   expect(fixture("desk").intersectsBox(fixture("column"))).toBe(false);
   expect(fixture("ladder").intersectsBox(fixture("stairs"))).toBe(false);
 });
-it("keeps the engine oil in the workshop and gives the freed left wall a second lift", () => {
-  for (const { name, box } of pieces) if (name === "oil") expect(box.max.x).toBeLessThan(fixture("side-glass").min.x);
-  const rack = fixture("oil-rack"),
-    door = fixture("sliding-door");
-  // Beside the opening, not across it.
-  expect(rack.min.z).toBeGreaterThan(-0.12);
-  expect(door.min.x - rack.max.x).toBeLessThan(0.4);
+it("covers the repair floor in rubber and separates the collection, oil and stock areas", () => {
+  const rubber = scene.getObjectByName("rubber-floor") as Mesh;
+  const ray = new Raycaster();
+  for (const x of [-2.65, -1.8, -0.6, 0.2, 1.18]) {
+    for (const z of [-2.2, -0.5, 0.55, 1.3, 2.18]) {
+      ray.set(new Vector3(x, 1, z), new Vector3(0, -1, 0));
+      expect(ray.intersectObject(rubber)).toHaveLength(1);
+    }
+  }
+  const mat = fixture("collection-mat"), divider = fixture("stock-divider");
+  expect(mat.max.y).toBeCloseTo(0.019);
+  expect(mat.min.x).toBeGreaterThan(fixture("partition").max.x);
+  expect(mat.max.x).toBeLessThan(fixture("oil-rack").min.x);
+  expect(fixture("oil-rack").max.x).toBeLessThan(divider.min.x);
+  expect(divider.max.x - divider.min.x).toBeLessThan(0.1);
+  expect(divider.max.z - divider.min.z).toBeGreaterThan(2.9);
+  const rack = fixture("parts-rack");
+  expect(rack.max.x).toBeCloseTo(fixture("reception-floor").max.x);
+  expect(rack.max.x - rack.min.x).toBeCloseTo(0.47);
+  expect(rack.max.z - rack.min.z).toBeGreaterThan(2);
+  for (const name of ["parts-rack", "stock-bins"])
+    expect(fixture(name).min.x - divider.max.x).toBeGreaterThan(0.9);
+});
+
+it("turns the original rack along the blinds without blocking the sliding door", () => {
+  const rack = fixture("workshop-rack");
+  expect(rack.max.x - rack.min.x).toBeCloseTo(0.343);
+  expect(rack.max.z - rack.min.z).toBeCloseTo(0.701);
+  expect(rack.min.z).toBeGreaterThan(-0.19);
+  expect(rack.max.x).toBeLessThan(fixture("sliding-door").min.x);
+  for (const { name, box } of pieces) {
+    if (name !== "oil") continue;
+    const shelf = box.min.x < 1.32 ? rack : fixture("oil-rack");
+    expect(box.min.x).toBeGreaterThan(shelf.min.x);
+    expect(box.max.x).toBeLessThan(shelf.max.x);
+  }
+});
+
+it("keeps the second lift on the left wall", () => {
   const lift = fixture("second-lift");
   expect(lift.max.x).toBeLessThan(fixture("worktop").min.x);
   expect(lift.max.y).toBeCloseTo(0.622, 2);
@@ -300,7 +329,8 @@ it("leaves the shield, TV, stairs and desk visible in the orthographic cutaway",
     ["sofa", 0.3],
     ["desk", 0.3],
     ["parts-rack", 0.4],
-    ["oil-rack", 0.4],
+    ["oil-rack", 0.12],
+    ["workshop-rack", 0.3],
     ["second-lift", 0.4],
     ["stairs", 0.25],
     ["emissions", 0.4],

@@ -1,9 +1,10 @@
 import * as T from "three";
+import { buildingCenter, collectionBay, extension, rightTangent, rightWall } from "./Footprint";
 import { footplate, serviceLift } from "./ServiceBay";
 import type { Vec } from "./Scooter";
 
 // Eye offsets at the same 22 m orbit radius used by the street camera.
-export const interiorView = { yaw: 0.326, rise: 5.84 } as const;
+export const interiorView = { yaw: 0.22, rise: 8.5 } as const;
 
 const black = 0x191e27,
   rubber = 0x242735,
@@ -22,7 +23,8 @@ const black = 0x191e27,
 const benchShift = -0.8;
 const corner = { x: 1.32, z: 0.6 } as const;
 const receptionFront = 2.72;
-const receptionRight = 3.36;
+const receptionRight = rightWall - 0.09;
+const dividerX = receptionRight - 1.56;
 
 type Instance = { name: string; color: number; matrix: T.Matrix4 };
 
@@ -125,8 +127,8 @@ function decal(
 
 function backWall(room: T.Group, at: Place, logo: HTMLImageElement) {
   const wall = at("wall");
-  wall.box(0x515563, 0, 1.595, -2.59, 6.46, 3.19, 0.22);
-  wall.box(charcoal, 0, 0.055, -2.46, 6.4, 0.11, 0.04);
+  wall.box(0x515563, buildingCenter, 1.595, -2.59, 6.46 + extension, 3.19, 0.22);
+  wall.box(charcoal, buildingCenter, 0.055, -2.46, 6.4 + extension, 0.11, 0.04);
   const shield = new T.Shape();
   shield.moveTo(0, 0.52);
   for (const [x, y] of [
@@ -346,30 +348,31 @@ function workbench(room: T.Group, at: Place) {
 
 function stairs(at: Place) {
   // Behind the reception, against the rear wall. The treads rise towards the bench wall.
-  const wall = at("brick-wall", 2.25, 0, -2.46);
-  wall.box(0x787882, 0, 1.595, 0, 1.86, 3.19, 0.04);
+  const wall = at("brick-wall", 2.25 + buildingCenter, 0, -2.46);
+  const width = 1.86 + extension, columns = 14;
+  wall.box(0x787882, 0, 1.595, 0, width, 3.19, 0.04);
   for (let i = 0; i < 21; i++)
-    for (let j = 0; j < 6 + (i % 2); j++) {
+    for (let j = 0; j < columns + (i % 2); j++) {
       const left = Math.max(0, j - 0.5 * (i % 2)),
-        right = Math.min(6, j + 1 - 0.5 * (i % 2));
+        right = Math.min(columns, j + 1 - 0.5 * (i % 2));
       wall.box(
         0xbbb9b7,
-        ((left + right) / 2 - 3) * 0.31,
+        ((left + right) / columns - 1) * width / 2,
         0.076 + i * 0.152,
         0.024,
-        0.31 * (right - left) - 0.009,
+        width / columns * (right - left) - 0.009,
         0.145,
         0.012,
       );
     }
-  const flight = at("stairs", 3.28, 0, -2.14, -half);
-  const steps = 14,
+  const flight = at("stairs", 3.28 + extension, 0, -2.14, -half);
+  const steps = 19,
     rise = 3.19 / (steps + 1),
-    run = 0.134;
+    run = (1.876 + extension) / steps;
   for (let i = 0; i < steps; i++) {
     const z = (i + 0.5) * run,
       y = (i + 1) * rise;
-    const h = i === 0 ? rise : 0.35;
+    const h = Math.min(y, 0.35);
     flight.box(0x99999e, 0, y - h / 2, z, 0.526, h, run);
     flight.box(0x5a5b62, 0, y - 0.017, z - 0.006, 0.532, 0.034, run + 0.012);
     if (y < 2.4) flight.bar(black, [0.246, y - 0.04, z], [0.246, y + 0.72, z], 0.022);
@@ -377,9 +380,9 @@ function stairs(at: Place) {
   const top = Math.ceil(2.4 / rise) - 1;
   flight.bar(red, [0.246, rise + 0.72, run * 0.5], [0.246, top * rise + 0.72, run * (top - 0.5)], 0.041);
   flight.bar(red, [0.246, rise + 0.72, run * 0.5], [0.246, 0.46, run * 0.5], 0.041);
-  flight.box(0x426086, -0.218, 0.6, 1.46, 0.05, 1.2, 0.8);
+  flight.box(0x426086, -0.218, 0.6, 1.46 + extension, 0.05, 1.2, 0.8);
   drawers(at, "auxiliary-bank", 1.58, -1.62, 0.672, 0.91, 0.4, half);
-  const fan = at("fan", 1.6, 0, -1.08, 0.75);
+  const fan = at("fan", 2.52, 0, -1.62, -0.32);
   fan.cyl(white, 0, 0.035, 0, 0.313, 0.07, 0.313);
   fan.cyl(steel, 0, 0.357, 0, 0.045, 0.65, 0.045);
   for (const d of [0.46, 0.36, 0.26]) fan.ring(silver, 0, 0.7, 0.071, d, d, 0.36);
@@ -471,7 +474,7 @@ function partition(room: T.Group, at: Place) {
 function reception(at: Place) {
   const oak = 0xb98a5c;
 
-  const x = 2.07, z = 0.84;
+  const x = 3.68, z = 2.01;
   const yaw = Math.atan2(x - serviceLift.x, z - serviceLift.z);
   function atDesk(name: string, across: number, depth: number, height = 0.75, turn = 0) {
     return at(name, x + across * Math.cos(yaw) + depth * Math.sin(yaw), height,
@@ -514,7 +517,7 @@ function reception(at: Place) {
   phone.box(black, 0, 0.022, 0, 0.13, 0.044, 0.15);
   phone.box(charcoal, -0.045, 0.055, 0, 0.035, 0.03, 0.16);
 
-  const chair = atDesk("owner-chair", -0.075, 0.405, 0, Math.PI);
+  const chair = atDesk("owner-chair", -0.075, 0.53, 0, Math.PI);
   for (let i = 0; i < 5; i++) {
     const a = (i * Math.PI * 2) / 5;
     chair.bar(black, [0, 0.075, 0], [0.2 * Math.sin(a), 0.055, 0.2 * Math.cos(a)], 0.032);
@@ -525,9 +528,8 @@ function reception(at: Place) {
   chair.box(black, 0, 0.8, -0.18, 0.41, 0.56, 0.055, -0.1);
   chair.box(red, 0, 0.98, -0.166, 0.3, 0.035, 0.05, -0.1);
 
-  // Local +Z is the seat front. Aim it inwards at the workstation.
-  const sofaX = 2.05, sofaZ = 2.19;
-  const sofa = at("sofa", sofaX, 0, sofaZ, Math.atan2(x - sofaX, z - sofaZ));
+  // Guests sit against the front glass, facing the collection bay.
+  const sofa = at("sofa", 2.27, 0, 2.42, Math.PI);
   for (const x of [-0.36, 0.36]) for (const z of [-0.17, 0.17]) sofa.cyl(steel, x, 0.06, z, 0.035, 0.12, 0.035);
   sofa.box(0x8d4a32, 0, 0.2, 0, 0.86, 0.16, 0.48);
   for (const x of [-0.2, 0.2]) sofa.box(0xc4764c, x, 0.345, 0.045, 0.39, 0.13, 0.39);
@@ -557,9 +559,8 @@ function oil(at: Place, x: number, y: number, z: number, color: number, yaw = 0)
   box(white, 0, 0.129, 0.07, 0.109, 0.126, 0.009);
   box(color === black ? red : black, 0, 0.113, 0.076, 0.101, 0.072, 0.008);
 }
-function stockroom(room: T.Group, at: Place) {
-  // Face the bins towards the owner's back. Rotate the crates and carton label with the bays.
-  const centre = receptionRight - 0.235, z = 0.33, yaw = -half;
+function partsRack(room: T.Group, at: Place, z: number, index: number) {
+  const centre = receptionRight - 0.235, yaw = -half;
   const rack = at("parts-rack", centre, 0, z, yaw);
   const binX = centre - 0.245 * Math.cos(yaw), binZ = z + 0.245 * Math.sin(yaw);
   const levels = [0.082, 0.57, 1.058, 1.546, 2.034];
@@ -575,7 +576,7 @@ function stockroom(room: T.Group, at: Place) {
     if (row < 3) crate(at, binX, y, binZ, steel, 0.42, yaw);
     else rack.box(0xc28251, -0.245, y + 0.17, 0, 0.4, 0.34, 0.36);
     // Small-parts bins below boxed parts.
-    const c = row < 2 ? blue : row === 2 ? red : green;
+    const c = [blue, blue, red, green][(row + index) % 4];
     for (let j = 0; j < 3; j++)
       for (let k = 0; k < 2; k++) {
         const x = 0.1 + j * 0.148,
@@ -590,7 +591,35 @@ function stockroom(room: T.Group, at: Place) {
     c.font = "900 102px Arial";
     c.fillText("WÜRTH", 13, 109, 490);
   }).rotation.y = yaw;
-  for (const x of [-0.24, 0.26]) rack.tire(rubber, x, 2.13, 0, 0.9, 0.9, 1, half);
+  if (index === 1) {
+    for (const x of [-0.24, 0.26]) rack.tire(rubber, x, 2.13, 0, 0.9, 0.9, 1, half);
+  } else {
+    for (const x of [-0.23, 0.23]) {
+      rack.box(0xbd9362, x, 2.19, 0, 0.41, 0.25, 0.33);
+      rack.box(cream, x, 2.191, 0, 0.045, 0.253, 0.333);
+    }
+  }
+}
+
+function stockroom(room: T.Group, at: Place) {
+  // Leave a continuous aisle along the inner faces of the stock shelves.
+  const wall = at("stock-divider", dividerX, 0, -0.37);
+  wall.box(0xcfc3af, 0, 1.24, 0, 0.075, 2.48, 2.92);
+  wall.box(cream, 0, 2.49, 0, 0.09, 0.03, 2.94);
+  wall.box(0x755348, 0, 0.055, 0, 0.09, 0.11, 2.92);
+  partsRack(room, at, -1.29, 0);
+  partsRack(room, at, -0.23, 1);
+  // Low boxed stock keeps the rounded end of the aisle open to the shopfront.
+  const low = at("stock-bins", receptionRight - 0.34, 0, 0.78, -half);
+  for (const y of [0.065, 0.5, 0.935]) low.box(cream, 0, y, 0, 0.91, 0.05, 0.44);
+  for (const x of [-0.43, 0.43]) {
+    for (const z of [-0.19, 0.19]) low.box(cream, x, 0.48, z, 0.04, 0.96, 0.04);
+    for (const y of [0.26, 0.695]) {
+      low.box(0xb68a60, x / 2, y, 0, 0.385, 0.34, 0.38);
+      low.box(cream, x / 2, y, 0, 0.046, 0.343, 0.384);
+    }
+  }
+  for (const x of [-0.22, 0.22]) low.tire(rubber, x, 1.02, 0, 0.81, 0.81, 1, half);
   const ladder = at("ladder", 2.05, 0, -1.57);
   for (const x of [-0.15, 0.15]) ladder.bar(silver, [x, 0, 0], [x, 1.9, -0.25], 0.04);
   for (let i = 1; i <= 6; i++)
@@ -652,17 +681,16 @@ function serviceEquipment(at: Place) {
   }
 }
 
-// The grey oil rack stays in the workshop, just in front of the sliding door.
-function oilRack(at: Place) {
-  const shelf = at("oil-rack", 0.8, 0, 0.32);
+// Both the rotated workshop rack and the longer oil rack face left.
+function oilRack(at: Place, name: string, x: number, z: number) {
+  const shelf = at(name, x, 0, z, -half);
   for (const y of [0.073, 0.534, 0.995, 1.456]) shelf.box(0x727e87, 0, y, 0, 0.701, 0.06, 0.343);
   for (const x of [-0.322, 0.322])
     for (const z of [-0.15, 0.15]) shelf.cyl(steel, x, 0.75, z, 0.041, 1.5, 0.041);
   for (let i = -1; i <= 1; i++) {
-    const x = 0.8 + i * 0.195,
-      z = 0.34;
-    for (const y of [0.103, 0.564, 1.025]) oil(at, x, y, z, y > 1 ? green : black);
-    can(at, x, 1.486, z, i ? red : blue);
+    const slot = z + i * 0.195;
+    for (const y of [0.103, 0.564, 1.025]) oil(at, x - 0.02, y, slot, y > 1 ? green : black, -half);
+    can(at, x, 1.486, slot, i ? red : blue);
   }
 }
 function inspectionSign(scene: T.Scene) {
@@ -671,7 +699,7 @@ function inspectionSign(scene: T.Scene) {
   const { at, finish } = fixtures(sign);
   // Hang just inside the second curved pane, tangent to the glass.
   const angle = 3 * Math.PI / 16;
-  const x = 1.55 + 1.84 * Math.sin(angle), z = 0.91 + 1.84 * Math.cos(angle);
+  const x = rightTangent + 1.84 * Math.sin(angle), z = 0.91 + 1.84 * Math.cos(angle);
   const board = at("inspection-board", x, 1.39, z, angle);
   board.box(black, 0, 0, 0, 0.61, 0.57, 0.028);
   for (const u of [-0.228, 0.228]) {
@@ -698,7 +726,7 @@ function windowDisplay(at: Place) {
   fire.cyl(black, 0, 0.669, 0, 0.056, 0.095, 0.056);
   fire.box(black, 0.049, 0.721, 0, 0.19, 0.032, 0.056);
   fire.bar(black, [-0.03, 0.674, 0], [-0.143, 0.297, 0], 0.026);
-  const cone = at("cone", 2.88, 0, 1.76);
+  const cone = at("cone", 4.98, 0, 1.75);
   cone.box(red, 0, 0.028, 0, 0.284, 0.056, 0.284);
   for (let i = 0; i < 10; i++) {
     const d = 0.239 - 0.021 * i;
@@ -746,17 +774,17 @@ function floor(room: T.Group, at: Place) {
   outline.lineTo(-3.38, 1.94);
   outline.lineTo(-3.38, -0.91);
   outline.absarc(-1.55, -0.91, 1.83, Math.PI, Math.PI * 1.5, false);
-  outline.lineTo(1.55, -2.74);
-  outline.absarc(1.55, -0.91, 1.83, -half, 0, false);
-  outline.lineTo(3.38, 1.94);
-  outline.lineTo(3.17, 2.48);
+  outline.lineTo(rightTangent, -2.74);
+  outline.absarc(rightTangent, -0.91, 1.83, -half, 0, false);
+  outline.lineTo(3.38 + extension, 1.94);
+  outline.lineTo(3.17 + extension, 2.48);
   outline.closePath();
-  // Bake contact shading into the concrete. Static prop shadows remain
+  // Bake contact shading into the continuous black rubber floor. Static prop shadows remain
   // anchored at night without rendering additional shadow maps.
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 512;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#c1b8ad";
+  ctx.fillStyle = "#303440";
   ctx.fillRect(0, 0, 512, 512);
   for (const [x, z, r] of [
     [-0.28, -0.67, 0.66],
@@ -765,21 +793,15 @@ function floor(room: T.Group, at: Place) {
     [-3.05, 0.62, 0.3],
     [-2.55, 2.21, 0.36],
     [-2.72, 1.85, 0.44],
-    [2.05, 2.19, 0.5],
-    [2.88, 1.76, 0.3],
-    [1.55, 1.61, 0.27],
     [corner.x, corner.z, 0.33],
     [1.205, 1.13, 0.32],
     [0.96, -1.33, 0.55],
-    [0.8, 0.32, 0.6],
+    [1.04, 0.2, 0.6],
     [-1.6, -1.88, 1.13],
     [0.36, -1.88, 1.16],
     [-0.64, -1.85, 0.52],
     [-2.76, -1.6, 0.8],
     [-2.76, -0.6, 0.8],
-    [2.3, -1.9, 1.2],
-    [2.07, 0.84, 0.8],
-    [2.47, 0.73, 0.42],
   ]) {
     const u = 256 + x * 64,
       v = 256 + z * 64;
@@ -800,7 +822,7 @@ function floor(room: T.Group, at: Place) {
   );
   slab.rotation.x = -half;
   slab.position.y = -0.084;
-  slab.name = "concrete";
+  slab.name = "rubber-floor";
   slab.receiveShadow = true;
   room.add(slab);
   // Extend the reception floor to the curved storefront, stopping at the service bay.
@@ -808,7 +830,7 @@ function floor(room: T.Group, at: Place) {
   reception.moveTo(corner.x + 0.03, 1.85);
   reception.lineTo(receptionRight, 1.85);
   reception.lineTo(receptionRight, -0.91);
-  reception.absarc(1.55, -0.91, 1.81, 0, -half, true);
+  reception.absarc(rightTangent, -0.91, 1.81, 0, -half, true);
   reception.lineTo(corner.x + 0.03, -receptionFront);
   reception.closePath();
   const wood = new T.Mesh(
@@ -821,26 +843,13 @@ function floor(room: T.Group, at: Place) {
   wood.receiveShadow = true;
   room.add(wood);
 
-  const concrete = at("floor-detail");
-  for (const [x, z] of [
-    [-1.45, 2.06],
-    [1.57, -0.12],
-    [-0.33, 0.043],
-    [1.518, 2.648],
-  ]) {
-    let a = x,
-      b = z;
-    for (let i = 0; i < 10; i++) {
-      const next = a - 0.107 + 0.041 * Math.sin(i * 20 + x),
-        end = b - 0.066 * Math.cos(i * 3.5 + z);
-      concrete.bar(0x787471, [a, 0.002, b], [next, 0.002, end], 0.007);
-      a = next;
-      b = end;
-    }
-  }
+  const bay = collectionBay;
+  const mat = at("collection-mat", bay.x, 0, bay.z);
+  mat.box(rubber, 0, bay.surface - 0.004, 0, bay.width, 0.008, bay.depth);
+  for (const side of [-1, 1])
+    mat.box(black, side * (bay.width / 2 - 0.02), bay.surface, 0, 0.025, 0.002, bay.depth);
   // The installed mat extends beyond the ramp toe and both long edges of the deck.
   at("lift-mat", -0.24, 0, 2.05).box(rubber, 0, 0.005, 0, 3.04, 0.006, 1.06);
-  concrete.box(rubber, -0.636, 0.005, 1.217, 3.145, 0.006, 0.606);
   const lift = at("lift", serviceLift.x, 0, serviceLift.z);
   for (const z of [-0.3, 0.3]) {
     lift.box(black, 0, 0.033, z, 2.12, 0.05, 0.108);
@@ -913,7 +922,7 @@ function lighting(at: Place) {
     rail.cyl(steel, x, 2.793, 1.188, 0.487, 0.059, 0.487);
     rail.lit(0xfff2cd, x, 2.76, 1.188, 0.45, 0.02, 0.45);
   }
-  const pendant = at("reception-light", 2.3, 0, -0.55);
+  const pendant = at("reception-light", 3.53, 0, -0.55);
   pendant.cyl(black, 0, 2.94, 0, 0.018, 0.5, 0.018);
   pendant.ball(0x434550, 0, 2.66, 0, 0.36, 0.16, 0.36);
   pendant.lit(0xfff2cd, 0, 2.6, 0, 0.33, 0.02, 0.33);
@@ -960,7 +969,8 @@ export function installInterior(scene: T.Scene, logo: HTMLImageElement, layer: n
   stockroom(room, at);
   serviceEquipment(at);
   windowDisplay(at);
-  oilRack(at);
+  oilRack(at, "workshop-rack", 1.04, 0.2);
+  for (const z of [-0.05, 0.67]) oilRack(at, "oil-rack", dividerX - 0.24, z);
   spareLift(at);
   lighting(at);
   finish();
@@ -970,9 +980,9 @@ export function installInterior(scene: T.Scene, logo: HTMLImageElement, layer: n
   for (const [x, y, z, energy, color] of [
     [0.38 + benchShift, 2.08, -1.978, 1.12, 0xffc897],
     [-1.63, 2.67, -1.23, 4, 0xffd7ab],
-    [2.3, 2.45, -0.6, 6, 0xffcb96],
+    [3.53, 2.45, -0.6, 8, 0xffcb96],
     [-1.83, 2.55, 1.58, 6.7, 0xffbc83],
-    [1.3, 2.55, 1.53, 8.6, 0xffcd95],
+    [2.3, 2.55, 1.53, 8.6, 0xffcd95],
   ]) {
     const lamp = new T.PointLight(color, energy, 4.4, 1.75);
     lamp.position.set(x, y, z);
