@@ -1,5 +1,5 @@
-import { workshop, miniBay, workshopLayers } from "../../src/components/island/Workshop";
-import { Scene, Raycaster, Vector3, InstancedMesh } from "three";
+import { embeddedFrame, workshop, miniBay, workshopLayers } from "../../src/components/island/Workshop";
+import { Matrix4, Mesh, Object3D, Scene, Raycaster, Vector3, InstancedMesh } from "three";
 import { vi } from "vitest";
 import { makeMini } from "../../src/components/island/Mini";
 import { describe, it, expect } from "vitest";
@@ -153,5 +153,45 @@ it("keeps each English close-up isolated from the rest of the street", () => {
     const bikes = scene.children.filter((part) => part.name === "scooter");
     expect(bikes.filter((bike) => bike.layers.isEnabled(mechanic))).toHaveLength(1);
     expect(bikes.some((bike) => bike.layers.isEnabled(mini))).toBe(false);
+  });
+});
+
+it("keeps the whole street inside the larger English frame through a full turn", () => {
+  withWorkshop((scene) => {
+    const points: Vector3[] = [];
+    scene.traverse((part) => {
+      // Contact shadows are soft planes that may fade past the frame.
+      if (!(part instanceof Mesh) || [part.material].flat().some((m) => m.transparent)) return;
+      const corners = new Box3().setFromBufferAttribute(part.geometry.attributes.position);
+      const count = part instanceof InstancedMesh ? part.count : 1;
+      for (let i = 0; i < count; i++) {
+        const matrix = new Matrix4();
+        if (part instanceof InstancedMesh) part.getMatrixAt(i, matrix);
+        matrix.premultiply(part.matrixWorld);
+        for (const x of [corners.min.x, corners.max.x])
+          for (const y of [corners.min.y, corners.max.y])
+            for (const z of [corners.min.z, corners.max.z])
+              points.push(new Vector3(x, y, z).applyMatrix4(matrix));
+      }
+    });
+    const { width, height, lift } = embeddedFrame;
+    const target = new Vector3(0, 4.72, 0.5);
+    for (let degrees = 0; degrees < 360; degrees += 10) {
+      const turn = (degrees * Math.PI) / 180;
+      const eye = new Vector3(Math.sin(turn) * 22, 7.46, Math.cos(turn) * 22).add(target);
+      const rig = new Object3D();
+      rig.up.set(0, 1, 0);
+      rig.matrix.lookAt(eye, target, rig.up).setPosition(eye).invert();
+      let side = 0, top = -Infinity, bottom = Infinity;
+      for (const point of points) {
+        const seen = point.clone().applyMatrix4(rig.matrix);
+        side = Math.max(side, Math.abs(seen.x));
+        top = Math.max(top, seen.y);
+        bottom = Math.min(bottom, seen.y);
+      }
+      expect(side).toBeLessThan(width / 2);
+      expect(top).toBeLessThan(height / 2 + lift);
+      expect(bottom).toBeGreaterThan(lift - height / 2);
+    }
   });
 });

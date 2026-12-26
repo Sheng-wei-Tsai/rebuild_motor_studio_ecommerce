@@ -1,4 +1,3 @@
-import { TrackedLink } from "@/components/marketing/TrackedLink";
 import { Neighbourhood } from "@/components/Neighbourhood";
 import { guides, visits } from "../guide/entries";
 import type { Metadata } from "next";
@@ -345,50 +344,36 @@ function EnglishHome() {
     <article lang="en" className="english">
       <header className="en-welcome">
         <div className="container">
-          <div>
-            <p className="en-kicker">HAOFADA MOTOR STUDIO　/　TAIPEI</p>
+          <div className="en-intro">
             <h1>
-              Scooter repair
-              <br />
+              Scooter repair <br />
               in Tianmu
             </h1>
-            <p>
-              Choose a symptom in English. Show the mechanic a Chinese note that asks for a quote before work begins.
-            </p>
+            <p>Choose a symptom. Get a Chinese note for the mechanic.</p>
             <div className="button-row">
               <Link className="button button-call" href="/en/check">
                 Explain a problem →
               </Link>
-              <Link className="button" href="/en/contact">
-                Hours &amp; directions
+              <Link className="en-find" href="/en/contact">
+                Find the shop
               </Link>
-            </div>
-            <div className="en-quick">
-              <TrackedLink event="booking_click" href={shopInfo.telHref}>Call {shopInfo.phone}</TrackedLink>
-              <Link href="/en/trade">Buy or sell a scooter →</Link>
             </div>
           </div>
           <figure className="en-workshop">
             <WorkshopPreview />
-            <figcaption>
-              <span lang="zh-Hant">{shopInfo.nameCn}</span>
-              <a href={directionsUrl} target="_blank" rel="noreferrer">
-                Lane 8, Tianmu East Road ↗
-              </a>
-            </figcaption>
           </figure>
         </div>
       </header>
       <nav className="en-paths" aria-label="Scooter shopping">
         <div className="container">
           <Link href="/en/used-bikes">
-            <small>01 / USED</small>Check used inventory →
+            <small>01 / USED</small>Check inventory →
           </Link>
           <Link href="/en/trade?intent=sell">
-            <small>02 / SELL</small>Selling before a move? →
+            <small>02 / SELL</small>Before you move →
           </Link>
           <Link href="/en/new">
-            <small>03 / NEW</small>Compare new models →
+            <small>03 / NEW</small>Compare models →
           </Link>
         </div>
       </nav>

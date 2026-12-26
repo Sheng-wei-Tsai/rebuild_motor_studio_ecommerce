@@ -34,19 +34,35 @@
 .english .en-guide-steps {max-width:65ch;padding-left:1.5em;margin-block:24px}
 .en-guide-steps li {padding:14px 0;border-top:1px solid #bbb8ae}
 .english .en-hero>img {max-height:520px;object-fit:cover}
-.en-welcome {color:#15191e}
-.en-welcome .container {display:grid;align-items:center;grid-template-columns:1fr 1.06fr;gap:3%;padding-block:clamp(30px,3vw,50px)}
-.en-welcome .en-kicker {font:750 .8rem/1.45 var(--body);letter-spacing:.12em;color:#b10e2e}
-/* Keep the shop and its captions on the same surface as the headline. */
-.en-workshop {margin:0;min-width:0;container-type:inline-size}
-.mini-embed {position:relative}
+/* The masthead and this section fill the first screen, so the black shopping links start below the fold.
+   WorkshopPreview replaces the default masthead height with the measured one. */
+.en-welcome {color:#15191e;display:grid;min-height:calc(100vh - var(--masthead,var(--header)));min-height:calc(100svh - var(--masthead,var(--header)))}
+.en-welcome .container {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(16px,2.4vw,40px);padding-block:clamp(8px,1.6vh,18px)}
+.en-intro {align-self:center}
+.en-welcome h1 {font-size:clamp(2.5rem,min(6.6vw,15vh),6.3rem);margin:0 0 .22em}
+.en-welcome .en-intro p {margin:0;line-height:1.5;text-wrap:pretty}
+.en-welcome .button-row {align-items:center;gap:8px 24px;margin-top:clamp(14px,3vh,28px)}
+@media(max-width:900px){.en-welcome .button-row {column-gap:18px}.en-welcome .button {padding-inline:18px}}
+.en-find {display:inline-flex;align-items:center;min-height:48px;font-weight:650;text-underline-offset:5px}
+.en-find:hover {color:var(--sign-deep)}
+/* Keep the shop and its controls on the same surface as the headline. */
+.en-workshop {
+  display:grid;
+  margin:0 calc(-1 * clamp(0px,(100vw - 1320px)/2 - var(--gutter),22vh)) 0 0;
+  min-width:0;
+  container-type:inline-size;
+}
+/* The canvas takes whatever height the headline leaves. Its own pixel size must not feed back into the row. */
+.mini-embed {position:relative;display:grid;grid-template-rows:minmax(300px,1fr) 44px}
 .mini-embed :is(canvas,.mini-poster) {
   width:100%;
-  height:auto;
-  aspect-ratio:1.09;
+  height:100%;
+  contain:size;
   touch-action:pan-y pinch-zoom;
-  mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent);
+  mask-image:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent);
 }
+/* Same framing as the embedded camera, so the shop holds its size when the 3D view takes over. */
+.mini-embed .mini-poster,.mini-embed:not([data-state="ready"]) canvas {background-image:url(/island-embed.webp)}
 .mini-embed canvas:focus-visible {outline:2px solid var(--sign-deep);outline-offset:-2px}
 .mini-embed :is(.mini-controls,.mini-detail,.mini-status) {
   position:static;
@@ -56,7 +72,6 @@
   align-items:center;
   gap:clamp(2px,2cqw,16px);
   height:44px;
-  margin-top:max(-4cqw,-22px);
   background:none;
   border:0;
   padding:0;
@@ -89,53 +104,25 @@
 .mini-embed .mini-detail strong {font-weight:650;color:var(--ink)}
 .mini-embed .mini-detail button {text-decoration:underline;text-underline-offset:4px;text-decoration-color:#85898c}
 
-.en-workshop figcaption {
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:10px;
-  color:#565c62;
-  font-size:clamp(13px,3.9cqw,15px);
+/* Upright windows: one compact headline, then the shop across the full width. */
+@media(max-aspect-ratio:11/10),(max-width:560px){
+ .en-welcome .container {grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;gap:4px;padding-block:clamp(16px,2.6vh,30px) 6px}
+ .en-welcome h1 {font-size:clamp(1.9rem,(100vw - 2*var(--gutter))/9.2,6.4rem)}
+ .en-welcome h1 br {display:none}
+ .en-welcome .button-row {margin-top:14px}
+ .en-workshop {margin-inline:calc(-1*var(--gutter))}
 }
-.en-workshop figcaption span {font-weight:600;letter-spacing:.04em}
-.en-workshop figcaption span::after {content:"";display:inline-block;width:3px;height:3px;border-radius:50%;vertical-align:middle;margin-left:10px;background:currentColor}
-.en-workshop figcaption a {text-decoration:none}
-.en-workshop figcaption a:hover {color:var(--sign-deep);text-decoration:underline}
-.en-welcome .button:not(.button-call){--b:transparent;--c:var(--ink);box-shadow:inset 0 0 0 1px #777e83}
-.en-welcome .button:not(.button-call):hover {background:#171b200a}
-.en-quick {display:flex;flex-wrap:wrap;column-gap:22px;margin-top:14px}
-.en-quick a {display:flex;align-items:center;min-height:44px;font-weight:650}
-@media(max-width:760px){
- .en-welcome .container {grid-template-columns:1fr;gap:24px;padding-block:24px}
- .en-workshop {grid-row:1}
- .en-welcome h1 {margin:12px 0;font-size:clamp(3.3rem,12vw,5rem)}
- .en-welcome .button-row {margin-top:16px;gap:8px}
- .en-welcome .button-row a {width:100%;min-height:48px}
- .en-welcome .en-kicker {font-size:.69rem}
- .en-quick a {font-size:1rem}
-}
-.en-workshop figcaption a,.en-local-links a {display:flex;align-items:center;min-height:44px;text-underline-offset:4px}
+.en-local-links a {display:flex;align-items:center;min-height:44px;text-underline-offset:4px}
 .en-local-links {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 24px;border-bottom:1px solid #bbb8ae;margin-bottom:36px;padding-bottom:28px}
 .en-local-links h2 {grid-column:1/-1}
 .en-local-links a {font-weight:650;color:#9f1029}
 @media(max-width:760px){
  .en-local-links {grid-template-columns:1fr;gap:2px}
- .en-quick {column-gap:16px}
- .en-welcome .container {gap:18px}
- .mini-embed :is(canvas,.mini-poster) {aspect-ratio:1.22;max-height:380px}
 }
 @container (max-width:330px) {
  .mini-embed .mini-controls {gap:0}
  .mini-embed .mini-detail button {padding:0 8px}
  .mini-embed .mini-detail strong {display:none}
- .en-workshop figcaption {gap:6px}
- .en-workshop figcaption span::after {margin-left:6px}
-}
-@media(min-width:761px) and (max-width:1000px){
- .en-welcome h1 {font-size:6.6vw}
- .en-welcome .button-row a {width:100%}
- .en-quick {column-gap:10px}
- .en-quick a {font-size:.94rem}
 }
 @media(max-width:800px){
  .en-visit {gap:6px;padding-block:26px}
