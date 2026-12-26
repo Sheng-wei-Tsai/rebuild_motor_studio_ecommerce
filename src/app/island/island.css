@@ -1,13 +1,15 @@
-body:has(.miniature) > :not(.site-main) {
+body:has(.mini-full) > :not(.site-main) {
   display: none;
 }
-body:has(.miniature) {
+body:has(.mini-full) {
   overflow: hidden;
   background: #252529;
 }
-.miniature {
+.mini-full {
   position: fixed;
   inset: 0;
+}
+.miniature {
   background: radial-gradient(
     ellipse at 50% 58%,
     var(--sky, #58504e),
@@ -42,6 +44,7 @@ body:has(.miniature) {
 .miniature canvas:active {
   cursor: grabbing;
 }
+.mini-poster,
 .miniature:not([data-state="ready"]) canvas {
   background: url(/island.webp) center/contain no-repeat;
 }
@@ -174,6 +177,9 @@ body:has(.miniature) {
   min-height: 44px;
   font: 600 14px system-ui;
   cursor: pointer;
+}
+.mini-detail .mini-side {
+  margin: 0 6px 0 auto;
 }
 .mini-detail button:hover {
   background: #27242a;

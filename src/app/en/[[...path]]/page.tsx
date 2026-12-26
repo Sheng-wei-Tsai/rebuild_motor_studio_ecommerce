@@ -13,6 +13,7 @@ import { directionsUrl } from "@/lib/hours";
 import { englishPath, englishSections, type Section } from "@/lib/languages";
 import { casePhoto, shopPhotos } from "@/lib/photos";
 import { Visit } from "../Visit";
+import WorkshopPreview from "../WorkshopPreview";
 import "../english.css";
 
 type Props = {
@@ -368,11 +369,7 @@ function EnglishHome() {
             </div>
           </div>
           <figure className="en-workshop">
-            <ShopPhoto
-              photo={{ ...shopPhotos.lift, alt: "A mechanic servicing a scooter at Haofada in Tianmu" }}
-              sizes="(max-width:760px) 100vw, 45vw"
-              loading="eager"
-            />
+            <WorkshopPreview />
             <figcaption>
               <span lang="zh-Hant">{shopInfo.nameCn}</span>
               <a href={directionsUrl} target="_blank" rel="noreferrer">
