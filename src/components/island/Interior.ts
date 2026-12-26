@@ -1,5 +1,5 @@
 import * as T from "three";
-import { doorLineX, footplate, serviceLift } from "./ServiceBay";
+import { footplate, serviceLift } from "./ServiceBay";
 import type { Vec } from "./Scooter";
 
 // Eye offsets at the same 22 m orbit radius used by the street camera.
@@ -20,7 +20,9 @@ const black = 0x191e27,
 // The bench wall sits left of the glazed reception. Their shared corner carries
 // the column. Blinds and then the sliding door run along the side facing the workshop.
 const benchShift = -0.8;
-const corner = { x: doorLineX, z: 0.6 } as const;
+const corner = { x: 1.32, z: 0.6 } as const;
+const receptionFront = 2.72;
+const receptionRight = 3.36;
 
 type Instance = { name: string; color: number; matrix: T.Matrix4 };
 
@@ -398,8 +400,8 @@ function stairs(at: Place) {
 // between the workshop and the reception; its leaf slides towards the street.
 function partition(room: T.Group, at: Place) {
   const { x, z } = corner, rear = -2.44, head = 2.36;
-  // Continue from the column towards the street, ending just short of the lift.
-  const end = 1.55, middle = (z + end) / 2;
+  // Keep the black frame on the left edge of the wood all the way to the street.
+  const end = receptionFront, middle = (z + end) / 2;
   const door = { from: -0.88, to: -0.12 };
   const parked = z - 0.4,
     inside = x + 0.075;
@@ -408,7 +410,9 @@ function partition(room: T.Group, at: Place) {
   frame.box(black, x, head, middle, 0.06, 0.05, end - z);
   for (const b of [rear + 0.03, door.from, door.to, z]) frame.box(black, x, 1.57, b, 0.06, 3.14, 0.05);
   frame.box(black, x, head / 2, end, 0.06, head, 0.05);
-  for (const h of [0.23, head - 0.23]) frame.box(steel, x, h, z + 0.118, 0.072, 0.105, 0.05);
+  // Black operator rail and sensor on the street-facing stretch of glass.
+  frame.box(black, x + 0.02, head + 0.064, middle, 0.096, 0.1, end - z);
+  frame.box(charcoal, x - 0.028, head + 0.064, end - 0.46, 0.016, 0.053, 0.15);
   for (const h of [0.94, 1.18]) frame.box(steel, x + 0.032, h, end - 0.099, 0.064, 0.02, 0.022);
   frame.cyl(steel, x + 0.064, 1.06, end - 0.099, 0.026, 0.31, 0.026);
   for (const [a, b] of [
@@ -467,7 +471,7 @@ function partition(room: T.Group, at: Place) {
 function reception(at: Place) {
   const oak = 0xb98a5c;
 
-  const x = 1.92, z = 0.79;
+  const x = 2.07, z = 0.84;
   const yaw = Math.atan2(x - serviceLift.x, z - serviceLift.z);
   function atDesk(name: string, across: number, depth: number, height = 0.75, turn = 0) {
     return at(name, x + across * Math.cos(yaw) + depth * Math.sin(yaw), height,
@@ -510,7 +514,7 @@ function reception(at: Place) {
   phone.box(black, 0, 0.022, 0, 0.13, 0.044, 0.15);
   phone.box(charcoal, -0.045, 0.055, 0, 0.035, 0.03, 0.16);
 
-  const chair = atDesk("owner-chair", -0.075, 0.535, 0, Math.PI);
+  const chair = atDesk("owner-chair", -0.075, 0.405, 0, Math.PI);
   for (let i = 0; i < 5; i++) {
     const a = (i * Math.PI * 2) / 5;
     chair.bar(black, [0, 0.075, 0], [0.2 * Math.sin(a), 0.055, 0.2 * Math.cos(a)], 0.032);
@@ -522,7 +526,7 @@ function reception(at: Place) {
   chair.box(red, 0, 0.98, -0.166, 0.3, 0.035, 0.05, -0.1);
 
   // Local +Z is the seat front. Aim it inwards at the workstation.
-  const sofaX = 2.05, sofaZ = 2.22;
+  const sofaX = 2.05, sofaZ = 2.19;
   const sofa = at("sofa", sofaX, 0, sofaZ, Math.atan2(x - sofaX, z - sofaZ));
   for (const x of [-0.36, 0.36]) for (const z of [-0.17, 0.17]) sofa.cyl(steel, x, 0.06, z, 0.035, 0.12, 0.035);
   sofa.box(0x8d4a32, 0, 0.2, 0, 0.86, 0.16, 0.48);
@@ -555,7 +559,7 @@ function oil(at: Place, x: number, y: number, z: number, color: number, yaw = 0)
 }
 function stockroom(room: T.Group, at: Place) {
   // Face the bins towards the owner's back. Rotate the crates and carton label with the bays.
-  const centre = 2.91, z = -0.06, yaw = -0.99;
+  const centre = receptionRight - 0.235, z = 0.33, yaw = -half;
   const rack = at("parts-rack", centre, 0, z, yaw);
   const binX = centre - 0.245 * Math.cos(yaw), binZ = z + 0.245 * Math.sin(yaw);
   const levels = [0.082, 0.57, 1.058, 1.546, 2.034];
@@ -599,7 +603,7 @@ function stockroom(room: T.Group, at: Place) {
   }
 }
 function serviceEquipment(at: Place) {
-  const tire = at("tyre-changer", -2.5, 0, 1.3, 0.42);
+  const tire = at("tyre-changer", -2.77, 0, 1.2, 0.42);
   tire.box(red, 0, 0.367, 0, 0.625, 0.734, 0.576);
   tire.box(charcoal, 0, 0.394, 0.291, 0.55, 0.502, 0.028);
   for (let i = -1; i <= 1; i++) tire.box(steel, i * 0.159, 0.093, 0.323, 0.084, 0.043, 0.122);
@@ -700,12 +704,12 @@ function windowDisplay(at: Place) {
     const d = 0.239 - 0.021 * i;
     cone.cyl(i === 5 || i === 6 ? white : red, 0, 0.087 + i * 0.062, 0, d, 0.062, d);
   }
-  const stool = at("stool", -1.97, 0, 2.3);
+  const stool = at("stool", -2.55, 0, 2.21);
   stool.cyl(black, 0, 0.723, 0, 0.396, 0.072, 0.396);
   stool.ring(black, 0, 0.241, 0, 0.342, 0.342, 0.342, half);
   for (const x of [-1, 1])
     for (const z of [-1, 1]) stool.bar(black, [x * 0.14, 0, z * 0.14], [x * 0.097, 0.701, z * 0.097], 0.024);
-  crate(at, -2.47, 0, 2.16, black, 0.491);
+  crate(at, -2.72, 0, 1.85, black, 0.491);
   // Stand the spare on the workshop side of the glass.
   const loose = at("spare", 1.205, 0, 1.13, half);
   loose.tire(rubber, 0, 0.255, 0, 1, 1, 1);
@@ -756,12 +760,12 @@ function floor(room: T.Group, at: Place) {
   ctx.fillRect(0, 0, 512, 512);
   for (const [x, z, r] of [
     [-0.28, -0.67, 0.66],
-    [-2.5, 1.3, 0.73],
+    [-2.77, 1.2, 0.73],
     [-2.22, 0.36, 0.6],
     [-3.05, 0.62, 0.3],
-    [-1.97, 2.3, 0.36],
-    [-2.47, 2.16, 0.44],
-    [2.05, 2.22, 0.5],
+    [-2.55, 2.21, 0.36],
+    [-2.72, 1.85, 0.44],
+    [2.05, 2.19, 0.5],
     [2.88, 1.76, 0.3],
     [1.55, 1.61, 0.27],
     [corner.x, corner.z, 0.33],
@@ -774,8 +778,8 @@ function floor(room: T.Group, at: Place) {
     [-2.76, -1.6, 0.8],
     [-2.76, -0.6, 0.8],
     [2.3, -1.9, 1.2],
-    [1.92, 0.79, 0.8],
-    [2.42, 0.52, 0.42],
+    [2.07, 0.84, 0.8],
+    [2.47, 0.73, 0.42],
   ]) {
     const u = 256 + x * 64,
       v = 256 + z * 64;
@@ -802,10 +806,10 @@ function floor(room: T.Group, at: Place) {
   // Extend the reception floor to the curved storefront, stopping at the service bay.
   const reception = new T.Shape();
   reception.moveTo(corner.x + 0.03, 1.85);
-  reception.lineTo(3.36, 1.85);
-  reception.lineTo(3.36, -0.91);
+  reception.lineTo(receptionRight, 1.85);
+  reception.lineTo(receptionRight, -0.91);
   reception.absarc(1.55, -0.91, 1.81, 0, -half, true);
-  reception.lineTo(corner.x + 0.03, -2.72);
+  reception.lineTo(corner.x + 0.03, -receptionFront);
   reception.closePath();
   const wood = new T.Mesh(
     new T.ExtrudeGeometry(reception, { depth: 0.009, bevelEnabled: false }),
@@ -834,8 +838,9 @@ function floor(room: T.Group, at: Place) {
       b = end;
     }
   }
-  concrete.box(rubber, serviceLift.x - 0.4, 0.005, serviceLift.z, 3.104, 0.006, 0.886);
-  concrete.box(rubber, -0.636, 0.005, 1.261, 3.145, 0.006, 0.695);
+  // The installed mat extends beyond the ramp toe and both long edges of the deck.
+  at("lift-mat", -0.24, 0, 2.05).box(rubber, 0, 0.005, 0, 3.04, 0.006, 1.06);
+  concrete.box(rubber, -0.636, 0.005, 1.217, 3.145, 0.006, 0.606);
   const lift = at("lift", serviceLift.x, 0, serviceLift.z);
   for (const z of [-0.3, 0.3]) {
     lift.box(black, 0, 0.033, z, 2.12, 0.05, 0.108);
@@ -848,11 +853,13 @@ function floor(room: T.Group, at: Place) {
   lift.box(black, 0, 0.24, 0, serviceLift.width, 0.08, 0.84);
   lift.box(0x606876, 0, 0.29, 0, serviceLift.width - 0.004, 0.02, 0.833);
   lift.box(red, 0, 0.234, 0.418, 2.13, 0.027, 0.004);
-  // With a scooter on the lift the loading ramp parks in the slot under the deck.
-  const slope = at("ramp", doorLineX - 0.224, 0, serviceLift.z);
-  slope.box(charcoal, 0, 0.147, 0, 0.42, 0.025, 0.49);
-  slope.box(steel, 0.21, 0.153, 0, 0.026, 0.04, 0.51);
-  for (const side of [-1, 1]) slope.box(steel, 0, 0.117, side * 0.24, 0.41, 0.036, 0.021);
+  const slope = at("ramp", serviceLift.x + serviceLift.width / 2 + 0.241, 0, serviceLift.z, Math.PI);
+  slope.box(charcoal, 0, 0.151, 0, 0.553, 0.024, 0.79, 0, 0, 0.518);
+  for (let i = -3; i <= 3; i++)
+    for (let j = -4; j <= 4; j++) {
+      const x = i * 0.061;
+      slope.box(steel, x, 0.167 + x * 0.57, j * 0.08, 0.053, 0.009, 0.014, 0, j % 2 ? 0.52 : -0.52, 0.518);
+    }
   for (let i = -10; i <= 10; i++)
     for (let j = -3; j <= 3; j++) {
       lift.box(steel, i * 0.104, 0.299, j * 0.104, 0.065, 0.002, 0.015, 0, (i + j) % 2 ? 0.59 : -0.59);
