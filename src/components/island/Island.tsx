@@ -2,13 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { clockText, conditions, type Observation } from "./weather";
+import { interiorView } from "./Interior";
 import { embeddedFrame, miniBay, workshop, workshopLayers } from "./Workshop";
 
 const views = ["全景", "正面", "看店長", "Mini"];
 const englishViews = ["360°", "Front", "Mechanic", "Mini"];
 // Along +Z with a slight yaw into the lane, matching the parked car.
 const carYaw = miniBay.yaw;
-const angles = [0.58, 0, -0.145, carYaw + 0.94];
+const angles = [0.58, 0, interiorView.yaw, carYaw + 0.94];
 export default function Island({ embedded = false }: { embedded?: boolean }) {
   const [status, report] = useState("");
   const ref = useRef<HTMLCanvasElement>(null);
@@ -157,9 +158,9 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
 
         // Cut between isolated subjects. Keep the smooth orbit within a subject.
         const layer =
-          embedded && car
+          car
             ? workshopLayers.mini
-            : embedded && target
+            : target
               ? workshopLayers.mechanic
               : workshopLayers.street;
         const switchLayer = !camera.layers.isEnabled(layer);
@@ -186,25 +187,25 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
             (embedded ? embeddedFrame.width : 15.4) / ratio,
           ) *
             (1 - zoom - mini) +
-          Math.max(embedded ? 3.4 : 4.18, (embedded ? 5.68 : 5.32) / ratio) *
+          Math.max(embedded ? 5.3 : 6.03, 8.65 / ratio) *
             zoom +
           Math.max(3.08, 3.98 / ratio) * (mini - nose) +
           Math.max(embedded ? 2.2 : 2.12, 2.04 / ratio) * nose;
         const y =
             4.72 -
-            (embedded ? 3.77 : 3.42) * zoom -
+            3.22 * zoom -
             (embedded ? 3.81 : 3.9) * mini -
             0.16 * nose -
             0.13 * profile,
           z =
-            0.5 +
-            1.53 * zoom -
+            0.5 -
+            0.5 * zoom -
             (0.5 - miniBay.z) * mini +
             1.19 * Math.cos(carYaw) * nose,
           x =
             miniBay.x * mini +
-            1.19 * Math.sin(carYaw) * nose -
-            (embedded ? 0.6 * zoom : 0);
+            1.19 * Math.sin(carYaw) * nose +
+            0.18 * zoom;
         camera.left = (-span * ratio) / 2;
         camera.right = -camera.left;
         const lift = embedded ? embeddedFrame.lift * (1 - zoom - mini) : 0;
@@ -212,7 +213,7 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
         camera.bottom = lift - span / 2;
         camera.position.set(
           x + Math.sin(angle) * 22,
-          y + 7.46 - 1.24 * zoom - 3.95 * mini - 1.84 * nose - 3.51 * profile,
+          y + 7.46 - (7.46 - interiorView.rise) * zoom - 3.95 * mini - 1.84 * nose - 3.51 * profile,
           z + Math.cos(angle) * 22,
         );
         camera.lookAt(x, y, z);
@@ -260,7 +261,7 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
     setFront(close);
     c.view = index;
     c.front = close;
-    const angle = embedded && index === 2 ? 0.48 : angles[index];
+    const angle = angles[index];
     const delta =
       (close ? carYaw : side ? carYaw + Math.PI / 2 : angle) - c.angle;
     c.angle += Math.atan2(Math.sin(delta), Math.cos(delta));
