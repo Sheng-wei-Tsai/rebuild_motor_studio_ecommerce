@@ -10,9 +10,8 @@ body:has(.miniature) {
   inset: 0;
   background: radial-gradient(
     ellipse at 50% 58%,
-    #58504e,
-    #383639 54%,
-    #202124
+    var(--sky, #58504e),
+    var(--edge, #202124)
   );
   color: #fff3e5;
   isolation: isolate;
@@ -94,6 +93,61 @@ body:has(.miniature) {
     0 1px 5px #191518,
     0 1px 16px #18131d;
 }
-.miniature:has(.mini-controls button:nth-child(3)[aria-pressed="true"]) h1 {
+.miniature:has(.mini-controls button:nth-of-type(3)[aria-pressed="true"]) h1 {
   display: none;
+}
+.miniature .station {
+  position: absolute;
+  right: 5%;
+  top: max(23px, env(safe-area-inset-top));
+  color: #fff6ed;
+  text-align: right;
+  font: 600 14px/2 system-ui;
+  text-decoration: none;
+  text-shadow: 0 1px 8px #111827;
+}
+.miniature .station small {
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.miniature:has(
+    .mini-controls
+      button:is(:nth-of-type(3), :nth-of-type(4))[aria-pressed="true"]
+  )
+  :is(h1, .station) {
+  display: none;
+}
+@media (max-width: 500px) {
+  .mini-controls button {
+    padding: 0 10px;
+  }
+  .miniature h1 {
+    font-size: 17px;
+  }
+  .miniature .station {
+    font-size: 12px;
+  }
+  .miniature small,
+  .miniature .station small {
+    font-size: 10px;
+  }
+}
+@media (max-height: 700px) {
+  .miniature .station {
+    top: 8px;
+  }
+}
+.mini-controls .orbit-hint {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(100% + 8px);
+  color: #f3eded;
+  text-shadow: 0 1px 5px #141721;
+  pointer-events: none;
+}
+@media (min-aspect-ratio: 3/4), (max-height: 610px) {
+  .mini-controls .orbit-hint {
+    display: none;
+  }
 }
