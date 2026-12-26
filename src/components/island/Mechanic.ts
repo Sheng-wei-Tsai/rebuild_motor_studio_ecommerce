@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ball, Kit, loft, sample, rbox, skin, tube, type Station, type Vec } from "./Scooter";
 import { makeHead, mechanicSkin } from "./MechanicHead";
+import { footplate, serviceLift } from "./ServiceBay";
 import { makeToolChest } from "./ToolChest";
 
 export const mechanicPeriod = 30;
@@ -9,8 +10,6 @@ const HALF_PI = Math.PI / 2;
 const THIGH = 0.41;
 const SHIN = 0.39;
 const ANKLE = 0.07;
-// The existing steel entry plate is shared by the street and cutaway.
-export const footplate = { x: 0, y: 0.005, z: 3.15, width: 1.9, height: 0.06, depth: 0.97, pitch: 0.045 };
 function plateHeight(z: number) {
   return (
     footplate.y +
@@ -33,29 +32,30 @@ const wrap = (t: number) => THREE.MathUtils.euclideanModulo(t, mechanicPeriod);
 // Alternating footprints, specified by stance centre and facing in quarter turns.
 // The exhaust is on +Z. Round the rear of the lift through the gap to the red bike.
 type Step = [time: number, foot: number, x: number, z: number, turns: number, torsoTurns?: number];
+const bayX = serviceLift.x;
 const steps: Step[] = [
   [9.98, LEFT, -1.27, -0.91, -0.92],
   [10.28, RIGHT, -1.34, -0.79, -0.15],
   [10.58, LEFT, -1.23, -0.35, 0],
-  [10.88, RIGHT, -1.22, 0.21, 0],
-  [11.18, LEFT, -1.19, 0.78, 0],
-  [11.48, RIGHT, -1.16, 1.34, 0],
-  [11.78, LEFT, -1.12, 1.91, 0],
-  [12.08, RIGHT, -1.12, 2.4, 0.05],
-  [12.4, LEFT, -0.82, 2.87, 0.89],
-  [12.8, RIGHT, -0.68, 3.01, 0.95],
-  [13.2, LEFT, -0.31, 2.91, 1.1],
-  [13.6, RIGHT, -0.12, 2.91, 1.7],
-  [14, LEFT, -0.14, 2.94, 2.22, 2],
-  [14.4, RIGHT, -0.1, 2.86, 1.78, 2],
-  [22.6, RIGHT, -0.035, 2.98, 2.57],
-  [23, LEFT, -0.38, 2.9, 3],
-  [23.4, RIGHT, -0.64, 2.87, 3],
-  [23.8, LEFT, -1.08, 2.89, 2.37],
-  [24.2, RIGHT, -1.12, 2.19, 2],
-  [24.55, LEFT, -1.15, 1.62, 2],
-  [24.85, RIGHT, -1.17, 1.07, 2],
-  [25.15, LEFT, -1.2, 0.5, 2],
+  [10.88, RIGHT, -1.28, 0.21, 0],
+  [11.18, LEFT, -1.39, 0.78, 0],
+  [11.48, RIGHT, bayX - 1.66, 1.34, 0],
+  [11.78, LEFT, bayX - 1.62, 1.91, 0],
+  [12.08, RIGHT, bayX - 1.62, 2.4, 0.05],
+  [12.4, LEFT, bayX - 1.32, 2.87, 0.89],
+  [12.8, RIGHT, bayX - 1.18, 3.01, 0.95],
+  [13.2, LEFT, bayX - 0.81, 2.91, 1.1],
+  [13.6, RIGHT, bayX - 0.62, 2.91, 1.7],
+  [14, LEFT, bayX - 0.64, 2.94, 2.22, 2],
+  [14.4, RIGHT, bayX - 0.6, 2.86, 1.78, 2],
+  [22.6, RIGHT, bayX - 0.535, 2.98, 2.57],
+  [23, LEFT, bayX - 0.88, 2.9, 3],
+  [23.4, RIGHT, bayX - 1.14, 2.87, 3],
+  [23.8, LEFT, bayX - 1.58, 2.89, 2.37],
+  [24.2, RIGHT, bayX - 1.62, 2.19, 2],
+  [24.55, LEFT, bayX - 1.65, 1.62, 2],
+  [24.85, RIGHT, -1.45, 1.07, 2],
+  [25.15, LEFT, -1.34, 0.5, 2],
   [25.45, RIGHT, -1.25, -0.07, 2],
   [25.75, LEFT, -1.32, -0.64, 2],
   [26.05, RIGHT, -1.34, -1.23, 2],
@@ -668,7 +668,7 @@ export function makeMechanic() {
 
   const station = makeToolChest();
   // The heat shield on the service scooter ends at z=2.259.
-  const bolt = new THREE.Vector3(-0.128, 0.503, 2.267);
+  const bolt = new THREE.Vector3(bayX - 0.628, serviceLift.y + 0.203, serviceLift.z + 0.217);
   const fastener = bone(
     "exhaust-bolt",
     new Kit<Cloth>().add(
@@ -835,8 +835,8 @@ export function makeMechanic() {
         local(station.clasp);
         goal.y += 0.12 * Math.sin(lid * Math.PI);
         target.lerp(goal, lid);
-        target.lerp(local(goal.set(-0.324, 0.429, 2.244)), brace);
-        goal.set(-0.23, 1.152 + 0.21 * Math.sin(inspect * Math.PI), 2.123);
+        target.lerp(local(goal.set(bayX - 0.824, 0.429, 2.244)), brace);
+        goal.set(bayX - 0.73, 1.152 + 0.21 * Math.sin(inspect * Math.PI), 2.123);
         target.lerp(local(goal), inspect);
       } else {
         goal.set(
