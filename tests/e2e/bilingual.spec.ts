@@ -217,3 +217,25 @@ test("workshop controls reset by keyboard and maintenance opens the visit sheet"
   await expect(page).toHaveURL(/\/en\/booking\?service=maintenance$/);
   await expect(page.locator(".mechanic-note")).toContainText("保養");
 });
+
+test("Chinese booking uses the English calendar style and opens the Chinese page", async ({ page }) => {
+  const visit = page.locator(".site-nav .nav-book");
+  const style = () => visit.evaluate((link) => {
+    const { backgroundColor, color, boxShadow, fontSize, gap, minHeight } = getComputedStyle(link);
+    return { backgroundColor, color, boxShadow, fontSize, gap, minHeight };
+  });
+  await page.goto("/en");
+  const english = await style();
+  await page.goto("/");
+  await expect(visit).toHaveText("預約進廠");
+  await expect(visit.locator('svg[aria-hidden="true"]')).toBeVisible();
+  expect(await style()).toEqual(english);
+  await page.locator(".locale-link").focus();
+  await page.keyboard.press("Tab");
+  await expect(visit).toBeFocused();
+  await expect(visit).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/booking$/);
+  await expect(visit).toHaveAttribute("aria-current", "page");
+  await expect(visit).toHaveCSS("text-decoration-line", "underline");
+});

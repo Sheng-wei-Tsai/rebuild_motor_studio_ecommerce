@@ -130,27 +130,27 @@ img,svg {max-width:100%}
 .sign-link img {display:block;width:54px;height:auto;filter:drop-shadow(0 0 9px #fff5e045)}
 .site-nav {display:flex;align-items:center;flex:1;justify-content:flex-end;gap:6px}
 .site-nav a {text-decoration:none}
-.nav-book {position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 15px;border-radius:3px;background:var(--chalk);color:var(--ink);font-family:var(--body);font-weight:700;font-size:1rem;letter-spacing:.02em;box-shadow:inset 0 -2px 0 #00000026}
-.nav-book:hover {background:var(--enamel-deep)}
-/* Keep the English visit link aligned with the menu without shrinking its hit area. */
-.nav-book:lang(en) {
-  background:transparent;
+.nav-book {
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  font-family:var(--body);
+  font-weight:700;
+  font-size:1rem;
+  letter-spacing:.02em;
   color:inherit;
-  box-shadow:none;
   gap:7px;
   white-space:nowrap;
   padding-inline:8px;
 }
-.nav-book:lang(en):is(:hover,[aria-current]) {
+.nav-book:is(:hover,[aria-current]) {
   text-decoration:underline;
   text-decoration-color:#ff6379;
   text-underline-offset:6px;
   text-decoration-thickness:2px;
 }
-.nav-book:lang(en):focus-visible {outline:2px solid currentColor;outline-offset:-4px;border-radius:8px}
-@media (min-width:1060px) {
-  .nav-book:lang(en) {font-size:1.0625rem}
-}
+.nav-book:focus-visible {outline:2px solid currentColor;outline-offset:-4px;border-radius:8px}
 .nav-toggle,.nav-more-toggle {min-height:44px;min-width:52px;padding:0 8px;border:0;background:none;color:inherit;font-family:var(--body);font-weight:700;font-size:1rem;letter-spacing:.02em;cursor:pointer}
 .nav-links a {display:flex;align-items:center}
 /* The menu is the drawer behind that front: it slides down and its own pull ends up at the bottom.
@@ -172,7 +172,6 @@ img,svg {max-width:100%}
 @media (max-width:374px) {
   .sign-link {gap:8px;font-size:1.25rem}
   .sign-link img {width:46px}
-  .nav-book {padding:0 11px}
   .shop-band .container {gap:8px}
   .shop-band ul {font-size:.78125rem;letter-spacing:-.01em}
   .shop-band a {font-size:1.3125rem}
@@ -192,7 +191,7 @@ img,svg {max-width:100%}
   .nav-main a:hover::after,.nav-more-toggle:hover::after {opacity:.55}
   .nav-sheet .nav-main a[aria-current] {box-shadow:none}
   .nav-main a[aria-current]::after {background:var(--sign);opacity:1}
-  .nav-book {min-height:48px;padding:0 20px;font-size:1.4375rem}
+  .nav-book {min-height:48px;font-size:1.0625rem}
   .site-header {overflow-x:clip}
   .nav-more {position:absolute;inset:100% calc(50% - 50vw) auto;z-index:-3;display:grid;grid-template-columns:repeat(5,1fr);padding:26px max(var(--gutter),(100vw - 1320px)/2) 44px;visibility:hidden;transform:translateY(-101%);clip-path:inset(101% 0 -60px);background:var(--pull) 0 100%/100% 15px no-repeat,linear-gradient(#08090a,#191b1d);box-shadow:0 24px 40px #0009}
   .nav-more[data-open=false] {transition:transform .5s var(--glide),clip-path .5s var(--glide),visibility 0s .5s}
@@ -261,7 +260,7 @@ img,svg {max-width:100%}
   .site-header-inner {gap:4px}
   .sign-link span {display:none}
   .site-nav {gap:3px}
-  .nav-book,.nav-toggle,.site-nav .locale-link {padding-inline:7px;font-size:.94rem;white-space:nowrap}
+  .nav-toggle,.site-nav .locale-link {padding-inline:7px;font-size:.94rem;white-space:nowrap}
   .nav-toggle {min-width:42px}
   .shop-band:lang(en) .container {gap:4px;flex-wrap:wrap}
   .shop-band:lang(en) ul {font-size:.75rem}
@@ -269,6 +268,5 @@ img,svg {max-width:100%}
 }
 @media(min-width:1060px) and (max-width:1220px) {
   .site-header-inner,.site-nav,.nav-links,.nav-main {gap:14px}
-  .nav-book {padding-inline:12px;font-size:1.125rem}
   .sign-link {font-size:1.5rem}
 }

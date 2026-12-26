@@ -43,6 +43,7 @@ const more = [
 export function NavClient() {
   const pathname = usePathname();
   const en = isEnglish(pathname);
+  const bookingHref = en ? "/en/booking" : "/booking";
 
   // One flag: the whole menu on phones, the "更多" list on wide screens.
   // Undefined until first used, so the closing motion only follows a real opening.
@@ -107,17 +108,15 @@ export function NavClient() {
       </Suspense>
       <SiteLink
         className="nav-book"
-        href={en ? "/en/booking" : "/booking"}
-        aria-current={pathname === "/en/booking" ? "page" : undefined}
+        href={bookingHref}
+        aria-current={pathname === bookingHref ? "page" : undefined}
         onClick={close}
       >
-        {en && (
-          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="2" y="4" width="16" height="14" rx="2.5" />
-            <path d="M6 2v4m8-4v4M2 8.5h16" />
-            <path d="m7 13 2 2 4-4" stroke="#ff6379" strokeWidth="2" />
-          </svg>
-        )}
+        <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="2" y="4" width="16" height="14" rx="2.5" />
+          <path d="M6 2v4m8-4v4M2 8.5h16" />
+          <path d="m7 13 2 2 4-4" stroke="#ff6379" strokeWidth="2" />
+        </svg>
         {en ? "Plan a visit" : "預約進廠"}
       </SiteLink>
       <button
