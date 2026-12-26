@@ -31,17 +31,50 @@ it("can seek independently and approaches the first frame without a turn or cut"
   expect(sample(mechanicPeriod)).toEqual(start);
 });
 
-it("keeps the supporting forefoot planted through steps, turns and the heel raise", () => {
-  const toes = () => boots.map((b) => b.localToWorld(new Vector3(0, -0.07, 0.184)));
+it("plants at least one supporting shoe throughout the walk and turns", () => {
+  const toes = () => boots.map((b) => b.localToWorld(new Vector3(0, -0.07, 0.15)));
   pose(0);
   let prev = toes();
   for (let frame = 1; frame <= mechanicPeriod * 60; frame++) {
     pose(frame / 60);
     const now = toes();
-    const planted = now.some((v, i) => Math.abs(v.y) < 1e-6 && v.distanceTo(prev[i]) < 1e-6);
+    const planted = now.some((v, i) => v.distanceTo(prev[i]) < 1e-6 && Math.abs(clearance(v)) < 1e-6);
     expect(planted, "frame " + frame).toBe(true);
     expect(now[0].distanceTo(now[1])).toBeGreaterThan(0.1);
     prev = now;
+  }
+});
+
+// Independent shop dimensions, including the inclined entrance plate.
+function clearance(p: Vector3) {
+  if (Math.abs(p.x) > 0.95 || p.z < 2.667 || p.z > 3.635) return p.y;
+  return (p.y - 0.005) * Math.cos(0.045) + (p.z - 3.15) * Math.sin(0.045) - 0.03;
+}
+
+it("rests both actual heels and forefeet on the ramp during descent, repair and rise", () => {
+  const point = new Vector3();
+  pose(14.8);
+  const planted = boots.map((boot) => boot.matrixWorld.clone());
+  for (let frame = 888; frame <= 1356; frame++) {
+    pose(frame / 60);
+    boots.forEach((boot, i) => {
+      const mesh = boot.children[0] as Mesh;
+      const positions = mesh.geometry.attributes.position;
+      let heel = Infinity,
+        forefoot = Infinity;
+      for (let n = 0; n < positions.count; n++) {
+        if (positions.getY(n) > -0.06) continue;
+        point.fromBufferAttribute(positions, n).applyMatrix4(mesh.matrixWorld);
+        const gap = clearance(point);
+        if (gap < -0.0001) throw new Error("Sole below plate at frame " + frame);
+        if (positions.getZ(n) < -0.04) heel = Math.min(heel, gap);
+        if (positions.getZ(n) > 0.1) forefoot = Math.min(forefoot, gap);
+      }
+      expect(Math.max(heel, forefoot)).toBeLessThan(0.0001);
+      expect(
+        boot.matrixWorld.elements.every((value, n) => Math.abs(value - planted[i].elements[n]) < 1e-9),
+      ).toBe(true);
+    });
   }
 });
 
