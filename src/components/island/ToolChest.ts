@@ -4,8 +4,8 @@ import { assemble, Kit, rbox, tube, type Vec } from "./Scooter";
 // All dimensions in shop metres. Moving parts use their own hinge / rail frame.
 const hinge = new T.Vector3(-2.68, 1.135, 1.2);
 const latch = new T.Vector3(0.338, 0.019, 0.18);
-const pull = new T.Vector3(-2.306, 0.81, 1.38);
-const bed = new T.Vector3(-2.47, 0.819, 1.02);
+const pull = new T.Vector3(-2.306, 0.81, 1.49);
+const bed = new T.Vector3(-2.47, 0.819, 1.24);
 const axis = new T.Vector3(0, 0, 1);
 
 export function makeToolChest() {
@@ -36,32 +36,17 @@ export function makeToolChest() {
     k.add(m, new T.CylinderGeometry(radius, radius, length, 14), at, rotation);
   }
 
-  // Recessed kick plate, full extension rails, two stacks of drawer fronts.
-  box(cabinet, "black", [-2.74, 0.055, 1.12], [0.65, 0.11, 1.44]);
-  box(cabinet, "black", [-2.745, 0.407, 1.12], [0.74, 0.63, 1.59], 0.018);
-  box(cabinet, "black", [-2.99, 0.815, 1.12], [0.25, 0.2, 1.59]);
-  box(cabinet, "steel", [-2.72, 0.927, 1.12], [0.82, 0.055, 1.64], 0.009);
-  for (const z of [0.338, 1.902]) box(cabinet, "black", [-2.74, 0.812, z], [0.75, 0.2, 0.026]);
-  for (const [z, w] of [
-    [0.54, 0.36],
-    [1.32, 1.16],
-  ]) {
-    for (let i = 0; i < 6; i++) {
-      const moving = i === 5 && w > 1;
-      const k = moving ? tray : cabinet;
-      const y = 0.202 + i * 0.12;
-      box(k, "black", [-2.38, moving ? y - 0.017 : y, z], [0.03, moving ? 0.081 : 0.115, w], 0.005);
-      box(k, "steel", [-2.34, y + 0.008, z], [0.046, 0.018, w - 0.048], 0.004);
-    }
-    box(cabinet, "black", [-2.36, 0.122, z], [0.03, 0.047, w]);
-  }
-  for (const z of [0.753, 1.887]) {
+  // The worktop and cabinet shell are in Interior.ts. The drawer runs
+  // inside the top slot of the left bank, facing the workshop floor.
+  box(tray, "black", [-2.38, 0.785, 1.64], [0.03, 0.081, 1.46], 0.005);
+  box(tray, "steel", [-2.34, 0.81, 1.64], [0.046, 0.018, 1.41], 0.004);
+  for (const z of [0.92, 2.36]) {
     box(cabinet, "steel", [-2.62, 0.782, z], [0.52, 0.035, 0.014]);
     box(tray, "black", [-2.6, 0.784, z], [0.46, 0.09, 0.012]);
     box(tray, "steel", [-2.59, 0.792, z], [0.45, 0.019, 0.017]);
   }
-  box(tray, "lining", [-2.608, 0.752, 1.32], [0.47, 0.027, 1.12]);
-  box(tray, "black", [-2.84, 0.785, 1.32], [0.014, 0.09, 1.12]);
+  box(tray, "lining", [-2.608, 0.752, 1.64], [0.47, 0.027, 1.43]);
+  box(tray, "black", [-2.84, 0.785, 1.64], [0.014, 0.09, 1.43]);
 
   // Portable chest, open top, cantilever lip, recessed panel and carry handle.
   box(cabinet, "red", [-2.53, 0.986, 1.2], [0.31, 0.063, 0.72], 0.012);
@@ -132,42 +117,18 @@ export function makeToolChest() {
     );
   }
   for (const x of [-2.6, -2.52, -2.44]) spanner(cabinet, x, 1.101, 1.01);
-  for (const x of [-2.445, -2.385]) spanner(tray, x, 0.775, 1.57);
+  for (const x of [-2.445, -2.385]) spanner(tray, x, 0.775, 1.87);
 
-  // Yellow meter, aerosols and cordless drill from the owner's bench.
-  box(cabinet, "gold", [-2.64, 1.057, 0.71], [0.067, 0.205, 0.135], 0.012);
-  box(cabinet, "black", [-2.604, 1.11, 0.71], [0.009, 0.067, 0.11]);
-  cylinder(cabinet, "lining", [-2.6, 1.017, 0.71], 0.034, 0.024, [0, 0, Math.PI / 2]);
-  for (const z of [1.66, 1.79]) {
-    cylinder(cabinet, "steel", [-2.51, 1.067, z], 0.044, 0.225);
-    cylinder(cabinet, "red", [-2.51, 1.122, z], 0.045, 0.035);
-    cylinder(cabinet, "black", [-2.51, 1.19, z], 0.02, 0.023);
-  }
-  box(cabinet, "black", [-2.64, 0.987, 0.49], [0.113, 0.065, 0.152], 0.012);
-  box(cabinet, "red", [-2.64, 1.078, 0.49], [0.067, 0.135, 0.062], 0.013);
-  for (const [z, r, length, m] of [
-    [0.465, 0.055, 0.144, "black"],
-    [0.55, 0.05, 0.04, "red"],
-    [0.595, 0.029, 0.058, "steel"],
-  ] as const)
-    cylinder(cabinet, m, [-2.64, 1.176, z], r, length, [Math.PI / 2, 0, 0]);
-
-  // Secondary parts drawers and the small screen behind the red chest.
-  box(cabinet, "black", [-2.93, 1.194, 0.606], [0.284, 0.479, 0.526], 0.012);
-  for (let i = 0; i < 6; i++) {
-    const y = 1.002 + 0.074 * i;
-    box(cabinet, "red", [-2.781, y, 0.606], [0.023, 0.067, 0.481], 0.004);
-    box(cabinet, "steel", [-2.764, y + 0.015, 0.606], [0.014, 0.012, 0.434]);
-    box(cabinet, "black", [-2.766, y - 0.012, 0.606], [0.008, 0.024, 0.11]);
-  }
-  box(cabinet, "black", [-2.946, 1.49, 0.624], [0.047, 0.146, 0.086]);
-  box(cabinet, "black", [-2.93, 1.681, 0.624], [0.058, 0.344, 0.574], 0.011);
-  box(cabinet, "lining", [-2.897, 1.681, 0.624], [0.009, 0.31, 0.544]);
-  box(cabinet, "steel", [-2.891, 1.777, 0.72], [0.004, 0.016, 0.276]);
-  for (let i = 0; i < 4; i++)
-    box(cabinet, i === 1 ? "gold" : "black", [-2.891, 1.715 - i * 0.039, 0.65], [0.004, 0.021, 0.416]);
   const root = assemble(cabinet.bake(), materials);
   root.name = "tool-chest";
+  // Remap the +X-facing model to the rear bench. The chest base now
+  // rests at (-1.32, 1.04, -1.87). Use the same frame for the hand targets.
+  root.rotation.y = -Math.PI / 2;
+  root.scale.z = 0.7;
+  const base = new T.Box3().setFromObject(root.getObjectByName("red")!, true);
+  root.position.set(-0.48, 1.04 - base.min.y, 0.66);
+  root.updateMatrix();
+  const toShop = (p: T.Vector3) => p.applyMatrix4(root.matrix);
   const lid = assemble(cover.bake(), materials),
     drawer = assemble(tray.bake(), materials);
   lid.name = "lid";
@@ -203,9 +164,9 @@ export function makeToolChest() {
   function pose(open: number, extension: number) {
     lid.rotation.z = 1.49 * open;
     drawer.position.x = 0.228 * extension;
-    clasp.copy(latch).applyAxisAngle(axis, lid.rotation.z).add(hinge);
-    handle.copy(pull).add(drawer.position);
-    socket.copy(bed).add(drawer.position);
+    toShop(clasp.copy(latch).applyAxisAngle(axis, lid.rotation.z).add(hinge));
+    toShop(handle.copy(pull).add(drawer.position));
+    toShop(socket.copy(bed).add(drawer.position));
   }
-  return { root, pose, clasp, handle, socket };
+  return { root, pose, clasp, handle, socket, toShop };
 }

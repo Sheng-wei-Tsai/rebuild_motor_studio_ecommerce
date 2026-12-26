@@ -34,12 +34,14 @@ const wrap = (t: number) => THREE.MathUtils.euclideanModulo(t, mechanicPeriod);
 // The exhaust is on +Z. Round the rear of the lift through the gap to the red bike.
 type Step = [time: number, foot: number, x: number, z: number, turns: number, torsoTurns?: number];
 const steps: Step[] = [
-  [10, LEFT, -1.74, 1.16, 0.35],
-  [10.4, RIGHT, -1.76, 1.47, 0.7],
-  [10.8, LEFT, -1.46, 1.36, 0.75],
-  [11.2, RIGHT, -1.22, 1.54, 0.3],
-  [11.6, LEFT, -1.12, 1.96, 0],
-  [12, RIGHT, -1.12, 2.4, 0.05],
+  [9.98, LEFT, -1.27, -0.91, -0.92],
+  [10.28, RIGHT, -1.34, -0.79, -0.15],
+  [10.58, LEFT, -1.23, -0.35, 0],
+  [10.88, RIGHT, -1.22, 0.21, 0],
+  [11.18, LEFT, -1.19, 0.78, 0],
+  [11.48, RIGHT, -1.16, 1.34, 0],
+  [11.78, LEFT, -1.12, 1.91, 0],
+  [12.08, RIGHT, -1.12, 2.4, 0.05],
   [12.4, LEFT, -0.82, 2.87, 0.89],
   [12.8, RIGHT, -0.68, 3.01, 0.95],
   [13.2, LEFT, -0.31, 2.91, 1.1],
@@ -51,20 +53,25 @@ const steps: Step[] = [
   [23.4, RIGHT, -0.64, 2.87, 3],
   [23.8, LEFT, -1.08, 2.89, 2.37],
   [24.2, RIGHT, -1.12, 2.19, 2],
-  [24.6, LEFT, -1.12, 1.75, 2],
-  [25, RIGHT, -1.18, 1.4, 2.5],
-  [25.4, LEFT, -1.6, 1.2, 3],
-  [25.8, RIGHT, -1.86, 1.2, 3],
-  [26.2, LEFT, -1.86, 1.2, 3],
+  [24.55, LEFT, -1.15, 1.62, 2],
+  [24.85, RIGHT, -1.17, 1.07, 2],
+  [25.15, LEFT, -1.2, 0.5, 2],
+  [25.45, RIGHT, -1.25, -0.07, 2],
+  [25.75, LEFT, -1.32, -0.64, 2],
+  [26.05, RIGHT, -1.34, -1.23, 2],
+  [26.35, LEFT, -1.34, -1.23, 2],
 ];
 
 function footprint(side: number, t: number, out: THREE.Vector3) {
-  let yaw = -HALF_PI;
-  out.set(-1.86, 0, 1.2 + side * 0.115);
+  let yaw = -Math.PI;
+  out.set(-1.34 - side * 0.115, 0, -1.23);
   for (const [time, foot, x, z, q] of steps) {
     if (time > t) break;
     if (foot !== (side > 0 ? LEFT : RIGHT)) continue;
-    const u = clamp((t - time) / 0.38, 0, 1);
+    // Shorter cadence along the aisle. Keep a double-support phase
+    // between footfalls, including the transition to the entry plate.
+    const duration = time < 12.4 || time >= 24.2 ? 0.28 : 0.38;
+    const u = clamp((t - time) / duration, 0, 1);
     const blend = ease(0, 1, u);
     const angle = q * HALF_PI;
     out.x = lerp(out.x, x + side * 0.115 * Math.cos(angle), blend);
@@ -76,7 +83,7 @@ function footprint(side: number, t: number, out: THREE.Vector3) {
 }
 
 function bodyYaw(t: number) {
-  let yaw = -HALF_PI;
+  let yaw = -Math.PI;
   for (const [time, , , , q, torso = q] of steps) {
     if (t < time - 0.23) break;
     yaw = lerp(yaw, torso * HALF_PI, ease(time - 0.23, time + 0.48, t));
@@ -684,7 +691,7 @@ export function makeMechanic() {
   const shaft = new THREE.Vector3();
   const toolRotation = new THREE.Quaternion(),
     storage = new THREE.Quaternion();
-  storage.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -HALF_PI);
+  storage.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -HALF_PI).premultiply(station.root.quaternion);
   const toolAxis = new THREE.Vector3(0, 0, 1);
   upperArms.forEach((arm) => (arm.scale.y = UPPER_ARM / 0.27));
   forearms.forEach((arm) => (arm.scale.y = FOREARM / 0.3));
@@ -725,7 +732,7 @@ export function makeMechanic() {
     fastener.rotation.y = -yaw;
 
     // Each foot steps onto the entry plate separately. Blend only in mid-air.
-    const onPlate = [during(12.4, 12.71, 23.83, 24.18), during(12.8, 13.11, 24.23, 24.58)];
+    const onPlate = [during(12.4, 12.71, 23.83, 24.18), during(12.8, 13.11, 24.22, 24.48)];
     const ground = (plateHeight(root.position.z) * (onPlate[LEFT] + onPlate[RIGHT])) / 2;
     let shift = 0;
     for (const [time, foot] of steps) {
@@ -813,14 +820,14 @@ export function makeMechanic() {
         .set(s * 0.184, 0.392, 0)
         .applyQuaternion(chest.quaternion)
         .add(chest.position);
-      const swing = s * stride * walk;
+      const swing = s * stride * walk * (1 - 0.38 * (during(10, 10.4, 12, 12.55) + during(23.7, 24.1, 26, 26.5)));
       target.set(joint.x + s * 0.068, joint.y - 0.54 + 0.055 * Math.abs(swing), 0.14 + 0.16 * swing);
       target.y += 0.3 * squat;
       target.z += 0.11 * squat;
       if (i === LEFT) {
         // Withdraw past the front edge before descending to the handle.
         const clear = during(4.48, 4.92, 5.38, 5.42) + during(7.98, 8.02, 8.34, 8.65);
-        goal.set(-2.16, 1.26, 1.38);
+        station.toShop(goal.set(-2.16, 1.26, 1.49));
         target.lerp(local(goal), clear);
         local(station.handle);
         goal.z -= 0.17 * Math.sin(drawer * Math.PI);
@@ -837,7 +844,7 @@ export function makeMechanic() {
           1.232 - 0.064 * search + 0.22 * Math.sin(Math.PI * sort),
           1.009 + 0.078 * Math.sin(5 * c),
         );
-        target.lerp(local(goal), sort);
+        target.lerp(local(station.toShop(goal)), sort);
         // Carry the tool clear of the closing drawer and the bent knee.
         target.z -= 0.08 * slide;
         target.y += 0.08 * slide;
