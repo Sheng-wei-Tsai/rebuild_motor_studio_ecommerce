@@ -108,28 +108,49 @@ it("continues the blinds into an automatic door between the workshop and the rec
     expect(fixture(name).max.x, name).toBeLessThan(side.min.x);
   for (const name of ["desk", "owner-chair", "parts-rack", "ladder", "stairs", "auxiliary-bank", "fan", "barrel"]) {
     expect(fixture(name).min.x, name).toBeGreaterThan(side.max.x);
-    expect(fixture(name).max.z, name).toBeLessThan(front.min.z);
+    expect(fixture(name).max.z, name).toBeLessThan(fixture("sofa").min.z);
   }
-  // Shelving and stairs remain behind the rotated workstation.
+  // Shelving and stairs remain behind the workstation.
   expect(fixture("owner-chair").min.z).toBeGreaterThan(fixture("parts-rack").max.z);
   expect(fixture("desk").min.z).toBeGreaterThan(fixture("parts-rack").max.z);
   expect(fixture("parts-rack").min.z).toBeGreaterThan(fixture("stairs").max.z);
 
   // The doorway, the way past the desk, and the way to the foot of the stairs.
   for (const [x1, x2, z1, z2] of [
-    [1.1, 1.75, -0.8, -0.3],
-    [1.5, 2.35, 0.01, 0.5],
-    [2.35, 3.23, 0.17, 0.51],
-    [3.06, 3.39, -1.8, 0.5],
+    [1.1, 1.85, -0.83, -0.44],
+    [1.85, 2.96, -1.04, -0.44],
+    [2.95, 3.39, -1.8, 0.5],
   ]) {
     const way = new Box3(new Vector3(x1, 0.02, z1), new Vector3(x2, 2, z2));
     expect(pieces.filter((p) => p.box.intersectsBox(way)).map((p) => p.name)).toEqual([]);
   }
 });
+it("runs the black frame from the column towards the street, away from the desk", () => {
+  const panel = fixture("front-glass");
+  const column = center("column");
+  expect(panel.min.x).toBeCloseTo(column.x);
+  expect(panel.max.x).toBeCloseTo(column.x);
+  expect(panel.min.z).toBeCloseTo(column.z);
+  expect(panel.max.z).toBeGreaterThan(column.z + 0.9);
+  expect(panel.max.z).toBeLessThan(fixture("lift").min.z);
+  expect(fixture("partition").max.x).toBeLessThan(fixture("desk").min.x);
+  expect(fixture("partition").max.z).toBeGreaterThanOrEqual(panel.max.z);
+  expect(fixture("glass-marks").max.x).toBeCloseTo(column.x, 1);
+  expect(fixture("spare").max.x).toBeLessThan(fixture("partition").min.x);
+  expect(fixture("sofa").min.x).toBeGreaterThan(panel.max.x);
+  // The two cushions sit ahead of the high back, looking towards the desk.
+  const sofa = pieces.filter(p => p.name === "sofa");
+  const back = sofa.filter(p => p.box.max.y > 0.7).reduce((box, p) => box.union(p.box), new Box3()).getCenter(new Vector3());
+  const seat = sofa.filter(p => p.box.min.y > 0.27 && p.box.max.y < 0.42);
+  expect(seat).toHaveLength(2);
+  const middle = seat[0].box.clone().union(seat[1].box).getCenter(new Vector3());
+  const forward = middle.clone().sub(back).setY(0).normalize();
+  expect(forward.dot(center("mac-display").sub(middle).setY(0).normalize())).toBeGreaterThan(0.99);
+});
 it("hangs the inspection sign on the front glazing above the sofa in the former sign spot", () => {
   const sofa = fixture("sofa");
   expect(sofa.containsPoint(new Vector3(2.62, 0.3, 1.76))).toBe(true);
-  expect(sofa.min.z).toBeGreaterThan(fixture("front-glass").max.z);
+  expect(sofa.min.z).toBeGreaterThan(fixture("owner-chair").max.z);
   for (const name of ["extinguisher", "cone", "ramp"]) {
     expect(sofa.intersectsBox(fixture(name)), name).toBe(false);
   }
@@ -141,13 +162,14 @@ it("hangs the inspection sign on the front glazing above the sofa in the former 
   expect(Math.hypot(label.x - 1.55, label.z - 0.91)).toBeGreaterThan(1.84);
   expect(label.z).toBeGreaterThan(center("inspection-board").z);
 });
-it("aims the iMac screen, keyboard and chair towards the old sofa corner", () => {
-  const screen = center("mac-display");
-  const direction = new Vector3(3.04, 0, 0.12).sub(screen).setY(0).normalize();
+it("moves the desk left and faces the iMac directly towards the cutaway camera", () => {
+  const direction = new Vector3(Math.sin(interiorView.yaw), 0, Math.cos(interiorView.yaw));
+  expect(center("desk").x).toBeLessThan(2.1);
+  expect(center("owner-chair").z).toBeGreaterThan(center("keyboard").z);
   expect(fixture("imac").min.y).toBeCloseTo(fixture("desk").max.y);
   expect(fixture("keyboard").min.y).toBeCloseTo(fixture("desk").max.y);
-  for (const [from, to] of [["imac", "mac-display"], ["mac-display", "keyboard"], ["keyboard", "owner-chair"]]) {
-    expect(center(to).sub(center(from)).setY(0).normalize().dot(direction), to).toBeGreaterThan(0.96);
+  for (const [from, to] of [["imac", "mac-display"], ["mac-display", "keyboard"]]) {
+    expect(center(to).sub(center(from)).setY(0).normalize().dot(direction), to).toBeGreaterThan(0.999);
   }
 });
 it("keeps the engine oil in the workshop and gives the freed left wall a second lift", () => {

@@ -396,25 +396,25 @@ function stairs(at: Place) {
 // Glass screen. The automatic door continues the line of the blinds and opens
 // between the workshop and the reception; its leaf slides towards the street.
 function partition(room: T.Group, at: Place) {
-  const { x, z } = corner,
-    right = 3.31,
-    rear = -2.44,
-    head = 2.36,
-    middle = (x + right) / 2;
+  const { x, z } = corner, rear = -2.44, head = 2.36;
+  // Continue from the column towards the street, ending just short of the lift.
+  const end = 1.55, middle = (z + end) / 2;
   const door = { from: -0.88, to: -0.12 };
   const parked = z - 0.4,
     inside = x + 0.075;
   const frame = at("partition");
   frame.box(black, x, 3.12, (z + rear) / 2, 0.06, 0.05, z - rear);
-  frame.box(black, middle, 3.12, z, right - x, 0.05, 0.06);
+  frame.box(black, x, head, middle, 0.06, 0.05, end - z);
   for (const b of [rear + 0.03, door.from, door.to, z]) frame.box(black, x, 1.57, b, 0.06, 3.14, 0.05);
-  for (const a of [middle, right - 0.025]) frame.box(black, a, 1.57, z, 0.05, 3.14, 0.06);
+  frame.box(black, x, head / 2, end, 0.06, head, 0.05);
+  for (const h of [0.23, head - 0.23]) frame.box(steel, x, h, z + 0.118, 0.072, 0.105, 0.05);
+  for (const h of [0.94, 1.18]) frame.box(steel, x + 0.032, h, end - 0.099, 0.064, 0.02, 0.022);
+  frame.cyl(steel, x + 0.064, 1.06, end - 0.099, 0.026, 0.31, 0.026);
   for (const [a, b] of [
     [rear, door.from],
-    [door.to, z],
+    [door.to, end],
   ])
     frame.box(black, x, 0.035, (a + b) / 2, 0.06, 0.07, b - a);
-  frame.box(black, middle, 0.035, z, right - x, 0.07, 0.06);
   // Operator housing, motion sensor and a flush floor track.
   const track = at("door-track");
   track.box(steel, inside, 0.005, (door.from + z) / 2, 0.03, 0.01, z - door.from);
@@ -445,11 +445,11 @@ function partition(room: T.Group, at: Place) {
   pane("side-glass", door.from - rear, 3.05, x, 1.57, (door.from + rear) / 2, half);
   pane("side-glass", z - door.to, 3.05, x, 1.57, (door.to + z) / 2, half);
   pane("side-glass", door.to - door.from, 3.1 - lintel, x, (3.1 + lintel) / 2, (door.from + door.to) / 2, half);
-  pane("front-glass", right - x, 3.05, middle, 1.57, z);
+  pane("front-glass", end - z, head - 0.09, x, head / 2 + 0.02, middle, half);
   pane("door-glass", 0.72, head - 0.1, inside, head / 2, parked, half);
   // Safety marks make the clear glass legible.
   const marks = at("glass-marks");
-  for (let i = 0; i < 25; i++) marks.box(white, x + 0.07 + i * 0.077, 1.25, z + 0.004, 0.04, 0.04, 0.004);
+  for (let b = z + 0.15; b < end - 0.04; b += 0.077) marks.box(white, x + 0.004, 1.25, b, 0.004, 0.04, 0.04);
   for (const side of [-1, 1]) {
     const label = decal(room, "door-label", inside + side * 0.012, 1.46, parked, 0.52, 0.195, (c) => {
       c.fillStyle = "#c42030";
@@ -462,12 +462,11 @@ function partition(room: T.Group, at: Place) {
   }
 }
 
-// Face the iMac and keyboard towards the former sofa position (3.04, 0.12).
+// The desktop faces the viewer in the cutaway. Leave room behind it for the side entrance.
 function reception(at: Place) {
   const oak = 0xb98a5c;
   at("reception-floor").box(0x9b7a5a, 2.31, 0.006, -0.62, 1.92, 0.01, 2.36);
-  const x = 2.28, z = -0.55;
-  const yaw = Math.atan2(3.04 - x, 0.12 - z);
+  const x = 2.02, z = -0.015, yaw = interiorView.yaw;
   function onDesk(name: string, across: number, depth: number) {
     return at(name, x + across * Math.cos(yaw) + depth * Math.sin(yaw), 0.75,
       z - across * Math.sin(yaw) + depth * Math.cos(yaw), yaw);
@@ -497,7 +496,7 @@ function reception(at: Place) {
   const keys = onDesk("keyboard", -0.075, 0.148);
   keys.box(silver, 0, 0.007, 0, 0.32, 0.014, 0.12);
   for (let row = -2; row <= 2; row++) keys.box(white, 0, 0.016, row * 0.022, 0.31, 0.004, 0.017);
-  keys.ball(white, 0.225, 0.014, 0, 0.058, 0.027, 0.104);
+  onDesk("mouse", 0.15, 0.148).ball(white, 0, 0.014, 0, 0.058, 0.027, 0.104);
   const papers = onDesk("desk-papers", 0.31, 0.089);
   papers.box(white, 0, 0.006, 0, 0.21, 0.012, 0.28);
   for (let i = 0; i < 4; i++) papers.box(0x939294, 0, 0.014, 0.09 - i * 0.045, 0.15, 0.002, 0.01);
@@ -506,7 +505,7 @@ function reception(at: Place) {
   phone.box(black, 0, 0.022, 0, 0.13, 0.044, 0.15);
   phone.box(charcoal, -0.045, 0.055, 0, 0.035, 0.03, 0.16);
 
-  const chair = at("owner-chair", x + 0.52 * Math.sin(yaw), 0, z + 0.52 * Math.cos(yaw), yaw + Math.PI);
+  const chair = at("owner-chair", x + 0.52 * Math.sin(yaw) + 0.18, 0, z + 0.52 * Math.cos(yaw) - 0.06, yaw + Math.PI + 0.34);
   for (let i = 0; i < 5; i++) {
     const a = (i * Math.PI * 2) / 5;
     chair.bar(black, [0, 0.075, 0], [0.2 * Math.sin(a), 0.055, 0.2 * Math.cos(a)], 0.032);
@@ -517,11 +516,17 @@ function reception(at: Place) {
   chair.box(black, 0, 0.8, -0.18, 0.41, 0.56, 0.055, -0.1);
   chair.box(red, 0, 0.98, -0.166, 0.3, 0.035, 0.05, -0.1);
 
-  const sofa = at("sofa", 2.66, 0, 1.73, -0.72);
+  // Local +Z is the seat front. Aim it inwards at the workstation.
+  const sofaX = 2.66, sofaZ = 1.73;
+  const sofa = at("sofa", sofaX, 0, sofaZ, Math.atan2(x - sofaX, z - sofaZ));
   for (const x of [-0.36, 0.36]) for (const z of [-0.17, 0.17]) sofa.cyl(steel, x, 0.06, z, 0.035, 0.12, 0.035);
   sofa.box(0x8d4a32, 0, 0.2, 0, 0.86, 0.16, 0.48);
   for (const x of [-0.2, 0.2]) sofa.box(0xc4764c, x, 0.345, 0.045, 0.39, 0.13, 0.39);
-  sofa.box(0x9c5538, 0, 0.51, -0.19, 0.86, 0.46, 0.1, -0.1);
+  // Split upholstered back, visible from the street.
+  for (const side of [-1, 1]) {
+    sofa.box(0x9c5538, side * 0.216, 0.51, -0.19, 0.428, 0.46, 0.1, -0.1);
+    sofa.box(0xbd7049, side * 0.216, 0.728, -0.215, 0.422, 0.022, 0.104, -0.1);
+  }
   for (const x of [-0.41, 0.41]) sofa.box(0x9c5538, x, 0.33, 0.01, 0.05, 0.2, 0.44);
 }
 
@@ -696,8 +701,9 @@ function windowDisplay(at: Place) {
   for (const x of [-1, 1])
     for (const z of [-1, 1]) stool.bar(black, [x * 0.14, 0, z * 0.14], [x * 0.097, 0.701, z * 0.097], 0.024);
   crate(at, -2.16, 0, 2.2, black, 0.491);
-  const loose = at("spare");
-  loose.tire(rubber, 1.39, 0.065, 1.13, 1, 1, 1, half);
+  // Stand the spare on the workshop side of the glass.
+  const loose = at("spare", 1.205, 0, 1.13, half);
+  loose.tire(rubber, 0, 0.255, 0, 1, 1, 1);
 
   const pot = at("plant", -2.55, 0.36, 2.216);
   pot.bar(black, [0, 2.48, 0], [0, 2.7, 0], 0.017);
@@ -754,7 +760,7 @@ function floor(room: T.Group, at: Place) {
     [2.33, 2.39, 0.3],
     [2.06, 1.12, 0.27],
     [corner.x, corner.z, 0.33],
-    [1.39, 1.13, 0.38],
+    [1.205, 1.13, 0.32],
     [0.96, -1.33, 0.55],
     [0.8, 0.32, 0.6],
     [-1.6, -1.88, 1.13],
@@ -763,8 +769,8 @@ function floor(room: T.Group, at: Place) {
     [-2.76, -1.6, 0.8],
     [-2.76, -0.6, 0.8],
     [2.3, -1.9, 1.2],
-    [2.28, -0.55, 0.8],
-    [2.67, -0.206, 0.42],
+    [2.02, -0.015, 0.8],
+    [2.37, 0.42, 0.42],
   ]) {
     const u = 256 + x * 64,
       v = 256 + z * 64;
