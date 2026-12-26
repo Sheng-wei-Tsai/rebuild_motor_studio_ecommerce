@@ -33,7 +33,6 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
     T.BufferGeometry,
     { matrix: T.Matrix4; color: T.Color }[]
   >();
-  const serviceParts: typeof streetParts = new Map();
   function part(
     batches: typeof streetParts,
     g: T.BufferGeometry,
@@ -58,7 +57,6 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
   const box = part.bind(null, streetParts, unit),
     soft = part.bind(null, streetParts, round),
     rod = part.bind(null, streetParts, cylinder);
-  const workBox = part.bind(null, serviceParts, unit);
   function panel(
     x: number,
     y: number,
@@ -332,11 +330,6 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
 
   // Preserve the exterior planting sequence after removing 27 random tool lengths.
   for (let i = 0; i < 27; i++) rand();
-  for (let i = 0; i < 6; i++) {
-    workBox(red, -2.72, 0.16 + i * 0.16, 1.12, 0.76, 0.15, 1.55);
-    workBox(steel, -2.323, 0.2 + i * 0.16, 1.12, 0.04, 0.03, 1.45);
-  }
-  workBox(iron, -2.72, 1.09, 1.12, 0.82, 0.09, 1.64);
   lamp(0, 1.9, 3.48, 3, 0xffe7bd);
   function scooter(c: number, x: number, y: number, z: number, r: number) {
     const bike = makeScooter(c);
@@ -369,7 +362,7 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
   for (const part of [actor.root, feet, service.bike, service.shade])
     part.traverse((o) => o.layers.enable(workshopLayers.mechanic));
   // Only the cutaway needs contact shadows in place of the workshop floor.
-  shadow(-2.72, 0.006, 1.12, 1.6, 2.6, 0.6).layers.set(workshopLayers.mechanic);
+  shadow(-2.5, 0.006, 1.2, 1.6, 2.2, 0.6).layers.set(workshopLayers.mechanic);
   shadow(0.5, 0.006, 2.05, 3.4, 2.1, 0.6).layers.set(workshopLayers.mechanic);
   for (const x of [3.64, 5.49]) box(ivory, x, 0.007, 0.22, 0.037, 0.01, 3.63);
   rod(steel, -3.66, 2.09, 3.17, 0.17, 4.18, 0.17);
@@ -627,17 +620,14 @@ export function workshop(scene: T.Scene, logo: HTMLImageElement) {
       0,
       rand() * 3,
     );
-  for (const group of [streetParts, serviceParts]) {
-    for (const [geometry, parts] of group) {
-      const batch = new T.InstancedMesh(geometry, stone, parts.length);
-      parts.forEach((p, i) => {
-        batch.setMatrixAt(i, p.matrix);
-        batch.setColorAt(i, p.color);
-      });
-      batch.castShadow = batch.receiveShadow = true;
-      if (group === serviceParts) batch.layers.enable(workshopLayers.mechanic);
-      scene.add(batch);
-    }
+  for (const [geometry, parts] of streetParts) {
+    const batch = new T.InstancedMesh(geometry, stone, parts.length);
+    parts.forEach((p, i) => {
+      batch.setMatrixAt(i, p.matrix);
+      batch.setColorAt(i, p.color);
+    });
+    batch.castShadow = batch.receiveShadow = true;
+    scene.add(batch);
   }
   const sun = new T.DirectionalLight(0xffe5ca, 2.18);
   sun.position.set(-7, 16, 8);
