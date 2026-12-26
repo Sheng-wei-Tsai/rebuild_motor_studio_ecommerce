@@ -151,3 +151,30 @@ body:has(.miniature) {
     display: none;
   }
 }
+.mini-detail {
+  position: absolute;
+  top: max(18px, env(safe-area-inset-top));
+  left: 5%;
+  right: 5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  font: 700 19px/1.2 system-ui;
+  letter-spacing: 0.035em;
+  text-shadow: 0 1px 7px #171822;
+}
+.mini-detail button {
+  pointer-events: auto;
+  background: #18181cde;
+  color: #ffefde;
+  border: 1px solid #ffffff42;
+  border-radius: 28px;
+  padding: 0 18px;
+  min-height: 44px;
+  font: 600 14px system-ui;
+  cursor: pointer;
+}
+.mini-detail button:hover {
+  background: #27242a;
+}

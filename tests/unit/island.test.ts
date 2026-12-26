@@ -1,4 +1,4 @@
-import { workshop } from "../../src/components/island/Workshop";
+import { workshop, miniBay } from "../../src/components/island/Workshop";
 import { Scene, Raycaster, Vector3, InstancedMesh } from "three";
 import { vi } from "vitest";
 import { makeMini } from "../../src/components/island/Mini";
@@ -34,8 +34,8 @@ describe("Tianmu workshop", () => {
 });
 it("keeps the Mini on the ground and inside its marked bay", () => {
   const car = makeMini();
-  car.rotation.y = -0.105;
-  car.position.set(4.56, 0, 0.22);
+  car.rotation.y = miniBay.yaw;
+  car.position.set(miniBay.x, 0, miniBay.z);
   const bounds = new Box3().setFromObject(car, true);
   expect(bounds.min.y).toBeCloseTo(0, 1);
   expect(bounds.min.x).toBeGreaterThan(3.64);
@@ -43,7 +43,7 @@ it("keeps the Mini on the ground and inside its marked bay", () => {
   expect(bounds.min.z).toBeGreaterThan(-1.6);
   expect(bounds.max.z).toBeLessThan(2.04);
 });
-it("supports the parked Mini and the mechanic with paving at ground level", () => {
+function withWorkshop(check: (scene: Scene) => void) {
   const gradient = () => ({ addColorStop: vi.fn() });
   vi.stubGlobal("document", {
     createElement: () => ({
@@ -60,6 +60,28 @@ it("supports the parked Mini and the mechanic with paving at ground level", () =
     const scene = new Scene();
     workshop(scene, {} as HTMLImageElement);
     scene.updateMatrixWorld();
+    check(scene);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+}
+it("keeps the parked scooters clear of the Mini grille and both headlights", () => {
+  withWorkshop((scene) => {
+    const scooters = scene.children.filter(
+      (o) => o.name === "scooter" && o.position.z > 2.6,
+    );
+    expect(scooters).toHaveLength(2);
+    for (const scooter of scooters) {
+      const bounds = new Box3().setFromObject(scooter, true);
+      const relativeX =
+        (bounds.max.x - miniBay.x) * Math.cos(miniBay.yaw) -
+        (bounds.max.z - miniBay.z) * Math.sin(miniBay.yaw);
+      expect(relativeX).toBeLessThan(-0.72);
+    }
+  });
+});
+it("supports the parked Mini and the mechanic with paving at ground level", () => {
+  withWorkshop((scene) => {
     const pavement = scene.children.filter(
       (o) => o instanceof InstancedMesh && o.geometry.type === "BoxGeometry",
     );
@@ -75,7 +97,5 @@ it("supports the parked Mini and the mechanic with paving at ground level", () =
       ).intersectObjects(pavement);
       expect(hits.some((hit) => Math.abs(hit.point.y) < 0.001)).toBe(true);
     }
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  });
 });

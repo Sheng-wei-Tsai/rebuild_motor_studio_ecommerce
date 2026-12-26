@@ -246,8 +246,14 @@ function hull(x: number, z: number, y: number) {
   return v3(x * (1 - 0.43 * (y - 0.55) ** 2) * (1 - 0.015 * z * z), y, z - f * 0.35 * (y - 0.5) ** 2 + r * tail);
 }
 const deck = (z: number) => 0.885 - 0.11 * Math.pow(clamp((z - COWL) / (NOSE - COWL), 0, 1), 1.3);
-const crown = (x: number, z: number) =>
-  z < 0 ? 0 : 0.035 * (1 - Math.min(1, (x / 0.62) ** 2)) ** 2 * (1 - smoothstep(z, 1.12, 1.4));
+// Pressed bonnet with a shallow trough beside each raised headlamp wing.
+function crown(x: number, z: number) {
+  if (z < 0) return 0;
+  const t = smoothstep(z, 0.64, 1.34);
+  const centre = 0.035 * (1 - Math.min(1, (x / 0.62) ** 2)) ** 2;
+  const ridge = (offset: number, width: number) => Math.exp(-(((Math.abs(x) - offset) / width) ** 2));
+  return centre * (1 - 0.65 * t) + t * (0.043 * ridge(0.522, 0.091) - 0.032 * ridge(0.386, 0.06));
+}
 const shoulder = (z: number) => {
   const k = smoothstep(Math.abs(z), 0.9, 1.35);
   return { r: lerp(0.07, 0.13, k), h: lerp(0.06, 0.1, k) };
@@ -281,6 +287,21 @@ const cabin: Surf = (u, v) => {
   return v3(hw * s, y, k === 1 ? zr + 0.13 * (1 - sup(s)) : zf - 0.15 * (1 - sup(s)));
 };
 
+// Roll the top of the wall into the deck. The bonnet seams and emblem use the
+// same parameterisation as the sheet metal right down to the grille.
+function rolledEdge(x: number, z: number, t: number) {
+  const { r, h } = shoulder(z);
+  const top = deck(z) - h;
+  const p = hull(x, z, top);
+  const inward = v3(0, top, z >= COWL ? COWL : Math.max(z, -1)).sub(p);
+  const w = Math.min(1, t) * Math.PI / 2;
+  const d = t <= 1 ? r * (1 - Math.cos(w)) : lerp(r, inward.length(), t - 1);
+  p.addScaledVector(inward.normalize(), d);
+  p.y = deck(p.z) + crown(p.x, p.z) * Math.sin(w) - h * (1 - Math.sin(w));
+  return p;
+}
+const brow: Surf = (x, t) => rolledEdge(x, endZ(x, true), t);
+
 function bodyShell(): THREE.BufferGeometry {
   type Col = { x: number; z: number; low: number };
   const right: Col[] = [];
@@ -295,7 +316,13 @@ function bodyShell(): THREE.BufferGeometry {
     }
     side(zc - ARCH - 0.003);
   };
-  faceX.forEach((x) => right.push({ x, z: endZ(x, true), low: SILL }));
+  faceX.forEach((x, i) => {
+    right.push({ x, z: endZ(x, true), low: SILL });
+    if (x >= 0.28 && x < 0.57) {
+      const mid = (x + faceX[i + 1]) / 2;
+      right.push({ x: mid, z: endZ(mid, true), low: SILL });
+    }
+  });
   side(1.315);
   arch(AXLES[0]);
   [0.64, COWL, 0.42, 0.25, 0.05, -0.15, -0.35, -0.52, -0.66].forEach(side);
@@ -304,21 +331,15 @@ function bodyShell(): THREE.BufferGeometry {
   [...faceX].reverse().forEach((x) => right.push({ x, z: endZ(x, false), low: SILL }));
   const cols = [...right, ...right.slice(1, -1).reverse().map((c) => ({ ...c, x: -c.x }))];
 
-  const [WALL, LIP, END] = [9, 15, 23];
+  const [WALL, LIP, END] = [9, 17, 33];
   const point = (i: number, j: number) => {
     const c = cols[i];
-    const nose = c.z >= COWL;
-    const { r, h } = shoulder(c.z);
-    const top = deck(c.z) - h;
-    if (j <= WALL) return hull(c.x, c.z, lerp(c.low, top, j / WALL));
-    const p = hull(c.x, c.z, top);
-    const inward = v3(0, top, nose ? COWL : Math.max(c.z, -1)).sub(p);
-    const reach = inward.length();
-    const w = (Math.min(1, (j - WALL) / (LIP - WALL)) * Math.PI) / 2;
-    const d = j <= LIP || !nose ? r * (1 - Math.cos(w)) : lerp(r, reach, (j - LIP) / (END - LIP));
-    p.addScaledVector(inward.normalize(), d);
-    p.y = deck(p.z) + crown(p.x, p.z) - h * (1 - Math.sin(w));
-    return p;
+    if (j <= WALL) {
+      const top = deck(c.z) - shoulder(c.z).h;
+      return hull(c.x, c.z, lerp(c.low, top, j / WALL));
+    }
+    const t = j <= LIP ? (j - WALL) / (LIP - WALL) : 1 + (j - LIP) / (END - LIP);
+    return rolledEdge(c.x, c.z, t);
   };
   const isNose = (i: number) => cols[i % cols.length].z >= COWL;
   return grid(cols.length, END + 1, point, true, undefined, (i, j) => j < LIP || (isNose(i) && isNose(i + 1)));
@@ -366,7 +387,7 @@ function makeMaterials(sky: { value: number }) {
     chrome: make("chrome", { color: 0xe2e5e5, rough: 0.16, metal: 0.92, f0: 0.72, edge: 0.95 }),
     alloy: make("alloy", { color: 0xc3c7c4, rough: 0.36, metal: 0.65, f0: 0.26, edge: 0.6 }),
     glass: make("glass", { color: 0x9db8aa, rough: 0.06, f0: 0.05, edge: 0.75 }, { transparent: true, opacity: 0.2, depthWrite: false }),
-    lens: make("lens", { color: 0xe6ebe4, rough: 0.12, f0: 0.16, edge: 0.7 }, { emissive: 0xfff3d6, emissiveIntensity: 0.06 }),
+    lens: make("lens", { color: 0xb0bcbc, rough: 0.12, f0: 0.16, edge: 0.64 }, { transparent: true, opacity: 0.22, depthWrite: false }),
     amber: make("amber", { color: 0xe07a16, rough: 0.2, f0: 0.06, edge: 0.4 }),
     red: make("red", { color: 0xa81612, rough: 0.22, f0: 0.06, edge: 0.4 }),
     rubber: make("rubber", { color: 0x161718, rough: 0.82 }),
@@ -470,42 +491,90 @@ function addCabin(b: Batch, m: Mats) {
   b.add(m.rubber, pad(0.075, 0.022, 0.012), move(0, 1.17, 0.33));
 }
 
+/** Convex glass with vertical flutes over a silver reflector. Vary the normals
+ * across each rib so reflected highlights move as the viewer orbits the car. */
+function headlampGlass() {
+  const point = (i: number, j: number) => {
+    const t = Math.PI * (j / 12 - 0.5);
+    const x = (i / 24 - 1) * Math.cos(t);
+    const y = Math.sin(t);
+    return v3(0.092 * x, 0.092 * y, 1.466 - 0.022 * (x * x + y * y));
+  };
+  return grid(49, 13, point, false, (i, j) => {
+    const { x, y } = point(i, j);
+    const rib = Math.sin((i * Math.PI) / 2) * Math.sin(j * Math.PI / 12);
+    return v3(5.4 * x + 0.21 * rib, 5.4 * y + 0.012 * rib, 1).normalize();
+  });
+}
+
 function addNose(b: Batch, m: Mats) {
-  // Moustache grille: horizontal chrome slats inside a bright surround.
-  const loop: P2[] = [];
-  for (let i = 0; i <= 28; i++) {
-    const t = (i / 28) * Math.PI;
-    const c = Math.cos(t);
-    loop.push([Math.sign(c) * 0.37 * Math.pow(Math.abs(c), 0.75), 0.468 + 0.187 * Math.pow(Math.max(0, Math.sin(t)), 0.6)]);
+  // The slat ends and the chrome moustache share one arch profile.
+  const halfSpan = (t: number) => 0.461 * (1 - t ** 2.55) ** 0.43;
+  const arch: P2[] = Array.from({ length: 41 }, (_, i) => {
+    const angle = i * Math.PI / 40;
+    const t = Math.sin(angle);
+    return [Math.sign(Math.cos(angle)) * halfSpan(t), 0.405 + 0.239 * t];
+  });
+  const sill = dense([[-0.461, 0.405], [-0.447, 0.4], [0, 0.397], [0.447, 0.4], [0.461, 0.405]]);
+  b.add(m.dark, fill(front, [...arch, ...sill.slice(1, -1)], 0.006, 6));
+  b.add(m.chrome, tube(trace(front, arch, 0.014), 0.015, 0.012, false, 10));
+  b.add(m.chrome, tube(trace(front, sill, 0.011), 0.008, 0.005));
+  for (let i = 0; i < 8; i++) {
+    const y = 0.421 + i * 0.028;
+    const w = halfSpan((y - 0.405) / 0.239) - 0.007;
+    b.add(m.chrome, tube(trace(front, dense([[-w, y], [w, y]]), 0.013), 0.005, 0.0033, false, 6));
   }
-  for (let i = 1; i < 12; i++) loop.push([lerp(-0.37, 0.37, i / 12), 0.468 - 0.008 * Math.sin((i / 12) * Math.PI)]);
-  b.add(m.dark, fill(front, loop, 0.004, 5));
-  b.add(m.chrome, tube(trace(front, loop, 0.008), 0.013, 0.011, true, 10));
-  for (let y = 0.485; y < 0.645; y += 0.0185) {
-    const s = Math.pow((y - 0.468) / 0.187, 1 / 0.6);
-    const w = 0.37 * Math.pow(Math.sqrt(1 - s * s), 0.75) - 0.012;
-    b.add(m.chrome, tube(trace(front, dense([[-w, y], [w, y]], 0.05), 0.01), 0.0065, 0.0042, false, 6));
-  }
-  ([[-0.14, m.gold], [0.14, m.blue]] as const).forEach(([x, mat]) => {
-    const at = seat(front, x, 0.565, 0.022);
-    b.add(m.chrome, turned([[0.03, -0.012], [0.032, 0.002], [0.028, 0.006], [0, 0.006]], 24), at);
-    b.add(mat, turned([[0.025, 0.006], [0.022, 0.01], [0, 0.011]], 24), at);
+  // Gold and blue club medallions with contrasting enamel centres.
+  ([[-0.159, m.gold, m.dark], [0.159, m.blue, m.cream]] as const).forEach(([x, mat, centre]) => {
+    const at = seat(front, x, 0.522, 0.025);
+    b.add(m.chrome, turned([[0.038, -0.011], [0.04, 0.002], [0.036, 0.006], [0, 0.006]], 24), at);
+    b.add(mat, turned([[0.036, 0.006], [0.033, 0.01], [0, 0.011]], 24), at);
+    b.add(centre, new THREE.CircleGeometry(0.021, 20).translate(0, 0, 0.012), at);
+    b.add(mat, new THREE.CircleGeometry(0.01, 12).translate(0, 0, 0.013), at);
   });
 
-  // Round headlamps in sage bowls, indicators below them.
-  const lamp = move(0.487, 0.655, 0);
-  b.both(m.sage, turned([[0.086, 1.17], [0.104, 1.28], [0.109, 1.37], [0.106, 1.405], [0.098, 1.412]], 40), lamp);
-  b.both(m.chrome, turned([[0.106, 1.396], [0.112, 1.406], [0.11, 1.418], [0.1, 1.424], [0.09, 1.418]], 40), lamp);
-  b.both(m.lens, turned([[0.093, 1.414], [0.084, 1.428], [0.062, 1.441], [0.032, 1.449], [0, 1.451]], 40), lamp);
-  const blink = seat(front, 0.5, 0.5);
-  b.both(m.chrome, turned([[0.036, -0.02], [0.037, 0.008], [0.031, 0.013], [0.028, 0.01]], 24), blink);
-  b.both(m.amber, turned([[0.03, 0.008], [0.026, 0.02], [0.014, 0.028], [0, 0.03]], 24), blink);
+  // Projecting headlamp buckets, rubber gaskets and rolled chrome bezels.
+  const lamp = move(0.519, 0.671, 0);
+  b.both(m.sage, turned([[0.078, 1.12], [0.108, 1.25], [0.118, 1.342], [0.115, 1.385], [0.11, 1.407]], 40), lamp);
+  b.both(m.rubber, turned([[0.113, 1.394], [0.113, 1.411], [0.089, 1.416]], 40), lamp);
+  b.both(m.chrome, turned([[0.111, 1.406], [0.114, 1.416], [0.109, 1.437], [0.101, 1.445], [0.095, 1.446], [0.09, 1.438]], 40), lamp);
+  b.both(m.dark, turned([[0.096, 1.444], [0.091, 1.446], [0.086, 1.441]], 40), lamp);
+  // The concave reflector and bulb sit behind the fluted lens.
+  const bowl = turned([[0.091, 1.442], [0.072, 1.425], [0.05, 1.416], [0.021, 1.411], [0, 1.41]], 64);
+  // Alternating facets scatter the horizon reflection around the bulb.
+  const normals = bowl.getAttribute("normal");
+  for (let i = 0; i < normals.count; i++) {
+    const n = new THREE.Vector3().fromBufferAttribute(normals, i);
+    const angle = Math.floor(i / 5) * Math.PI / 32;
+    const facet = Math.cos(angle * 32) * 0.082;
+    n.x += Math.cos(angle) * facet;
+    n.y += Math.sin(angle) * facet;
+    n.normalize();
+    normals.setXYZ(i, n.x, n.y, n.z);
+  }
+  b.both(m.chrome, bowl, lamp);
+  b.both(m.alloy, turned([[0.02, 1.412], [0.018, 1.439], [0.012, 1.447], [0, 1.45]], 20), lamp);
+  b.both(m.lens, headlampGlass(), lamp);
+  const blink = seat(front, 0.551, 0.477);
+  b.both(m.rubber, turned([[0.04, -0.01], [0.04, 0.008], [0, 0.009]], 24), blink);
+  b.both(m.chrome, turned([[0.038, 0.004], [0.038, 0.015], [0.029, 0.02], [0, 0.017]], 24), blink);
+  b.both(m.amber, turned([[0.03, 0.016], [0.029, 0.027], [0.018, 0.036], [0, 0.038]], 24), blink);
 
-  // Bonnet shut line and badge.
-  const lid: P2[] = [[0.47, -0.62], [0.462, -1.0], [0.445, -1.16], [0.41, -1.225], [0.34, -1.25], [0, -1.262]];
-  const back = lid.slice(0, -1).reverse().map(([x, z]): P2 => [-x, z]);
-  b.add(m.seam, tube(trace(bonnet, dense([...lid, ...back])), 0.0025, 0.004, false, 6));
-  b.add(m.chrome, pad(0.032, 0.01, 0.006, 0.6), seat(bonnet, 0, -1.235, 0.004));
+  const lip = brow(0.46, 1);
+  const seam = (surface: Surf, path: P2[]) =>
+    b.both(m.seam, tube(trace(surface, dense(path, 0.025), 0.001), 0.002, 0.0026, false, 6));
+  seam(bonnet, [[0.464, -0.62], [0.429, -0.88], [0.399, -1.1], [lip.x, -lip.z]]);
+  seam(brow, [[0.46, 1], [0.428, 0.7], [0.388, 0.4], [0.358, 0]]);
+  seam(front, [[0.358, brow(0.358, 0).y], [0.329, 0.602]]);
+  const emblem = seat(brow, 0, 0.42, 0.003);
+  b.add(m.chrome, pad(0.039, 0.019, 0.006, 0.7), emblem);
+  b.add(m.blue, pad(0.028, 0.012, 0.004, 0.7).translate(0, 0, 0.005), emblem);
+
+  // Blank plate angled back beneath the bumper.
+  const plate = move(0, 0.256, 1.471).multiply(new THREE.Matrix4().makeRotationX(0.33));
+  b.add(m.rubber, new THREE.BoxGeometry(0.37, 0.14, 0.012), plate);
+  b.add(m.cream, new THREE.BoxGeometry(0.358, 0.128, 0.004).translate(0, 0, 0.007), plate);
+  b.both(m.chrome, new THREE.CircleGeometry(0.005, 10).translate(0.137, 0.042, 0.01), plate);
 }
 
 function addTail(b: Batch, m: Mats) {
@@ -527,15 +596,18 @@ function addTail(b: Batch, m: Mats) {
 function addTrim(b: Batch, m: Mats) {
   // Slim wrap-around bumpers; they set the overall 3.08 m length.
   [front, rear].forEach((s) => {
+    const y = s === front ? 0.356 : 0.385;
     const bar: Line = { p: [], n: [] };
     for (let i = 0; i <= 36; i++) {
       const t = Math.sin(lerp(-1.27, 1.27, i / 36));
-      const n = normalAt(s, HALF_W * t, 0.385);
+      const n = normalAt(s, HALF_W * t, y);
+      const reach = s === front ? 0.13 : 0.075;
       bar.n.push(n);
-      bar.p.push(s(HALF_W * t, 0.385).addScaledVector(n, 0.1 - 0.075 * Math.pow(Math.abs(t), 6)));
+      bar.p.push(s(HALF_W * t, y).addScaledVector(n, 0.1 - reach * Math.pow(Math.abs(t), 6)));
     }
-    b.add(m.chrome, tube(bar, 0.025, 0.044, false, 14));
-    b.add(m.chrome, tube({ n: bar.n, p: bar.p.map((p, i) => p.clone().addScaledVector(bar.n[i], 0.004).setY(p.y - 0.036)) }, 0.018, 0.012, false, 8));
+    const height = s === front ? 0.034 : 0.044;
+    b.add(m.chrome, tube(bar, 0.025, height, false, 14));
+    b.add(m.chrome, tube({ n: bar.n, p: bar.p.map((p, i) => p.clone().addScaledVector(bar.n[i], 0.004).setY(p.y - height + 0.008)) }, 0.018, 0.012, false, 8));
   });
 
   // Doors, exposed body flanges, wheel-arch lips and inner wells.
@@ -556,7 +628,9 @@ function addTrim(b: Batch, m: Mats) {
   b.both(m.chrome, pad(0.058, 0.01, 0.009), seat(flank, 0.27, 0.735, 0.022));
   b.both(m.chrome, pad(0.014, 0.014, 0.014, 0.8), seat(flank, 0.315, 0.735, 0.008));
   b.both(m.chrome, turned([[0.012, 0], [0.012, 0.004], [0, 0.005]], 16), seat(flank, 0.3, 0.69));
-  b.both(m.amber, pad(0.02, 0.012, 0.012, 0.7), seat(flank, -0.86, 0.69, 0.003));
+  const repeater = seat(flank, -1.172, 0.697, 0.002);
+  b.both(m.chrome, turned([[0.023, -0.005], [0.023, 0.006], [0, 0.007]], 16), repeater);
+  b.both(m.amber, turned([[0.02, 0.006], [0.018, 0.014], [0, 0.018]], 16), repeater);
 
   // Chrome door mirrors.
   const stalk: Line = { p: [v3(0.645, 0.868, 0.43), v3(0.69, 0.915, 0.425), v3(0.735, 0.95, 0.41)], n: [v3(0, 0, 1), v3(0, 0, 1), v3(0, 0, 1)] };
