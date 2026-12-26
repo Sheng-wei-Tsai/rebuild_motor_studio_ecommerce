@@ -18,11 +18,11 @@ describe("Tianmu workshop", () => {
       return matrices;
     };
     const start = pose(0);
-    expect(actor.root.position.x).toBeCloseTo(-1.7);
-    expect(pose(6)).not.toEqual(pose(6.4));
-    expect(actor.root.position.x).toBeCloseTo(0.35);
-    expect(pose(12)).toEqual(start);
-    for (let i = 0; i < 120; i++)
+    expect(actor.root.position.x).toBeCloseTo(-1.86);
+    expect(pose(17)).not.toEqual(pose(17.4));
+    expect(actor.root.position.x).toBeCloseTo(-0.12);
+    expect(pose(30)).toEqual(start);
+    for (let i = 0; i < 300; i++)
       expect(pose(i / 10).every(Number.isFinite)).toBe(true);
   });
   it("fits the workshop lift with wheels on the platform", () => {
@@ -143,7 +143,8 @@ it("keeps each English close-up isolated from the rest of the street", () => {
     const { street, mechanic, mini } = workshopLayers;
     const car = scene.getObjectByName("austin-mini")!;
     const actor = scene.getObjectByName("mechanic")!;
-    for (const [model, shown, hidden] of [[car, mini, mechanic], [actor, mechanic, mini]] as const) {
+    const station = scene.getObjectByName("tool-chest")!;
+    for (const [model, shown, hidden] of [[car, mini, mechanic], [actor, mechanic, mini], [station, mechanic, mini]] as const) {
       model.traverse((part) => {
         expect(part.layers.isEnabled(street)).toBe(true);
         expect(part.layers.isEnabled(shown)).toBe(true);
