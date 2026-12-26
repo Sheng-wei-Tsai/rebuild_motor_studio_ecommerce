@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ball, Kit, rbox, skin, tube, type Station, type Vec } from "./Scooter";
+import { makeHead, mechanicSkin } from "./MechanicHead";
 import { makeToolChest } from "./ToolChest";
 
 export const mechanicPeriod = 30;
@@ -137,14 +138,12 @@ function solveLimb(
 // ---------------------------------------------------------------------------
 
 const palette = {
-  skin: 0xc98e66,
-  lip: 0xa8624f,
-  hair: 0x111116,
-  eye: 0x120d0b,
+  skin: mechanicSkin,
   shirt: 0x16274c,
-  seam: 0x25385d,
+  seam: 0x263859,
+  stitching: 0x666e7a,
+  nail: 0xd19a79,
   trim: 0xebe1c7,
-  fade: 0x292329,
   red: 0xcf1b2e,
   white: 0xf4f1ea,
   pants: 0x222938,
@@ -235,149 +234,216 @@ function sculptChest(): Kit<Cloth> {
     [0.01, 0, 0.002, 0.153, 0.113, 2.4],
     [0.13, 0, 0.004, 0.17, 0.122, 2.4],
     [0.26, 0, 0.005, 0.19, 0.128, 2.4],
-    [0.345, 0, 0.002, 0.203, 0.124, 2.4],
-    [0.41, 0, -0.004, 0.168, 0.1, 2.3],
-    [0.45, 0, -0.008, 0.108, 0.078, 2.2],
+    [0.345, 0, 0.002, 0.211, 0.124, 2.5],
+    [0.406, 0, -0.004, 0.218, 0.105, 2.65],
+    [0.434, 0, -0.005, 0.199, 0.088, 2.4],
+    [0.453, 0, -0.008, 0.138, 0.078, 2.2],
     [0.478, 0, -0.008, 0.068, 0.064, 2],
   ];
   const kit = new Kit<Cloth>()
     .add("shirt", skin("y", torso, 30))
-    .add("shirt",new THREE.TorusGeometry(.062,.009,8,30),[0,.474,-.006],[HALF_PI+.12,0,0]);
+    .add(
+      "shirt",
+      skin(
+        "y",
+        [
+          [0.441, 0, -0.006, 0.088, 0.081, 2.2],
+          [0.469, 0, -0.008, 0.077, 0.071, 2.2],
+          [0.484, 0, -0.008, 0.068, 0.061, 2.2],
+        ],
+        24,
+      ),
+    )
+    .add("seam", rbox(0.031, 0.103, 0.01, 0.003), [0, 0.388, 0.108], [-0.405, 0, 0]);
+  for (const y of [0.353, 0.388, 0.423])
+    kit.add(
+      "patch",
+      new THREE.CylinderGeometry(0.006, 0.006, 0.005, 10),
+      [0, y, 0.117 - (y - 0.39) * 0.43],
+      [HALF_PI - 0.4, 0, 0],
+    );
   // Pulled seams at the shoulders, and diagonal folds above the apron tie.
-  for (const side of [-1,1]) {
-    kit.add("seam",tube([[side*.062,.466,-.035],[side*.132,.427,-.04],[side*.187,.375,-.038]],.003,8));
-    kit.add("shirt",tube([[side*.146,.052,-.057],[side*.108,.107,-.104],[side*.071,.162,-.11]],.009,10));
-    kit.add("shirt",tube([[side*.13,.024,-.074],[side*.1,.051,-.094],[side*.063,.082,-.112]],.007,9));
+  for (const side of [-1, 1]) {
+    // Fold the polo collar down onto the chest and run piping along its edge.
+    kit.add(
+      "seam",
+      skin(
+        "y",
+        [
+          [0.493, side * 0.044, 0.038, 0.024, 0.007, 2.2],
+          [0.477, side * 0.051, 0.056, 0.04, 0.009, 2.3],
+          [0.454, side * 0.061, 0.072, 0.042, 0.009, 2.3],
+          [0.425, side * 0.074, 0.094, 0.026, 0.008, 2.5],
+          [0.397, side * 0.085, 0.106, 0.002, 0.003, 2],
+        ],
+        12,
+        12,
+      ),
+    );
+    kit.add(
+      "stitching",
+      tube(
+        [
+          [side * 0.018, 0.472, 0.065],
+          [side * 0.026, 0.452, 0.078],
+          [side * 0.055, 0.421, 0.101],
+          [side * 0.084, 0.399, 0.108],
+        ],
+        0.0016,
+        12,
+      ),
+    );
+    kit.add(
+      "seam",
+      tube(
+        [
+          [side * 0.074, 0.472, -0.027],
+          [side * 0.142, 0.45, -0.027],
+          [side * 0.205, 0.425, -0.031],
+        ],
+        0.0025,
+        9,
+      ),
+    );
+    kit.add(
+      "shirt",
+      tube(
+        [
+          [side * 0.146, 0.052, -0.057],
+          [side * 0.108, 0.107, -0.104],
+          [side * 0.071, 0.162, -0.11],
+        ],
+        0.009,
+        10,
+      ),
+    );
+    kit.add(
+      "shirt",
+      tube(
+        [
+          [side * 0.13, 0.024, -0.074],
+          [side * 0.1, 0.051, -0.094],
+          [side * 0.063, 0.082, -0.112],
+        ],
+        0.007,
+        9,
+      ),
+    );
   }
-  kit.add("seam",new THREE.TorusGeometry(.064,.006,6,24),[0,.469,-.006],[HALF_PI+.12,0,0]);
+  kit.add("seam", new THREE.TorusGeometry(0.067, 0.003, 6, 28), [0, 0.481, -0.007], [HALF_PI, 0, 0]);
   pinShield(kit, [0.092, 0.268, 0.114], [0, 0.27, 0], 0.044);
 
   return kit;
 }
 
-function sculptHead(): Kit<Cloth> {
-  const kit = new Kit<Cloth>()
-    .add("skin", skin("y", [
-      [-0.045, 0, -0.008, 0.05, 0.05, 2],
-      [0.02, 0, -0.004, 0.05, 0.051, 2],
-      [0.07, 0, 0.004, 0.052, 0.056, 2],
-      [0.1, 0, 0.006, 0.04, 0.045, 2],
-    ], 20))
-    .add("skin", skin("y", [
-      [0.02, 0, 0.042, 0.014, 0.014, 2],
-      [0.03, 0, 0.036, 0.042, 0.044, 2.1],
-      [0.06, 0, 0.022, 0.066, 0.076, 2.2],
-      [0.1, 0, 0.012, 0.08, 0.092, 2.2],
-      [0.14, 0, 0.006, 0.086, 0.099, 2.2],
-      [0.18, 0, 0, 0.086, 0.1, 2.2],
-      [0.215, 0, -0.002, 0.074, 0.088, 2.1],
-      [0.24, 0, -0.004, 0.044, 0.054, 2],
-      [0.247, 0, -0.004, 0.014, 0.018, 2],
-    ], 30))
-    // Nose, mouth.
-    .add("skin", ball(1, 14, 10), [0, 0.113, 0.106], [0.2, 0, 0], [0.0155, 0.0135, 0.0145])
-    .add("skin", ball(1, 12, 8), [0, 0.13, 0.1025], [-0.16, 0, 0], [0.009, 0.026, 0.0095])
-    .add("lip", tube([[-0.022, 0.0785, 0.095], [-0.01, 0.0745, 0.1005], [0, 0.0735, 0.102], [0.01, 0.0745, 0.1005], [0.022, 0.0785, 0.095]], 0.003, 16))
-    // Black crop: a soft cap with layered tufts swept to one side.
-    .add("hair", skin("y", [
-      [0.073, 0, -0.059, 0.04, 0.021, 2],
-      [0.095, 0, -0.046, 0.074, 0.046, 2.1],
-      [0.125, 0, -0.038, 0.09, 0.07, 2.2],
-      [0.165, 0, -0.026, 0.0955, 0.084, 2.2],
-      [0.2, 0, -0.013, 0.096, 0.097, 2.2],
-      [0.228, 0, -0.005, 0.088, 0.1, 2.2],
-      [0.252, 0, -0.004, 0.066, 0.078, 2.1],
-      [0.266, 0, -0.004, 0.034, 0.042, 2],
-      [0.271, 0, -0.004, 0.01, 0.014, 2],
-    ], 28));
-
-  for (const s of [-1, 1]) {
-    kit
-      .add("skin", ball(1, 12, 10), [s * 0.09, 0.128, 0.004], [0, s * 0.35, s * -0.1], [0.0125, 0.027, 0.019])
-      .add("eye", ball(1, 12, 10), [s * 0.0335, 0.142, 0.0985], [0, s * 0.3, 0], [0.0088, 0.0122, 0.0055])
-      .add("white", ball(0.0026, 6, 5), [s * 0.0335 + 0.003, 0.1465, 0.1035])
-      .add("hair", rbox(0.034, 0.0082, 0.009, 0.004, 2), [s * 0.0345, 0.1665, 0.0985], [0, s * 0.33, s * -0.1])
-      // Sideburns.
-      .add("hair", rbox(0.012, 0.046, 0.024, 0.005, 2), [s * 0.0835, 0.146, 0.026], [0, 0, s * 0.03]);
-  }
-
-  // Taper the clipped nape into the swept crown.
-  kit.add("fade", skin("y", [
-    [.056,0,-.054,.035,.016,2], [.075,0,-.044,.06,.035,2],
-    [.11,0,-.036,.082,.061,2], [.15,0,-.029,.09,.071,2]
-  ],18));
-  const tuft = ball(1, 9, 7);
-  const rows: readonly (readonly [number, number, number, number, number, number])[] = [
-    // z, height, tufts, spacing, lean, length
-    [0.079, 0.238, 7, 0.0225, 0.75, 0.034],
-    [0.05, 0.264, 6, 0.025, 0.25, 0.04],
-    [0.012, 0.272, 6, 0.025, 0, 0.042],
-    [-0.03, 0.259, 6, 0.026, -0.35, 0.042],
-    [-0.066, 0.234, 6, 0.026, -0.8, 0.04],
-  ];
-  rows.forEach(([z, y, count, gap, lean, length], row) => {
-    for (let i = 0; i < count; i++) {
-      const x = (i - (count - 1) / 2) * gap;
-      const vary = Math.sin(row * 12.7 + i * 4.1);
-      const fall = (x / 0.09) ** 2;
-      kit.add(
-        "hair",
-        tuft,
-        [x, y - fall * 0.034 + vary * 0.003, z - fall * Math.sign(z) * 0.02],
-        [lean + vary * 0.14, 0.42 + vary * 0.2, -x * 7],
-        [0.016, 0.017 + vary * 0.004, length],
-      );
-    }
-  });
-  return kit;
-}
-
 function sculptUpperArm(side: number): Kit<Cloth> {
   return new Kit<Cloth>()
-    .add("shirt", skin("y", [
-      [0.058, side * -0.012, 0, 0.018, 0.022, 2],
-      [0.045, side * -0.008, 0, 0.046, 0.052, 2],
-      [0, 0, 0, 0.064, 0.071, 2.1],
-      [-0.08, 0, 0, 0.06, 0.066, 2.1],
-      [-0.158, 0, 0, 0.062, 0.067, 2.1],
-      [-0.176, 0, 0, 0.055, 0.06, 2],
-    ], 22))
-    .add("red", new THREE.TorusGeometry(0.0605, 0.0068, 8, 28), [0, -0.163, 0], [HALF_PI, 0, 0], [1, 1.08, 1])
-    .add("skin", skin("y", [
-      [-0.13, 0, 0, 0.04, 0.043, 2],
-      [-0.2, 0, 0, 0.048, 0.052, 2],
-      [-0.27, 0, 0, 0.0385, 0.041, 2],
-      [-0.298, 0, 0, 0.022, 0.024, 2],
-    ], 18));
+    .add(
+      "shirt",
+      skin(
+        "y",
+        [
+          [0.046, side * -0.029, 0, 0.035, 0.042, 2],
+          [0.026, side * -0.012, 0, 0.061, 0.065, 2],
+          [0, 0, 0, 0.067, 0.075, 2.1],
+          [-0.066, 0, 0, 0.064, 0.069, 2.1],
+          [-0.1, side * 0.003, 0.002, 0.061, 0.067, 2.2],
+          [-0.119, 0, 0, 0.064, 0.068, 2.1],
+          [-0.158, 0, 0, 0.062, 0.067, 2.1],
+          [-0.176, 0, 0, 0.055, 0.06, 2],
+        ],
+        22,
+      ),
+    )
+    .add("red", new THREE.TorusGeometry(0.0615, 0.0045, 8, 28), [0, -0.163, 0], [HALF_PI, 0, 0], [1, 1.08, 1])
+    .add(
+      "skin",
+      skin(
+        "y",
+        [
+          [-0.13, 0, 0, 0.04, 0.043, 2],
+          [-0.2, 0, 0, 0.048, 0.052, 2],
+          [-0.27, 0, 0, 0.0385, 0.041, 2],
+          [-0.298, 0, 0, 0.022, 0.024, 2],
+        ],
+        18,
+      ),
+    );
 }
 
 function sculptForearm(side: number): Kit<Cloth> {
   const palm = -side; // the palm faces the body
   const kit = new Kit<Cloth>()
-    .add("skin", skin("y", [
-      [0.034, 0, 0, 0.02, 0.022, 2],
-      [0.018, 0, 0, 0.037, 0.039, 2],
-      [-0.06, 0, 0.002, 0.046, 0.049, 2.1],
-      [-0.15, 0, 0.002, 0.034, 0.038, 2.1],
-      [-0.222, 0, 0, 0.0245, 0.03, 2.1],
-      [-0.255, 0, 0, 0.025, 0.033, 2.1],
-      [-0.275, 0, 0, 0.018, 0.026, 2],
-    ], 18))
-    .add("skin", rbox(0.046, 0.072, 0.082, 0.02, 2), [side * 0.006, -0.292, 0]);
+    .add(
+      "skin",
+      skin(
+        "y",
+        [
+          [0.034, 0, 0, 0.02, 0.022, 2],
+          [0.018, 0, 0, 0.037, 0.039, 2],
+          [-0.06, 0, 0.002, 0.046, 0.049, 2.1],
+          [-0.15, 0, 0.002, 0.034, 0.038, 2.1],
+          [-0.222, 0, 0, 0.0245, 0.03, 2.1],
+          [-0.255, 0, 0, 0.025, 0.033, 2.1],
+          [-0.275, 0, 0, 0.018, 0.026, 2],
+        ],
+        18,
+      ),
+    )
+    .add(
+      "skin",
+      skin(
+        "y",
+        [
+          [-0.252, 0, 0, 0.025, 0.031, 2.1],
+          [-0.276, side * 0.004, 0.003, 0.026, 0.04, 2.4],
+          [-0.302, side * 0.006, 0, 0.022, 0.041, 2.8],
+          [-0.321, side * 0.006, 0, 0.018, 0.039, 2.4],
+          [-0.328, side * 0.006, 0, 0.012, 0.033, 2.1],
+        ],
+        14,
+        10,
+      ),
+    );
   const finger = new THREE.CapsuleGeometry(0.0108, 0.03, 4, 8);
   for (let i = 0; i < 4; i++) {
     const z = 0.0305 - i * 0.0203;
     const drop = i === 3 ? 0.005 : i === 1 ? -0.003 : 0;
     kit
+      .add("skin", ball(1, 8, 6), [side * 0.022, -0.308 + drop, z], [0, 0, 0], [0.009, 0.016, 0.009])
+      .add("nail", ball(1, 8, 5), [palm * 0.038, -0.298 + drop, z], [0, 0, 0], [0.0016, 0.007, 0.006])
       .add("skin", finger, [palm * 0.003, -0.327 + drop, z], [0, 0, HALF_PI])
       .add("skin", finger, [palm * 0.0275, -0.308 + drop, z], [0, 0, palm * 0.12]);
   }
-  kit.add("skin", new THREE.CapsuleGeometry(0.0122, 0.036, 4, 8), [palm * 0.028, -0.279, 0.034], [0.75, 0, palm * 0.35]);
+  kit.add(
+    "skin",
+    new THREE.CapsuleGeometry(0.0122, 0.036, 4, 8),
+    [palm * 0.028, -0.279, 0.034],
+    [0.75, 0, palm * 0.35],
+  );
   if (side > 0) {
     // Watch on the left wrist.
     kit
-      .add("sole", new THREE.TorusGeometry(0.029, 0.0072, 8, 24), [0, -0.222, 0], [HALF_PI, 0, 0], [0.9, 1.08, 1.5])
-      .add("steel", new THREE.CylinderGeometry(0.0165, 0.0175, 0.01, 20), [side * 0.031, -0.222, 0], [0, 0, HALF_PI]);
+      .add(
+        "patch",
+        new THREE.TorusGeometry(0.029, 0.0072, 8, 24),
+        [0, -0.222, 0],
+        [HALF_PI, 0, 0],
+        [0.9, 1.08, 1.5],
+      )
+      .add(
+        "steel",
+        new THREE.CylinderGeometry(0.0165, 0.0175, 0.01, 20),
+        [side * 0.031, -0.222, 0],
+        [0, 0, HALF_PI],
+      )
+      .add(
+        "leather",
+        new THREE.CylinderGeometry(0.013, 0.013, 0.002, 16),
+        [side * 0.037, -0.222, 0],
+        [0, 0, HALF_PI],
+      )
+      .add("sole", rbox(0.002, 0.018, 0.0015, 0.0005), [side * 0.039, -0.222, 0], [0.68, 0, 0]);
   }
   return kit;
 }
@@ -534,7 +600,7 @@ export function makeMechanic() {
     if (pieces.length) group.add(new THREE.Mesh(mergeGeometries(pieces), cloth));
     for (const g of pieces) g.dispose();
     group.name = name;
-    // The page caches the sun map. Only the travelling floor shadow follows him.
+    // The page caches the sun map. Only contact shadows follow the feet.
     group.traverse((o) => {
       o.receiveShadow = true;
     });
@@ -544,7 +610,10 @@ export function makeMechanic() {
 
   const pelvis = bone("pelvis", sculptPelvis());
   const chest = bone("chest", sculptChest());
-  const head = bone("head", sculptHead());
+  const { head, expression } = makeHead(
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }),
+  );
+  root.add(head);
   const wrench = bone("wrench", sculptWrench());
   // Index 0 is the mechanic's left (+X), index 1 the right (-X).
   const sides = [1, -1] as const;
@@ -669,12 +738,24 @@ export function makeMechanic() {
       0.008 * breath;
     chest.rotation.set(lean, -0.1 * stride - 0.13 * inspect, -0.02 * shift, "YXZ");
     head.position.set(0, 0.478, -0.004).applyQuaternion(chest.quaternion).add(chest.position);
+    // Blink during changes of focus, keeping the still at t=4 open-eyed.
+    let blink = 0;
+    for (const start of [1.06, 4.68, 9.53, 13.71, 16.22, 20.73, 22.35, 26.43, 29.31])
+      blink += during(start, start + 0.074, start + 0.092, start + 0.205);
+    const focus = 0.28 * search + 0.29 * brace + 0.14 * drawer;
+    expression(focus, blink);
     const glance = bodyYaw(Math.min(c + 0.23, 29.99)) - yaw;
     const lookDown = during(0.55, 1.39, 9.39, 9.85) + during(26.2, 26.9, 29.56, 30);
     head.rotation.set(
-      0.08 + 0.64 * lookDown + 0.82 * during(14.28, 15.3, 20.64, 21.45) + 0.32 * inspect,
+      0.08 +
+        0.04 * breath +
+        0.04 * pull * brace +
+        0.64 * lookDown +
+        0.82 * during(14.28, 15.3, 20.64, 21.45) +
+        0.32 * inspect -
+        0.32 * during(21.6, 22, 22.19, 22.56),
       glance - 0.24 * search + 0.13 * search * Math.sin(c * 6) + 0.91 * during(21.54, 22, 22.18, 22.69),
-      0,
+      -0.08 * search + 0.065 * brace - 0.055 * inspect,
       "YXZ",
     );
 
