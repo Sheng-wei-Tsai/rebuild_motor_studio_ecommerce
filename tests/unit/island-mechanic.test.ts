@@ -153,3 +153,23 @@ it("keeps body and tool clear of the scooter surface and lift through the cycle"
     });
   }
 });
+
+it("narrows the eyes while working, blinks on a glance and resets after seeking", () => {
+  const head = root.getObjectByName("head")!;
+  const eyes = head.getObjectByName("eyes")!;
+  pose(0);
+  const relaxed = eyes.scale.y;
+  pose(4);
+  const focused = eyes.scale.y;
+  expect(focused).toBeLessThan(relaxed);
+  expect(focused).toBeGreaterThan(0.65);
+  pose(4.76);
+  expect(eyes.scale.y).toBeLessThan(0.1);
+  pose(17.4);
+  const working = head.rotation.x;
+  pose(22.1);
+  expect(head.rotation.y).toBeGreaterThan(0.8);
+  expect(head.rotation.x).toBeLessThan(working);
+  pose(4);
+  expect(eyes.scale.y).toBe(focused);
+});
