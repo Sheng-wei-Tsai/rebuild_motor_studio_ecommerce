@@ -1,4 +1,4 @@
-import { embeddedFrame, workshop, miniBay, workshopLayers } from "../../src/components/island/Workshop";
+import { embeddedFrame, streetCenterZ, workshop, miniBay, workshopLayers } from "../../src/components/island/Workshop";
 import { Matrix4, Mesh, Object3D, Scene, Raycaster, Vector3, InstancedMesh } from "three";
 import { vi } from "vitest";
 import { makeMini } from "../../src/components/island/Mini";
@@ -78,6 +78,30 @@ it("keeps the parked scooters clear of the Mini grille and both headlights", () 
         (bounds.max.x - miniBay.x) * Math.cos(miniBay.yaw) -
         (bounds.max.z - miniBay.z) * Math.sin(miniBay.yaw);
       expect(relativeX).toBeLessThan(-0.72);
+    }
+  });
+});
+it("parks both street scooters nose out on asphalt between four painted lines", () => {
+  withWorkshop((scene) => {
+    const surface = scene.children.filter(o => o instanceof InstancedMesh && o.geometry.type === "BoxGeometry");
+    const ground = (x: number, z: number) =>
+      new Raycaster(new Vector3(x, 0.1, z), new Vector3(0, -1, 0)).intersectObjects(surface)[0].point.y;
+    const parked = scene.children.filter(o => o.name === "scooter" && o.position.z > 3.55);
+    expect(parked).toHaveLength(2);
+    expect(parked[0].position.x * parked[1].position.x).toBeLessThan(0);
+    for (const bike of parked) {
+      const { x, z } = bike.position;
+      const bounds = new Box3().setFromObject(bike, true);
+      expect(new Vector3(1, 0, 0).applyQuaternion(bike.quaternion).z).toBeCloseTo(1);
+      expect(bounds.min.z).toBeGreaterThan(3.63);
+      expect(bounds.max.z).toBeLessThan(5.65);
+      expect(bounds.min.x).toBeGreaterThan(x - 0.51);
+      expect(bounds.max.x).toBeLessThan(x + 0.51);
+      for (const side of [-1, 1]) {
+        expect(ground(x, z + 0.65 * side)).toBeCloseTo(bounds.min.y, 4);
+        expect(ground(x + side * 0.54, z)).toBeGreaterThan(bounds.min.y);
+        expect(ground(x, z + side * 1.04)).toBeGreaterThan(bounds.min.y);
+      }
     }
   });
 });
@@ -190,7 +214,7 @@ it("keeps the whole street inside the larger English frame through a full turn",
       }
     });
     const { width, height, lift } = embeddedFrame;
-    const target = new Vector3(0, 4.72, 0.5);
+    const target = new Vector3(0, 4.72, streetCenterZ);
     for (let degrees = 0; degrees < 360; degrees += 10) {
       const turn = (degrees * Math.PI) / 180;
       const eye = new Vector3(Math.sin(turn) * 22, 7.46, Math.cos(turn) * 22).add(target);
