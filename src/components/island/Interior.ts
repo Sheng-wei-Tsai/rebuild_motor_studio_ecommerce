@@ -17,9 +17,9 @@ const black = 0x191e27,
   half = Math.PI / 2;
 
 // The bench wall sits left of the glazed reception. Their shared corner carries
-// the column, the side screen runs back to the wall and the sliding door faces the street.
+// the column. Blinds and then the sliding door run along the side facing the workshop.
 const benchShift = -0.8;
-const corner = { x: 1.32, z: 0.45 } as const;
+const corner = { x: 1.32, z: 0.6 } as const;
 
 type Instance = { name: string; color: number; matrix: T.Matrix4 };
 
@@ -373,8 +373,8 @@ function stairs(at: Place) {
   flight.bar(red, [0.246, rise + 0.72, run * 0.5], [0.246, top * rise + 0.72, run * (top - 0.5)], 0.041);
   flight.bar(red, [0.246, rise + 0.72, run * 0.5], [0.246, 0.46, run * 0.5], 0.041);
   flight.box(0x426086, -0.218, 0.6, 1.46, 0.05, 1.2, 0.8);
-  drawers(at, "auxiliary-bank", 1.76, -1.96, 0.672, 0.91, 0.4);
-  const fan = at("fan", 2.3, 0, -1.63, 0.2);
+  drawers(at, "auxiliary-bank", 1.58, -1.62, 0.672, 0.91, 0.4, half);
+  const fan = at("fan", 1.6, 0, -1.08, 0.75);
   fan.cyl(white, 0, 0.035, 0, 0.313, 0.07, 0.313);
   fan.cyl(steel, 0, 0.357, 0, 0.045, 0.65, 0.045);
   for (const d of [0.46, 0.36, 0.26]) fan.ring(silver, 0, 0.7, 0.071, d, d, 0.36);
@@ -385,38 +385,43 @@ function stairs(at: Place) {
       fan.ball(0x7491b0, 0.115 * Math.sin(a), 0.7 + 0.115 * Math.cos(a), 0.019, 0.106, 0.205, 0.035, 0, 0, -a);
   }
   fan.ball(cream, 0, 0.7, 0.07, 0.123, 0.123, 0.116);
-  const barrel = at("barrel", 2.75, 0, -1.6);
+  const barrel = at("barrel", 2.35, 0, -2.12);
   barrel.cyl(0x203992, 0, 0.391, 0, 0.453, 0.782, 0.453);
   for (const y of [0.108, 0.634]) barrel.cyl(blue, 0, y, 0, 0.469, 0.035, 0.469);
   barrel.cyl(black, 0, 0.816, 0, 0.475, 0.073, 0.475);
 }
 
-// Glass screen with an automatic sliding door, half open towards the lift.
+// Glass screen. The automatic door continues the line of the blinds and opens
+// between the workshop and the reception; its leaf slides towards the street.
 function partition(room: T.Group, at: Place) {
   const { x, z } = corner,
     right = 3.31,
     rear = -2.44,
-    head = 2.36;
-  const door = { from: 1.79, to: 2.55 };
+    head = 2.36,
+    middle = (x + right) / 2;
+  const door = { from: -0.88, to: -0.12 };
+  const parked = z - 0.4,
+    inside = x + 0.075;
   const frame = at("partition");
-  for (const y of [0.025, 3.12]) frame.box(black, x, y, (z + rear) / 2, 0.06, 0.05, z - rear);
-  for (const b of [rear + 0.03, -1, z]) frame.box(black, x, 1.57, b, 0.06, 3.14, 0.05);
-  frame.box(black, (x + right) / 2, 3.12, z, right - x, 0.05, 0.06);
-  for (const a of [door.from, door.to, right - 0.025]) frame.box(black, a, 1.57, z, 0.05, 3.14, 0.06);
+  frame.box(black, x, 3.12, (z + rear) / 2, 0.06, 0.05, z - rear);
+  frame.box(black, middle, 3.12, z, right - x, 0.05, 0.06);
+  for (const b of [rear + 0.03, door.from, door.to, z]) frame.box(black, x, 1.57, b, 0.06, 3.14, 0.05);
+  for (const a of [middle, right - 0.025]) frame.box(black, a, 1.57, z, 0.05, 3.14, 0.06);
   for (const [a, b] of [
-    [x, door.from],
-    [door.to, right],
+    [rear, door.from],
+    [door.to, z],
   ])
-    frame.box(black, (a + b) / 2, 0.035, z, b - a, 0.07, 0.06);
+    frame.box(black, x, 0.035, (a + b) / 2, 0.06, 0.07, b - a);
+  frame.box(black, middle, 0.035, z, right - x, 0.07, 0.06);
   // Operator housing, motion sensor and a flush floor track.
   const track = at("door-track");
-  track.box(steel, (door.from + right) / 2, 0.005, z + 0.06, right - door.from, 0.01, 0.03);
-  track.box(silver, (door.from + right) / 2, head + 0.09, z + 0.05, right - door.from, 0.17, 0.13);
-  track.box(black, (door.from + door.to) / 2, head + 0.1, z + 0.125, 0.18, 0.055, 0.03);
-  const leaf = at("sliding-door", door.to + 0.17, 0, z + 0.075);
-  for (const a of [-0.38, 0.38]) leaf.box(black, a, head / 2, 0, 0.04, head - 0.03, 0.035);
-  for (const y of [0.055, head - 0.03]) leaf.box(black, 0, y, 0, 0.8, 0.06, 0.035);
-  leaf.box(steel, -0.33, 1.08, 0.03, 0.025, 0.36, 0.03);
+  track.box(steel, inside, 0.005, (door.from + z) / 2, 0.03, 0.01, z - door.from);
+  track.box(silver, inside, head + 0.09, (door.from + z) / 2, 0.13, 0.17, z - door.from);
+  track.box(black, x - 0.045, head + 0.1, (door.from + door.to) / 2, 0.05, 0.055, 0.18);
+  const leaf = at("sliding-door", inside, 0, parked);
+  for (const b of [-0.37, 0.37]) leaf.box(black, 0, head / 2, b, 0.035, head - 0.03, 0.04);
+  for (const y of [0.055, head - 0.03]) leaf.box(black, 0, y, 0, 0.035, 0.06, 0.78);
+  leaf.box(steel, 0.03, 1.08, -0.32, 0.03, 0.36, 0.025);
 
   const glass = new T.MeshStandardMaterial({
     color: 0xbfe6f2,
@@ -434,47 +439,50 @@ function partition(room: T.Group, at: Place) {
     sheet.rotation.y = yaw;
     room.add(sheet);
   }
-  pane("side-glass", z - rear, 3.05, x, 1.57, (z + rear) / 2, half);
-  pane("front-glass", door.from - x, 3.05, (x + door.from) / 2, 1.57, z);
-  pane("front-glass", right - door.to, 3.05, (door.to + right) / 2, 1.57, z);
-  pane("front-glass", door.to - door.from, 3.1 - head - 0.17, (door.from + door.to) / 2, (3.1 + head + 0.17) / 2, z);
-  pane("door-glass", 0.74, head - 0.1, door.to + 0.17, head / 2, z + 0.075);
+  const lintel = head + 0.17;
+  pane("side-glass", door.from - rear, 3.05, x, 1.57, (door.from + rear) / 2, half);
+  pane("side-glass", z - door.to, 3.05, x, 1.57, (door.to + z) / 2, half);
+  pane("side-glass", door.to - door.from, 3.1 - lintel, x, (3.1 + lintel) / 2, (door.from + door.to) / 2, half);
+  pane("front-glass", right - x, 3.05, middle, 1.57, z);
+  pane("door-glass", 0.72, head - 0.1, inside, head / 2, parked, half);
   // Safety marks make the clear glass legible.
   const marks = at("glass-marks");
-  for (let i = 0; i < 6; i++) marks.box(white, x + 0.06 + i * 0.075, 1.25, z + 0.004, 0.045, 0.045, 0.004);
-  for (let i = 0; i < 8; i++) marks.box(white, x - 0.004, 1.25, 0.32 - i * 0.16, 0.004, 0.045, 0.045);
-  decal(room, "door-label", door.to + 0.17, 1.42, z + 0.082, 0.4, 0.15, (c) => {
-    c.fillStyle = "#c42030";
-    c.fillRect(0, 0, 512, 192);
-    c.fillStyle = "#ffffff";
-    c.font = 'bold 128px "PingFang TC",sans-serif';
-    c.fillText("自動門", 62, 142, 388);
-  });
+  for (let i = 0; i < 25; i++) marks.box(white, x + 0.07 + i * 0.077, 1.25, z + 0.004, 0.04, 0.04, 0.004);
+  for (const side of [-1, 1]) {
+    const label = decal(room, "door-label", inside + side * 0.012, 1.46, parked, 0.52, 0.195, (c) => {
+      c.fillStyle = "#c42030";
+      c.fillRect(0, 0, 512, 192);
+      c.fillStyle = "#ffffff";
+      c.font = 'bold 128px "PingFang TC",sans-serif';
+      c.fillText("自動門", 62, 142, 388);
+    });
+    label.rotation.y = side * half;
+  }
 }
 
-// Customer seating and the owner's desk, between the sliding door and the stairs.
+// The owner's desk, with stock shelves behind it and the customer sofa on the same side.
 function reception(at: Place) {
   const oak = 0xb98a5c;
-  at("reception-floor").box(0x9b7a5a, 2.31, 0.006, -0.69, 1.92, 0.01, 2.18);
-  const desk = at("desk", 2.82, 0, -0.82);
-  desk.box(oak, 0, 0.725, 0, 0.92, 0.05, 0.52);
-  desk.box(charcoal, 0, 0.42, 0.2, 0.86, 0.56, 0.03);
-  for (const x of [-0.43, 0.43]) desk.box(charcoal, x, 0.35, 0, 0.04, 0.7, 0.48);
-  desk.box(charcoal, 0.26, 0.47, -0.04, 0.3, 0.44, 0.4);
-  const screen = at("desk-monitor", 2.68, 0.75, -0.8, -0.5);
+  at("reception-floor").box(0x9b7a5a, 2.31, 0.006, -0.62, 1.92, 0.01, 2.36);
+  const desk = at("desk", 2.2, 0, -0.74);
+  desk.box(oak, 0, 0.725, 0, 0.84, 0.05, 0.46);
+  desk.box(charcoal, 0, 0.42, 0.18, 0.78, 0.56, 0.03);
+  for (const x of [-0.39, 0.39]) desk.box(charcoal, x, 0.35, 0, 0.04, 0.7, 0.42);
+  desk.box(charcoal, 0.22, 0.47, -0.04, 0.3, 0.44, 0.4);
+  const screen = at("desk-monitor", 2.06, 0.75, -0.74, -0.5);
   screen.box(black, 0, 0.008, 0, 0.2, 0.016, 0.14);
   screen.box(black, 0, 0.09, 0, 0.035, 0.16, 0.03);
   screen.box(black, 0, 0.27, 0, 0.48, 0.29, 0.026);
   screen.box(0x9cc6e2, 0, 0.27, -0.015, 0.45, 0.26, 0.004);
-  const papers = at("desk-papers", 3, 0.75, -0.76, 0.15);
+  const papers = at("desk-papers", 2.4, 0.75, -0.7, 0.15);
   papers.box(white, 0, 0.006, 0, 0.21, 0.012, 0.28);
   for (let i = 0; i < 4; i++) papers.box(0x939294, 0, 0.014, 0.09 - i * 0.045, 0.15, 0.002, 0.01);
   papers.bar(red, [0.14, 0.012, -0.08], [0.16, 0.012, 0.07], 0.012);
-  const phone = at("desk-phone", 3.17, 0.75, -0.94);
+  const phone = at("desk-phone", 2.53, 0.75, -0.86);
   phone.box(black, 0, 0.022, 0, 0.13, 0.044, 0.15);
   phone.box(charcoal, -0.045, 0.055, 0, 0.035, 0.03, 0.16);
 
-  const chair = at("owner-chair", 2.8, 0, -1.2, 0.15);
+  const chair = at("owner-chair", 2.12, 0, -1.09, 0.15);
   for (let i = 0; i < 5; i++) {
     const a = (i * Math.PI * 2) / 5;
     chair.bar(black, [0, 0.075, 0], [0.2 * Math.sin(a), 0.055, 0.2 * Math.cos(a)], 0.032);
@@ -485,20 +493,12 @@ function reception(at: Place) {
   chair.box(black, 0, 0.8, -0.18, 0.41, 0.56, 0.055, -0.1);
   chair.box(red, 0, 0.98, -0.166, 0.3, 0.035, 0.05, -0.1);
 
-  // Facing seats: a two-seat sofa along the side screen and one visitor chair.
-  const sofa = at("sofa", 1.65, 0, -0.42, half);
-  for (const x of [-0.5, 0.5]) for (const z of [-0.19, 0.19]) sofa.cyl(steel, x, 0.06, z, 0.035, 0.12, 0.035);
-  sofa.box(0x2c3341, 0, 0.21, 0, 1.12, 0.18, 0.5);
-  for (const x of [-0.24, 0.24]) sofa.box(0x3d4658, x, 0.35, 0.035, 0.46, 0.12, 0.43);
-  sofa.box(0x2c3341, 0, 0.5, -0.2, 1.12, 0.44, 0.11);
-  for (const x of [-0.52, 0.52]) sofa.box(0x2c3341, x, 0.36, 0, 0.09, 0.32, 0.5);
-  sofa.box(red, -0.27, 0.51, -0.06, 0.3, 0.27, 0.09, -0.25);
-  const visitor = at("visitor-chair", 2.86, 0, -0.14, 2.9);
-  for (const x of [-0.16, 0.16])
-    for (const z of [-0.16, 0.16]) visitor.bar(steel, [x * 1.15, 0, z * 1.15], [x, 0.43, z], 0.024);
-  visitor.box(red, 0, 0.45, 0, 0.38, 0.045, 0.37);
-  visitor.box(red, 0, 0.68, -0.18, 0.37, 0.24, 0.035, -0.12);
-  for (const x of [-0.15, 0.15]) visitor.bar(steel, [x, 0.45, -0.17], [x, 0.7, -0.2], 0.022);
+  const sofa = at("sofa", 3.04, 0, 0.12, -half);
+  for (const x of [-0.36, 0.36]) for (const z of [-0.17, 0.17]) sofa.cyl(steel, x, 0.06, z, 0.035, 0.12, 0.035);
+  sofa.box(0x8d4a32, 0, 0.2, 0, 0.86, 0.16, 0.48);
+  for (const x of [-0.2, 0.2]) sofa.box(0xc4764c, x, 0.345, 0.045, 0.39, 0.13, 0.39);
+  sofa.box(0x9c5538, 0, 0.51, -0.19, 0.86, 0.46, 0.1, -0.1);
+  for (const x of [-0.41, 0.41]) sofa.box(0x9c5538, x, 0.33, 0.01, 0.05, 0.2, 0.44);
 }
 
 function crate(at: Place, x: number, y: number, z: number, c: number, w: number) {
@@ -520,57 +520,44 @@ function oil(at: Place, x: number, y: number, z: number, color: number, yaw = 0)
   box(color === black ? red : black, 0, 0.113, 0.076, 0.101, 0.072, 0.008);
 }
 function stockroom(room: T.Group, at: Place) {
-  // Two bays on the left wall. Local +X is the wall, so the stock faces the shop.
-  const centre = -0.94;
-  const rack = at("parts-rack", 0, 0, centre, Math.PI);
-  const levels = [0.082, 0.57, 1.058, 1.546, 2.034, 2.522];
-  for (const y of levels) rack.box(cream, 3.058, y, 0, 0.487, 0.062, 1.66);
-  for (const x of [2.837, 3.27])
-    for (const z of [-0.81, 0, 0.81]) {
-      rack.box(cream, x, 1.277, z, 0.047, 2.554, 0.047);
-      if (x > 3) continue;
-      for (let j = 0; j < 24; j++) rack.box(charcoal, x - 0.024, 0.125 + j * 0.1, z, 0.004, 0.033, 0.015);
+  // Two bays behind the owner's desk, backing onto the stairs.
+  const centre = 2.4,
+    z = -1.6;
+  const rack = at("parts-rack", centre, 0, z);
+  const levels = [0.082, 0.57, 1.058, 1.546, 2.034];
+  for (const y of levels) rack.box(cream, 0, y, 0, 1.02, 0.062, 0.47);
+  for (const x of [-0.49, 0, 0.49])
+    for (const b of [-0.21, 0.21]) {
+      rack.box(cream, x, 1.033, b, 0.045, 2.066, 0.045);
+      if (b < 0) continue;
+      for (let j = 0; j < 19; j++) rack.box(charcoal, x, 0.125 + j * 0.1, b + 0.023, 0.015, 0.033, 0.004);
     }
-  for (let row = 0; row < 5; row++) {
+  for (let row = 0; row < 4; row++) {
     const y = levels[row] + 0.031;
-    // Rear bay: folding crates with the parts cartons above.
-    for (const z of [-0.2, -0.6]) {
-      if (row < 4) crate(at, -3.05, y, centre + z, steel, 0.42);
-      else rack.box(0xc28251, 3.05, y + 0.17, -z, 0.38, 0.34, 0.36);
-    }
-    // Front bay: oil, small-parts bins and boxed parts.
-    for (let j = 0; j < 4; j++) {
-      const z = -0.12 - j * 0.187;
-      if (row === 1) {
-        oil(at, -2.92, y, centre - z, j < 2 ? green : black, half);
-        continue;
-      }
-      const c = row < 3 ? blue : j < 2 ? red : green;
+    if (row < 3) crate(at, centre - 0.245, y, z, steel, 0.42);
+    else rack.box(0xc28251, -0.245, y + 0.17, 0, 0.4, 0.34, 0.36);
+    // Small-parts bins below boxed parts.
+    const c = row < 2 ? blue : row === 2 ? red : green;
+    for (let j = 0; j < 3; j++)
       for (let k = 0; k < 2; k++) {
-        rack.box(c, 3.055, y + 0.095 + k * 0.194, z, 0.343, 0.19, 0.176);
-        rack.box(row < 3 ? 0x142854 : white, 2.881, y + 0.1 + k * 0.194, z, 0.011, 0.121, 0.148);
-        // End labels also read through the side glazing.
-        rack.box(row < 3 ? 0x1a3675 : white, 3.229, y + 0.106 + k * 0.194, z, 0.008, 0.132, 0.134);
-        rack.box(cream, 2.87, y + 0.048 + k * 0.194, z, 0.02, 0.026, 0.076);
+        const x = 0.1 + j * 0.148,
+          b = y + 0.095 + k * 0.194;
+        rack.box(c, x, b, 0, 0.142, 0.19, 0.34);
+        rack.box(row < 2 ? 0x142854 : white, x, b + 0.012, 0.172, 0.118, 0.115, 0.008);
+        rack.box(cream, x, b - 0.05, 0.18, 0.066, 0.026, 0.016);
       }
-    }
-    // Labels on the end facing the street.
-    if (row !== 1)
-      for (let k = 0; k < 2; k++) rack.box(row > 2 ? white : 0x152a57, 3.055, y + 0.1 + k * 0.194, -0.772, 0.251, 0.124, 0.008);
   }
-  const carton = decal(room, "carton", -2.857, levels[4] + 0.22, centre - 0.2, 0.33, 0.09, (c) => {
+  decal(room, "carton", centre - 0.245, levels[3] + 0.22, z + 0.186, 0.34, 0.093, (c) => {
     c.fillStyle = "#342a2b";
     c.font = "900 102px Arial";
     c.fillText("WÜRTH", 13, 109, 490);
   });
-  carton.rotation.y = half;
-  for (const z of [-0.42, 0.4])
-    for (let i = 0; i < 2; i++) rack.tire(rubber, 3.03, 2.618 + i * 0.132, z, 1, 1, 1, half);
-  const ladder = at("ladder", -2.2, 0, -1.32, half);
-  for (const x of [-0.185, 0.185]) ladder.bar(silver, [x, 0, 0], [x, 2.121, -0.561], 0.045);
-  for (let i = 1; i <= 7; i++)
-    ladder.bar(steel, [-0.185, i * 0.278, -i * 0.0735], [0.185, i * 0.278, -i * 0.0735], 0.043);
-  const boxes = at("yellow-boxes", 0.97, 0, -0.62);
+  for (const x of [-0.24, 0.26]) rack.tire(rubber, x, 2.13, 0, 0.9, 0.9, 1, half);
+  const ladder = at("ladder", 2.7, 0, -1.08);
+  for (const x of [-0.15, 0.15]) ladder.bar(silver, [x, 0, 0], [x, 1.9, -0.25], 0.04);
+  for (let i = 1; i <= 6; i++)
+    ladder.bar(steel, [-0.15, i * 0.278, -i * 0.0366], [0.15, i * 0.278, -i * 0.0366], 0.036);
+  const boxes = at("yellow-boxes", 0.96, 0, -1.33);
   for (let i = 0; i < 3; i++) {
     boxes.box(0xe3a538, 0, 0.135 + i * 0.27, 0, 0.489, 0.27, 0.41);
     boxes.box(0xffc957, 0, 0.245 + i * 0.27, 0, 0.501, 0.05, 0.422);
@@ -606,7 +593,7 @@ function serviceEquipment(at: Place) {
   gas.cyl(steel, 0, 1.104, 0, 0.065, 0.103, 0.065);
   gas.cyl(white, 0, 1.155, 0.034, 0.092, 0.048, 0.092, half);
 
-  const cart = at("cart", -0.05, 0, -0.67);
+  const cart = at("cart", -0.28, 0, -0.67);
   for (const x of [-0.306, 0.306])
     for (const z of [-0.193, 0.193]) {
       cart.cyl(black, x, 0.053, z, 0.106, 0.041, 0.106, half);
@@ -618,7 +605,7 @@ function serviceEquipment(at: Place) {
     for (const z of [-0.203, 0.203]) cart.box(charcoal, 0, y + 0.037, z, 0.672, 0.09, 0.033);
   }
   for (let i = -2; i <= 2; i++)
-    can(at, -0.05 + i * 0.106, 1.004, -0.676, [white, red, blue, black, red][i + 2]);
+    can(at, -0.28 + i * 0.106, 1.004, -0.676, [white, red, blue, black, red][i + 2]);
   for (let i = -1; i <= 1; i++) {
     cart.box(i === 0 ? red : steel, 0.171 * i, 0.493, 0, 0.142, 0.1, 0.255);
     cart.cyl(cream, i * 0.149, 0.798, 0, 0.106, 0.155, 0.106);
@@ -627,16 +614,16 @@ function serviceEquipment(at: Place) {
   }
 }
 
-// Stock standing in the right-hand window. The cutaway removes it with the glass.
-function windowRack(at: Place) {
-  const shelf = at("window-rack", 2.87, 0, 1.07, -0.41);
+// The grey oil rack stays in the workshop, just in front of the sliding door.
+function oilRack(at: Place) {
+  const shelf = at("oil-rack", 0.8, 0, 0.32);
   for (const y of [0.073, 0.534, 0.995, 1.456]) shelf.box(0x727e87, 0, y, 0, 0.701, 0.06, 0.343);
   for (const x of [-0.322, 0.322])
     for (const z of [-0.15, 0.15]) shelf.cyl(steel, x, 0.75, z, 0.041, 1.5, 0.041);
   for (let i = -1; i <= 1; i++) {
-    const x = 2.87 + i * 0.179,
-      z = 1.07 + i * 0.078;
-    for (const y of [0.103, 0.564, 1.025]) oil(at, x, y, z, black, -0.41);
+    const x = 0.8 + i * 0.195,
+      z = 0.34;
+    for (const y of [0.103, 0.564, 1.025]) oil(at, x, y, z, y > 1 ? green : black);
     can(at, x, 1.486, z, i ? red : blue);
   }
 }
@@ -719,7 +706,7 @@ function floor(room: T.Group, at: Place) {
   ctx.fillStyle = "#c1b8ad";
   ctx.fillRect(0, 0, 512, 512);
   for (const [x, z, r] of [
-    [-0.05, -0.67, 0.66],
+    [-0.28, -0.67, 0.66],
     [-2.5, 1.3, 0.73],
     [-2.22, 0.36, 0.6],
     [-3.05, 0.62, 0.3],
@@ -730,15 +717,16 @@ function floor(room: T.Group, at: Place) {
     [2.24, 1.36, 0.27],
     [corner.x, corner.z, 0.33],
     [1.39, 1.13, 0.38],
-    [0.97, -0.62, 0.55],
+    [0.96, -1.33, 0.55],
+    [0.8, 0.32, 0.6],
     [-1.6, -1.88, 1.13],
     [0.36, -1.88, 1.16],
     [-0.64, -1.85, 0.52],
-    [-3, -1.4, 0.9],
-    [-3, -0.5, 0.9],
-    [2.3, -2, 1.2],
-    [2.8, -0.9, 0.8],
-    [1.65, -0.42, 0.75],
+    [-2.76, -1.6, 0.8],
+    [-2.76, -0.6, 0.8],
+    [2.3, -1.9, 1.2],
+    [2.2, -0.8, 0.8],
+    [3.04, 0.12, 0.6],
   ]) {
     const u = 256 + x * 64,
       v = 256 + z * 64;
@@ -804,6 +792,33 @@ function floor(room: T.Group, at: Place) {
     for (let j = -3; j <= 3; j++) {
       lift.box(steel, i * 0.104, 0.299, j * 0.104, 0.065, 0.002, 0.015, 0, (i + j) % 2 ? 0.59 : -0.59);
     }
+}
+
+// The second bay, raised and waiting beside the left wall.
+function spareLift(at: Place) {
+  const deck = 0.62,
+    lift = at("second-lift", -2.76, 0, -1.08, half);
+  const arm = Math.atan2(deck - 0.14, 1.5);
+  lift.box(rubber, 0, 0.005, 0, 2.12, 0.006, 0.92);
+  for (const z of [-0.29, 0.29]) {
+    lift.box(black, 0, 0.033, z, 1.94, 0.05, 0.108);
+    for (const s of [-1, 1])
+      lift.box(0x4a5362, 0, deck / 2 - 0.02, z + s * 0.033, 1.5 / Math.cos(arm), 0.06, 0.06, 0, 0, s * arm);
+    for (const [x, y] of [
+      [0, deck / 2 - 0.02],
+      [-0.74, 0.06],
+      [0.74, 0.06],
+      [-0.74, deck - 0.1],
+      [0.74, deck - 0.1],
+    ])
+      lift.cyl(steel, x, y, z + Math.sign(z) * 0.073, 0.058, 0.022, 0.058, half);
+  }
+  lift.box(black, 0, deck - 0.06, 0, 2, 0.08, 0.8);
+  lift.box(0x606876, 0, deck - 0.01, 0, 1.996, 0.02, 0.793);
+  for (const z of [-0.401, 0.401]) lift.box(red, 0, deck - 0.066, z, 1.84, 0.027, 0.004);
+  for (let i = -8; i <= 8; i++)
+    for (let j = -3; j <= 3; j++)
+      lift.box(steel, i * 0.112, deck + 0.001, j * 0.1, 0.065, 0.002, 0.015, 0, (i + j) % 2 ? 0.59 : -0.59);
 }
 
 function lighting(at: Place) {
@@ -872,15 +887,11 @@ export function installInterior(scene: T.Scene, logo: HTMLImageElement, layer: n
   stockroom(room, at);
   serviceEquipment(at);
   windowDisplay(room, at);
+  oilRack(at);
+  spareLift(at);
   lighting(at);
   finish();
   room.traverse((o) => o.layers.enable(layer));
-  const shopfront = new T.Group();
-  shopfront.name = "window-stock";
-  const front = fixtures(shopfront);
-  windowRack(front.at);
-  front.finish();
-  room.add(shopfront);
   scene.add(room);
   // Atmosphere scales top-level point lights with cloud cover and time of day.
   for (const [x, y, z, energy, color] of [

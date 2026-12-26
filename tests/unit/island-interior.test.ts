@@ -63,10 +63,10 @@ beforeAll(() => {
 
 it("keeps the photo order along the bench wall and across the shop floor", () => {
   for (const row of [
-    ["parts-rack", "certificates", "television", "power", "lightbox", "blind", "stairs"],
-    ["left-bank", "waste", "right-bank", "yellow-boxes", "column", "visitor-chair"],
+    ["certificates", "television", "power", "lightbox", "blind", "parts-rack"],
+    ["second-lift", "left-bank", "waste", "right-bank", "yellow-boxes", "column", "desk", "sofa"],
     ["small-chest", "toolbox", "parts-0", "parts-1", "drill", "vise"],
-    ["tyre-changer", "stool", "cart", "lift", "ramp", "cone", "inspection-board", "window-rack"],
+    ["tyre-changer", "stool", "cart", "lift", "ramp", "cone", "inspection-board"],
     ["regulator", "tool-board", "laptop", "tray"],
   ]) {
     const xs = row.map((name) => center(name).x);
@@ -86,31 +86,49 @@ it("puts the tyre changer and emissions tester where the large red chest stood",
   expect(fixture("tyre-changer").max.x).toBeGreaterThan(-2.3);
   expect(pieces.filter((p) => p.name === "emissions" && p.box.max.y > 1)).toEqual([]);
 });
-it("reaches the stairs only through the sliding door, past reception and the owner's desk", () => {
-  const side = fixture("side-glass"),
-    front = fixture("sliding-door"),
-    stairs = fixture("stairs");
-  // The blinds and side screen separate the workbench from the inner area.
-  expect(fixture("worktop").max.x).toBeLessThan(fixture("blind").min.x);
-  expect(fixture("blind").max.x).toBeLessThan(side.min.x);
-  expect(side.max.z).toBeGreaterThan(0.4);
-  expect(side.min.z).toBeLessThan(stairs.min.z);
-  for (const name of ["sofa", "desk", "owner-chair", "visitor-chair", "stairs", "auxiliary-bank", "fan", "barrel"]) {
+it("continues the blinds into an automatic door between the workshop and the reception", () => {
+  const blind = fixture("blind"),
+    door = fixture("sliding-door"),
+    side = fixture("side-glass"),
+    front = fixture("front-glass");
+  // One line from the rear wall: blinds, doorway, parked leaf, corner column.
+  expect(Math.abs(center("blind").x - center("sliding-door").x)).toBeLessThan(0.2);
+  expect(blind.max.z).toBeLessThan(-0.88);
+  expect(door.min.z).toBeGreaterThan(blind.max.z + 0.6);
+  expect(door.max.z).toBeLessThan(front.min.z);
+  for (const name of ["worktop", "oil-rack", "yellow-boxes"])
+    expect(fixture(name).max.x, name).toBeLessThan(side.min.x);
+  for (const name of ["sofa", "desk", "owner-chair", "parts-rack", "ladder", "stairs", "auxiliary-bank", "fan", "barrel"]) {
     expect(fixture(name).min.x, name).toBeGreaterThan(side.max.x);
     expect(fixture(name).max.z, name).toBeLessThan(front.min.z);
   }
-  for (const name of ["sofa", "desk", "owner-chair", "visitor-chair"])
-    expect(fixture(name).min.z, name).toBeGreaterThan(stairs.max.z);
-  expect(center("auxiliary-bank").x).toBeLessThan(center("fan").x);
-  expect(center("fan").x).toBeLessThan(center("barrel").x);
-  // Open doorway, then a walkway between the sofa and the desk.
+  // From the street inwards: desk, owner, shelves, stairs. The sofa shares the desk's side.
+  expect(fixture("owner-chair").min.z).toBeGreaterThan(fixture("parts-rack").max.z);
+  expect(center("desk").z).toBeGreaterThan(center("owner-chair").z);
+  expect(fixture("parts-rack").min.z).toBeGreaterThan(fixture("stairs").max.z);
+  expect(fixture("sofa").min.x).toBeGreaterThan(fixture("desk").max.x);
+  // The doorway, the way past the desk, and the way to the foot of the stairs.
   for (const [x1, x2, z1, z2] of [
-    [1.82, 2.3, 0.35, 0.6],
-    [1.92, 2.33, -1.3, 0.35],
+    [1.1, 1.75, -0.8, -0.3],
+    [1.5, 2.75, -0.42, 0.5],
+    [2.92, 3.25, -1.8, -0.36],
   ]) {
     const way = new Box3(new Vector3(x1, 0.02, z1), new Vector3(x2, 2, z2));
     expect(pieces.filter((p) => p.box.intersectsBox(way)).map((p) => p.name)).toEqual([]);
   }
+});
+it("keeps the engine oil in the workshop and gives the freed left wall a second lift", () => {
+  for (const { name, box } of pieces) if (name === "oil") expect(box.max.x).toBeLessThan(fixture("side-glass").min.x);
+  const rack = fixture("oil-rack"),
+    door = fixture("sliding-door");
+  // Beside the opening, not across it.
+  expect(rack.min.z).toBeGreaterThan(-0.12);
+  expect(door.min.x - rack.max.x).toBeLessThan(0.4);
+  const lift = fixture("second-lift");
+  expect(lift.max.x).toBeLessThan(fixture("worktop").min.x);
+  expect(lift.max.y).toBeCloseTo(0.622, 2);
+  for (const name of ["tyre-changer", "emissions", "gas", "pump"])
+    expect(lift.intersectsBox(fixture(name)), name).toBe(false);
 });
 it("grounds fixtures, seats tools on the worktop and mounts the wall displays", () => {
   for (const name of [
@@ -124,7 +142,8 @@ it("grounds fixtures, seats tools on the worktop and mounts the wall displays", 
     "barrel",
     "emissions",
     "pump",
-    "window-rack",
+    "oil-rack",
+    "second-lift",
     "parts-rack",
     "column",
     "ladder",
@@ -142,7 +161,6 @@ it("grounds fixtures, seats tools on the worktop and mounts the wall displays", 
     "sofa",
     "desk",
     "owner-chair",
-    "visitor-chair",
   ]) {
     expect(Math.abs(fixture(name).min.y), name).toBeLessThan(0.011);
   }
@@ -196,7 +214,10 @@ it("leaves the shield, TV, stairs and desk visible in the orthographic cutaway",
   for (const [name, share] of [
     ["sofa", 0.3],
     ["desk", 0.3],
-    ["stairs", 0.5],
+    ["parts-rack", 0.4],
+    ["oil-rack", 0.4],
+    ["second-lift", 0.4],
+    ["stairs", 0.25],
     ["emissions", 0.4],
     ["tyre-changer", 0.6],
   ] as const) {
