@@ -175,3 +175,21 @@ test("the English hero fills the first screen and leaves shopping links below it
   await paths.scrollIntoViewIfNeeded();
   await expect(paths.getByRole("link", { name: /Check inventory/ })).toBeInViewport();
 });
+
+test("English shopping links lead to used stock, the seller checklist and new models", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/en");
+  const shopping = page.getByRole("navigation", { name: "Scooter shopping" });
+  const links = shopping.getByRole("link");
+  await expect(links).toHaveCount(3);
+  await expect(links.nth(0)).toHaveAttribute("href", "/en/used-bikes");
+  await expect(links.nth(1)).toHaveAttribute("href", "/en/trade?intent=sell");
+  await expect(links.nth(2)).toHaveAttribute("href", "/en/new");
+
+  await links.first().focus();
+  await page.keyboard.press("Tab");
+  await expect(links.nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/en\/trade\?intent=sell$/);
+  await expect(page.locator(".rider-note")).toContainText("我想賣機車");
+});
