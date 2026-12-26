@@ -153,9 +153,7 @@ it("isolates the workshop cutaway and Mini from the street", () => {
     const room = scene.getObjectByName("workshop-interior")!;
     room.traverse((part) => {
       expect(part.layers.isEnabled(street)).toBe(true);
-      // The oil rack stands in the window and is cut away with the glass.
-      const window = part.name === "window-stock" || part.parent?.name === "window-stock";
-      expect(part.layers.isEnabled(mechanic)).toBe(!window);
+      expect(part.layers.isEnabled(mechanic)).toBe(true);
       expect(part.layers.isEnabled(mini)).toBe(false);
     });
     scene.traverse((part) => {
