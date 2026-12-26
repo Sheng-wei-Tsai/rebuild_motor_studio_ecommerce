@@ -115,6 +115,10 @@ test("the English workshop keeps navigation and directions usable without WebGL"
   await page.goto("/en");
   const shop = page.locator(".en-workshop");
   await expect(shop.getByRole("status")).toHaveText("Workshop preview");
+  for (const selector of [".mini-embed", ".mini-status", "figcaption"]) {
+    await expect(shop.locator(selector)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(shop.locator(selector)).toHaveCSS("background-image", "none");
+  }
   await expect(shop.locator("canvas")).toHaveCSS("background-image", /island\.webp/);
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(page.locator(".nav-book")).toBeVisible();

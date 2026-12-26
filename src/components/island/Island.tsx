@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { clockText, conditions, type Observation } from "./weather";
-import { miniBay, workshop } from "./Workshop";
+import { miniBay, workshop, workshopLayers } from "./Workshop";
 
 const views = ["全景", "正面", "看店長", "Mini"];
 const englishViews = ["360°", "Front", "Mechanic", "Mini"];
@@ -40,6 +40,7 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
     function refresh() {
       const now = Date.now();
       weather = conditions(now, record);
+      if (embedded) return;
       const { live, daylight, clouds, rain } = weather;
       report(
         live
@@ -154,7 +155,20 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
           previousWeather = weather;
         }
 
-        const blend = cmd.reduced || still ? 1 : 1 - Math.exp(-dt * 6);
+        // Cut between isolated subjects. Keep the smooth orbit within a subject.
+        const layer =
+          embedded && car
+            ? workshopLayers.mini
+            : embedded && target
+              ? workshopLayers.mechanic
+              : workshopLayers.street;
+        const switchLayer = !camera.layers.isEnabled(layer);
+        if (switchLayer) {
+          camera.layers.set(layer);
+          renderer.shadowMap.needsUpdate = true;
+        }
+        const blend =
+          cmd.reduced || still || switchLayer ? 1 : 1 - Math.exp(-dt * 6);
         angle += (cmd.angle - angle) * blend;
         zoom += (target - zoom) * blend;
         if (!cmd.paused) t += dt;
@@ -168,17 +182,25 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
           T.MathUtils.smoothstep(Math.sin(angle - carYaw), 0.82, 1);
         const span =
           Math.max(17.9, 15.4 / ratio) * (1 - zoom - mini) +
-          Math.max(4.18, 5.32 / ratio) * zoom +
+          Math.max(embedded ? 3.4 : 4.18, (embedded ? 5.68 : 5.32) / ratio) *
+            zoom +
           Math.max(3.08, 3.98 / ratio) * (mini - nose) +
-          Math.max(2.12, 2.04 / ratio) * nose;
+          Math.max(embedded ? 2.2 : 2.12, 2.04 / ratio) * nose;
         const y =
-            4.72 - 3.42 * zoom - 3.9 * mini - 0.16 * nose - 0.13 * profile,
+            4.72 -
+            (embedded ? 3.77 : 3.42) * zoom -
+            (embedded ? 3.81 : 3.9) * mini -
+            0.16 * nose -
+            0.13 * profile,
           z =
             0.5 +
             1.53 * zoom -
             (0.5 - miniBay.z) * mini +
             1.19 * Math.cos(carYaw) * nose,
-          x = miniBay.x * mini + 1.19 * Math.sin(carYaw) * nose;
+          x =
+            miniBay.x * mini +
+            1.19 * Math.sin(carYaw) * nose -
+            (embedded ? 0.6 * zoom : 0);
         camera.left = (-span * ratio) / 2;
         camera.right = -camera.left;
         camera.top = span / 2;
@@ -226,15 +248,16 @@ export default function Island({ embedded = false }: { embedded?: boolean }) {
       });
       renderer?.dispose();
     };
-  }, []);
+  }, [embedded]);
   function focusView(index: number, close = false, side = false) {
     const c = control.current;
     select(index);
     setFront(close);
     c.view = index;
     c.front = close;
+    const angle = embedded && index === 2 ? 0.48 : angles[index];
     const delta =
-      (close ? carYaw : side ? carYaw + Math.PI / 2 : angles[index]) - c.angle;
+      (close ? carYaw : side ? carYaw + Math.PI / 2 : angle) - c.angle;
     c.angle += Math.atan2(Math.sin(delta), Math.cos(delta));
   }
   function rotate(delta: number) {
