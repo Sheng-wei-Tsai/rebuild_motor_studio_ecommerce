@@ -41,6 +41,7 @@ const GUARDS: Record<string, Partial<Record<"GET" | "POST" | "PUT" | "PATCH" | "
   "api/booking": { POST: { open: "a rider's own request; closed until the shop turns it on" } },
   "api/booking/manage": { POST: { open: "needs the 256-bit key from the rider's own link" } },
   "api/care/calendar": { GET: { open: "a calendar file made from the address alone; nothing is read or kept" } },
+  "api/tianmu": { GET: { open: "public weather for one fixed CWA station, no user input or shop data" } },
   "api/check": { POST: { open: "the public symptom check; nothing is kept" } },
   "api/cron/manual-sources": { GET: "cron" },
   "api/cron/sync": { GET: "cron" },

@@ -1,17 +1,20 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import * as T from "three";
+import { clockText, conditions, type Observation } from "./weather";
 import { workshop } from "./Workshop";
 
-const views = ["全景", "正面", "看店長"];
-const angles = [0.58, 0, -0.145];
+const views = ["全景", "正面", "看店長", "Mini"];
+const angles = [0.58, 0, -0.145, 1.04];
 export default function Island() {
+  const [status, report] = useState("");
   const ref = useRef<HTMLCanvasElement>(null);
   const [view, select] = useState(0),
     [paused, pause] = useState(false),
     [state, set] = useState("loading");
   const control = useRef({
     view: 0,
+    pointer: 0,
     angle: angles[0],
     paused: false,
     reduced: false,
@@ -26,6 +29,57 @@ export default function Island() {
       pause(cmd.paused);
     }
     preference();
+    let record: Observation | null = null;
+    let weather = conditions(Date.now(), null);
+    const controller = new AbortController();
+    function refresh() {
+      const now = Date.now();
+      weather = conditions(now, record);
+      const { live, daylight, clouds, rain } = weather;
+      report(
+        live
+          ? [
+              live.description,
+              live.temperature === null ? null : live.temperature + "°C",
+              clockText(live.time) + " 觀測",
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : "依當地時間顯示",
+      );
+      const sky = canvas.parentElement!.style;
+      const middle = new T.Color(0x263254).lerp(
+        new T.Color(rain ? 0x536575 : clouds > 0.6 ? 0x838b91 : 0x92b6c7),
+        daylight,
+      );
+      const edge = new T.Color(0x0c1021).lerp(
+        new T.Color(rain ? 0x1f2c3b : clouds > 0.6 ? 0x343e4a : 0x365268),
+        daylight,
+      );
+      const sunset =
+        (1 - Math.min(1, Math.max(0, weather.height * 4))) *
+        daylight *
+        (1 - clouds);
+      middle.lerp(new T.Color(0xfc9c75), sunset);
+      edge.lerp(new T.Color(0x443454), sunset);
+      sky.setProperty("--sky", "#" + middle.getHexString());
+      sky.setProperty("--edge", "#" + edge.getHexString());
+    }
+    async function load() {
+      try {
+        const response = await fetch("/api/tianmu", {
+          signal: controller.signal,
+        });
+        if (response.ok) record = await response.json();
+      } catch {
+        /* Keep the previous observation only until it expires. */
+      }
+      if (!controller.signal.aborted) refresh();
+    }
+    refresh();
+    void load();
+    const timer = setInterval(refresh, 60000),
+      poll = setInterval(load, 600000);
     const logo = new Image();
     logo.src = "/assets/sign.svg";
     const scene = new T.Scene(),
@@ -35,6 +89,9 @@ export default function Island() {
       disposed = false;
     const lost = () => {
       cancelAnimationFrame(frame);
+      clearInterval(timer);
+      clearInterval(poll);
+      controller.abort();
       set("fallback");
     };
     async function start() {
@@ -48,7 +105,9 @@ export default function Island() {
       renderer.toneMapping = T.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.1;
       const animate = workshop(scene, logo);
-      let angle = angles[0],
+      let previousWeather: typeof weather | undefined;
+      let mini = 0,
+        angle = angles[0],
         zoom = 0,
         t = 4,
         previous = 0,
@@ -60,7 +119,8 @@ export default function Island() {
         if (now - previous < 31) return;
         const dt = Math.min(0.1, (now - previous) / 1000);
         previous = now;
-        const target = cmd.view === 2 ? 1 : 0;
+        const target = cmd.view === 2 ? 1 : 0,
+          car = cmd.view === 3 ? 1 : 0;
         const resize = w !== canvas.clientWidth || h !== canvas.clientHeight;
         if (resize) {
           w = canvas.clientWidth;
@@ -70,31 +130,41 @@ export default function Island() {
         }
         if (!w || !h) return;
         const still =
-          Math.abs(target - zoom) + Math.abs(cmd.angle - angle) < 0.0002;
-        if (cmd.paused && still && !resize) return;
+          Math.abs(car - mini) +
+            Math.abs(target - zoom) +
+            Math.abs(cmd.angle - angle) <
+          0.0002;
+        const changed = previousWeather !== weather;
+        if (cmd.paused && still && !resize && !changed) return;
+        if (changed) {
+          renderer.shadowMap.needsUpdate = true;
+          previousWeather = weather;
+        }
+
         const blend = cmd.reduced || still ? 1 : 1 - Math.exp(-dt * 6);
         angle += (cmd.angle - angle) * blend;
         zoom += (target - zoom) * blend;
         if (!cmd.paused) t += dt;
-        animate(t);
+        mini += (car - mini) * blend;
+        animate(t, weather);
         const ratio = w / h;
-        const span = T.MathUtils.lerp(
-          Math.max(17.68, 14.25 / ratio),
-          Math.max(4.18, 5.32 / ratio),
-          zoom,
-        );
-        const y = 4.72 - 3.42 * zoom,
-          z = 0.5 + 1.53 * zoom;
+        const span =
+          Math.max(17.9, 15.4 / ratio) * (1 - zoom - mini) +
+          Math.max(4.18, 5.32 / ratio) * zoom +
+          Math.max(4.18, 4.25 / ratio) * mini;
+        const y = 4.72 - 3.42 * zoom - 3.66 * mini,
+          z = 0.5 + 1.53 * zoom - 0.28 * mini,
+          x = 4.56 * mini;
         camera.left = (-span * ratio) / 2;
         camera.right = -camera.left;
         camera.top = span / 2;
         camera.bottom = -camera.top;
         camera.position.set(
-          Math.sin(angle) * 22,
+          x + Math.sin(angle) * 22,
           y + 7.46 - 1.24 * zoom,
           z + Math.cos(angle) * 22,
         );
-        camera.lookAt(0, y, z);
+        camera.lookAt(x, y, z);
         camera.updateProjectionMatrix();
         renderer.render(scene, camera);
       }
@@ -108,13 +178,20 @@ export default function Island() {
     });
     return () => {
       disposed = true;
+      controller.abort();
+      clearInterval(timer);
+      clearInterval(poll);
       cancelAnimationFrame(frame);
       media.removeEventListener("change", preference);
       canvas.removeEventListener("webglcontextlost", lost);
       scene.traverse((o) => {
         if (o instanceof T.Light) o.dispose();
         if (o instanceof T.InstancedMesh) o.dispose();
-        if (o instanceof T.Mesh || o instanceof T.Sprite) {
+        if (
+          o instanceof T.LineSegments ||
+          o instanceof T.Mesh ||
+          o instanceof T.Sprite
+        ) {
           o.geometry.dispose();
           for (const mat of [o.material].flat()) {
             mat.map?.dispose();
@@ -125,28 +202,58 @@ export default function Island() {
       renderer?.dispose();
     };
   }, []);
+  function rotate(delta: number) {
+    const c = control.current;
+    c.angle += delta;
+    if (c.view !== 0) {
+      c.view = 0;
+      select(0);
+    }
+  }
   return (
     <section className="miniature" data-state={state}>
       <h1>
         好發達車業 <small>天母東路 8 巷 99 號</small>
       </h1>
+      {state === "ready" && (
+        <a
+          className="station"
+          href="https://www.cwa.gov.tw/V8/C/W/OBS_Station.html?ID=C0A9C"
+          target="_blank"
+          rel="noreferrer"
+        >
+          氣象署 · 天母 ↗<small>{status}</small>
+        </a>
+      )}
       <canvas
         ref={ref}
-        aria-label="好發達微縮機車行，可左右拖曳轉動"
-        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+        aria-label="好發達微縮機車行，左右拖曳或按左右方向鍵可 360° 環視"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            rotate(e.key === "ArrowLeft" ? -0.3 : 0.3);
+          }
+        }}
+        onPointerDown={(e) => {
+          if (!e.isPrimary) return;
+          control.current.pointer = e.clientX;
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
         onPointerMove={(e) => {
           if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-          const c = control.current,
-            limit = c.view === 2 ? 0.46 : 1.19;
-          c.angle = T.MathUtils.clamp(
-            c.angle - e.movementX * 0.007,
-            -limit,
-            limit,
-          );
+          const dx = control.current.pointer - e.clientX;
+          control.current.pointer = e.clientX;
+          if (dx)
+            rotate(
+              (dx * 2 * Math.PI) /
+                Math.min(960, e.currentTarget.clientWidth * 1.4),
+            );
         }}
       />
       {state === "ready" ? (
         <div className="mini-controls">
+          <small className="orbit-hint">左右拖曳 · 360° 環視</small>
           {views.map((label, i) => (
             <button
               key={label}
@@ -154,7 +261,11 @@ export default function Island() {
               onClick={() => {
                 select(i);
                 control.current.view = i;
-                control.current.angle = angles[i];
+                const delta = angles[i] - control.current.angle;
+                control.current.angle += Math.atan2(
+                  Math.sin(delta),
+                  Math.cos(delta),
+                );
               }}
             >
               {label}
