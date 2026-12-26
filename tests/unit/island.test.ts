@@ -115,3 +115,25 @@ it("sets each round lens into the front wing, close to the bumper line", () => {
     expect(bumper - lens).toBeLessThan(0.04);
   }
 });
+
+it("rounds both roof shoulders and raises the Mini wings above the bonnet", () => {
+  const car = makeMini();
+  car.updateMatrixWorld();
+  const height = (panel: string, x: number, z: number) => {
+    const ray = new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0));
+    return ray.intersectObject(car.getObjectByName(panel)!)[0].point.y;
+  };
+  const peak = height("mini-roof", 0, -0.24);
+  expect(peak).toBeCloseTo(1.35, 2);
+  const bonnet = height("mini-sage", 0, 1.33);
+  for (const side of [-1, 1]) {
+    const middle = height("mini-roof", side * 0.25, -0.24);
+    const shoulder = height("mini-roof", side * 0.49, -0.24);
+    expect(peak - middle).toBeGreaterThan(0.006);
+    expect(middle - shoulder).toBeGreaterThan(0.035);
+    const wing = height("mini-sage", side * 0.52, 1.33);
+    const seam = height("mini-sage", side * 0.37, 1.33);
+    expect(wing - bonnet).toBeGreaterThan(0.035);
+    expect(bonnet - seam).toBeGreaterThan(0.015);
+  }
+});
