@@ -56,6 +56,6 @@ The browser harness uses Python 3. The production test harness starts temporary 
 - [LINE and Instagram setup](docs/line-journal-setup.md) · [Staff publishing guide](docs/owner-posting-guide.md)
 - [Inventory data sources](docs/materials-data-sources.md) · [Local stock tools](docs/hfd-stock.md)
 
-Pushing to `master` triggers a Vercel production deployment. Changes under `supabase/migrations/` also trigger the [database migration workflow](.github/workflows/supabase-migrate.yml). Review and approve database changes separately before merging.
+Every pull request and every push to `master` runs the type check, lint, tests and production build in the [verify workflow](.github/workflows/verify.yml). Pushing to `master` also triggers a Vercel production deployment. Vercel waits for `verify` only while it is selected under Deployment Checks in the project settings. Changes under `supabase/migrations/` also trigger the [database migration workflow](.github/workflows/supabase-migrate.yml). Review and approve database changes separately before merging.
 
 The original HTML and JSX files are design prototypes. See the [original design notes](https://github.com/Sheng-wei-Tsai/rebuild_motor_studio_ecommerce/blob/3af82b2de327ffe439021db8dc2e4e4f1b7447bf/README.md) for the earlier layouts and palette.
