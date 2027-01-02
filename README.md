@@ -1,8 +1,10 @@
-# 好發達車業 · Haofada Motor Studio
+# Haofada Motor Studio
 
-[繁體中文](https://motor-studio-ecommerce.vercel.app/) · [English](https://motor-studio-ecommerce.vercel.app/en) · [Explore the 3D workshop](https://motor-studio-ecommerce.vercel.app/island)
+[Traditional Chinese](https://motor-studio-ecommerce.vercel.app/) · [English](https://motor-studio-ecommerce.vercel.app/en) · [Explore the 3D workshop](https://motor-studio-ecommerce.vercel.app/island)
 
 A bilingual site for a motorcycle workshop in Tianmu, Taipei. A rider who speaks English can [choose a symptom](https://motor-studio-ecommerce.vercel.app/en/check), add their scooter model and show the mechanic a Traditional Chinese note asking for a diagnosis and a quote.
+
+I built it as freelance client work. I was a mechanic at this workshop for three years before I moved into software.
 
 [![English homepage with a miniature three-storey motorcycle workshop in Tianmu](docs/proof/phase11/launch-home1440.webp)](https://motor-studio-ecommerce.vercel.app/en)
 
