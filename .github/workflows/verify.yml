@@ -1,0 +1,49 @@
+name: verify
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Vercel Deployment Checks look this job up by name, so keep the name
+  # unique in this repository and update the project setting if it changes.
+  verify:
+    runs-on: ubuntu-24.04 # ships PostgreSQL 16, which the database tests start themselves
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24 # same major version as the Vercel project
+          cache: npm
+
+      # Without these binaries the database tests skip instead of failing.
+      - name: Locate PostgreSQL
+        run: |
+          test -x /usr/lib/postgresql/16/bin/initdb
+          echo "PG_BIN=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit and database tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
